@@ -152,7 +152,7 @@ python3 scripts/load_demo_data.py
 ```bash
 cd FairNest/backend
 source venv/bin/activate
-uvicorn app.main:app --reload --port 8000
+uvicorn app.main:app --reload --port 8000 --no-proxy-headers
 ```
 
 **Terminal 2 — Background Lifecycle Worker:**
@@ -223,3 +223,5 @@ python3 scripts/verify_allocation.py --cycle <CYCLE_ID>
 | `source .venv/bin/activate: no such file` or `PEP 668 externally-managed-environment` | Virtual environment folder is `venv` (not `.venv`), or pip ran outside the venv. | Inside `backend/`: run `python3 -m venv venv && source venv/bin/activate`. |
 | `ServerSelectionTimeoutError` connecting to `localhost:27017` or Atlas | Local `mongod` isn't running with `rs0`, or Atlas Network Access blocks your IP. | Check `MONGO_URI` in root `.env`, ensure your IP is whitelisted in Atlas Network Access, or start local `mongod --replSet rs0` and run `rs.initiate(...)`. |
 | `Hostels` tab shows empty after seeding | Logged in as scoped `WARDEN`/`ADMIN` with empty `managed_hostel_ids`, or running outdated backend code. | Sign in as `SUPER_ADMIN` (`admin@iitbhilai.demo`), or assign `managed_hostel_ids` under **Roles & Access**. |
+
+For production, use the [production configuration and secrets runbook](docs/operations-testing-and-runbook.md#production-configuration-and-secrets) and `.env.production.example`. The default/HA Compose profiles are local drills; the production template requires an authenticated TLS MongoDB service, a valid HTTPS certificate, and configured SMTP.

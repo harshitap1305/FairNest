@@ -16,6 +16,7 @@ async def connect_db(uri: str) -> None:
     """Create and store the global AsyncMongoClient."""
     global _client
     settings = get_settings()
+    tls_options = {"tlsCAFile": settings.MONGO_TLS_CA_FILE} if settings.MONGO_TLS_CA_FILE else {}
     _client = AsyncMongoClient(
         uri,
         w="majority",
@@ -25,6 +26,7 @@ async def connect_db(uri: str) -> None:
         minPoolSize=settings.MONGO_MIN_POOL_SIZE,
         maxConnecting=settings.MONGO_MAX_CONNECTING,
         waitQueueTimeoutMS=settings.MONGO_WAIT_QUEUE_TIMEOUT_MS,
+        **tls_options,
     )
 
 

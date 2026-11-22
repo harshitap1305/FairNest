@@ -4,7 +4,7 @@ This guide covers environment configuration, Docker Compose and native local exe
 
 ## Account email delivery
 
-Set `APP_URL` to the public frontend origin and configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM`, optional `SMTP_USER`/`SMTP_PASSWORD`, and `SMTP_STARTTLS` (see `.env.example`). Run `python -m app.email_worker` to dispatch activation and password-reset links. Compose starts it as the separate `email_worker` service. Without an SMTP host, unexpired messages remain queued; expiry cleanup still runs in both workers. Super admins can download all imported activation links or use **Resend activation** on an invited user, which also downloads the replacement link for local demos. Password reset requires email delivery.
+Set `APP_URL` to the public frontend origin and configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM`, optional `SMTP_USER`/`SMTP_PASSWORD`, and `SMTP_STARTTLS` / `SMTP_USE_TLS` (see `.env.example`). STARTTLS normally uses port 587 (`true` / `false`); implicit TLS normally uses port 465 (`false` / `true`). Both modes verify certificates; a private CA can be supplied with `SMTP_TLS_CA_FILE`. Production rejects plaintext SMTP and conflicting TLS modes. Run `python -m app.email_worker` to dispatch activation and password-reset links. Compose starts it as the separate `email_worker` service. Without an SMTP host, unexpired messages remain queued; expiry cleanup still runs in both workers. Super admins can download all imported activation links or use **Resend activation** on an invited user, which also downloads the replacement link for local demos. Password reset requires email delivery.
 
 The outbox claims messages only when a sender is free, sends at most `EMAIL_CONCURRENCY` messages at once, and bounds each entire send by `EMAIL_SEND_TIMEOUT_SECONDS`. Lease ownership tokens prevent an old sender from overwriting a reclaimed message. Failures retry with backoff and store only error types, never exception messages containing links or credentials. Secret payloads are cleared after delivery or expiry, including messages waiting for a future retry. Delivery is at least once after a process crash; messages carry a stable Message-ID. Do not publish downloaded activation files.
 
@@ -48,7 +48,7 @@ Copy [`.env.example`](../.env.example) to `.env` at the repository root and upda
 
 ## 2. Running the Stack
 
-### Option A: Docker Compose (Recommended Production-Like Stack)
+### Option A: Docker Compose (Local Development Stack)
 
 [`docker-compose.yml`](../docker-compose.yml) defines 5 services (`mongo`, `backend`, `worker`, `email_worker`, `frontend`):
 
@@ -78,7 +78,7 @@ Requires a running MongoDB instance initialized as replica set `rs0` (`mongod --
 # 1. Backend API
 cd backend
 pip install -r requirements.txt
-uvicorn app.main:app --reload --port 8000
+uvicorn app.main:app --reload --port 8000 --no-proxy-headers
 
 # 2. Background Worker (separate terminal)
 cd backend
@@ -107,6 +107,51 @@ npm install && npm run dev
 ---
 
 ## 4. Production Deployment & Lifecycle Runbook
+
+### Production configuration and secrets
+
+The default and HA Compose files are local development/drill profiles with unauthenticated MongoDB and loopback-only published ports. Use [`docker-compose.production.yml`](../docker-compose.production.yml) for the production template. It provides two APIs, separate workers, a private load balancer, and an HTTPS frontend. It connects to an **externally provisioned authenticated TLS MongoDB replica set**; it does not provision that database, DNS, certificates, or an SMTP account.
+
+Start from the configurable placeholders:
+
+```bash
+cp .env.production.example .env.production
+python backend/scripts/create_production_secrets.py
+```
+
+Edit `.env.production` with the real `APP_HOST`, matching HTTPS `APP_URL` / `CORS_ORIGINS`, `SMTP_HOST`, `SMTP_FROM`, `SMTP_USER`, port, and TLS mode. Fill `.secrets/mongo_uri` with the provider's application URI and `.secrets/smtp_password` with the SMTP password. The generator creates a random JWT signing secret and refuses to overwrite existing files. For an IP-authorized trusted SMTP relay, leave both user and password empty. Supply a valid certificate covering `APP_HOST` in `.secrets/tls.crt` and its private key in `.secrets/tls.key`; arrange certificate renewal externally. No real provider credentials are included in the repository.
+
+Keep `.secrets` mode **0700**. Generated files are mode **0644 inside that private directory**, so Compose's read-only file binds are readable by the API's non-root UID 1001 while other host users cannot traverse the directory. Compose does not remap the ownership of file-backed secrets ([Docker secret mount reference](https://docs.docker.com/reference/compose-file/container-spec/#long-syntax-2)). Preserve this private parent when moving the files; if using another secret manager, make its mounted files readable by UID 1001. Keep the TLS private key mode 0600 (read by the root Nginx master). Both environment files and `.secrets/` are ignored by Git.
+
+`JWT_SECRET`, `MONGO_URI`, and `SMTP_PASSWORD` accept either a direct environment value or a corresponding `*_FILE`, never both. The production template mounts files at `/run/secrets/`; the example uses local paths for host-side preflight. Plain values can instead be configured in a private `.env` for native execution. Production settings reject placeholder secrets/domains, insecure cookies, non-HTTPS origins, absent proxy trust, process-local limits, unauthenticated/unverified MongoDB, and incomplete SMTP settings. Development still supports missing SMTP and HTTP.
+
+Create the MongoDB application user with **readWrite and dbAdmin on `MONGO_DB` only**. These support application writes, indexes, and collection validators; do not use a root/admin account. Require TLS and password authentication on every database member, use a trusted certificate chain, and firewall database ingress to the deployment's egress addresses. Use `authSource` and replica-set/provider options appropriate to the account. The production Compose file publishes no API, load-balancer, or database ports; only the frontend's 80/443 are public. Backups, restore drills, monitoring, and MongoDB availability remain deployment responsibilities.
+
+Validate before launch, from an environment containing the backend requirements:
+
+```bash
+# Offline settings and secret-file validation; sends no mail.
+python backend/scripts/check_production.py --env-file .env.production
+
+# Optional connectivity/role check and explicit token-free email probe.
+python backend/scripts/check_production.py --env-file .env.production --check-db --smtp-to operator@your-domain.edu
+
+docker compose --env-file .env.production -f docker-compose.production.yml config --quiet
+# After configuring the real services and certificates:
+docker compose --env-file .env.production -f docker-compose.production.yml up --build -d
+```
+
+The example intentionally fails application preflight until placeholders are replaced. A probe confirms SMTP acceptance; **verify arrival in the recipient mailbox separately**. Configure the provider's verified sender/domain and required SPF/DKIM/DMARC records, then test activation and password reset with a disposable account. Delivery retries and outbox health remain available in `job_locks` / `outbox`. Never use real activation links as transport probes.
+
+For a private CA, set `MONGO_TLS_CA_FILE` / `SMTP_TLS_CA_FILE` to readable bundle paths. A Compose override must mount those bundles into **both APIs and both workers** and use their container paths; host preflight needs the corresponding host paths. Never disable certificate or hostname verification. To rotate secrets, replace the source files, recreate the API/worker containers, and account for existing JWT/session invalidation; restart the edge after certificate renewal.
+
+### Proxy trust and shared rate limits
+
+The production edge overwrites incoming forwarding headers. Its private address is `172.30.0.3`; only that address may reach the internal load balancer (`172.30.0.4`). APIs trust only `172.30.0.4/32`, validate the forwarding chain, and remove raw forwarding headers before routing. Adjust both proxy configuration and trusted CIDRs together if the subnet conflicts with the host. An additional public CDN/load balancer needs a separately reviewed trust configuration; the current edge treats its TCP peer as the client.
+
+Use `python -m app.server` for production; it disables Uvicorn's independent proxy-header handling. Native `uvicorn` commands must include `--no-proxy-headers`. Production rejects HTTP application traffic except loopback readiness/liveness checks. Refresh/logout require an allowed `Origin` header in production, including scripted requests. The HTTPS frontend adds HSTS, a CSP compatible with the current MUI styles and Google Fonts, framing protection, and a no-referrer policy. Access logs at both Nginx hops omit query strings and referrers so activation/reset tokens do not enter those logs.
+
+`RATE_LIMIT_BACKEND=mongo` is the default and mandatory in production. Atomic, server-clock token buckets share IP and identifier budgets across API replicas and restarts. SHA-256 keys omit raw emails/IPs from bucket documents, and `expires_at` has a TTL index. A rate-store failure returns `503 RATE_LIMIT_UNAVAILABLE`; there is no process-local fallback. `memory` remains an explicit development option. Limits retain their existing login/identifier/sensitive-operation budgets; capacity measurements need a fresh run with this shared-store overhead and the production proxy topology.
 
 ### Pre-Release Checklist (Before Opening a Hostel Cycle)
 1. Confirm `GET /api/v1/health/ready` returns `{"status": "ok", "db": "connected"}` and `worker` is running (`run_invariant_check` runs every `10m`).

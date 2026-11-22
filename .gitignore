@@ -13,6 +13,8 @@ venv/
 
 # Secrets & local environment
 .env
+.env.production
+.secrets/
 .env.local
 .env.*.local
 

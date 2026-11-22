@@ -84,20 +84,20 @@ Even inside transactions or single-document updates, repositories guard against 
 ## 4. Abuse Prevention, CSRF, CORS & Transport Headers
 
 1. **Brute-Force Rate Limiting ([`core/rate_limit.py`](../backend/app/core/rate_limit.py)):**
-   - Process-local sliding-window token bucket `RateLimiter`:
+   - Shared, atomic MongoDB token buckets (`RATE_LIMIT_BACKEND=mongo`, mandatory in production), with TTL cleanup and server-clock refill:
      - `check_login`: **10 requests / 60s per client IP (`request.client.host`)** on `/auth/login`.
      - `check_identifier`: **5 requests / 60s per email/roll number** on `/auth/login`.
      - `check_sensitive`: **5 requests / 60s per client IP** on `/auth/activate`, `/auth/forgot`, and `/auth/reset`.
    - **Account Lockout:** After **5 consecutive failed logins** (`new_count >= 5`), [`auth_service.py`](../backend/app/services/auth_service.py) transitions the account to `LOCKED` (`locked_until`) for **`15 minutes`**.
 2. **Cookie CSRF Protection ([`api/routes/auth.py`](../backend/app/api/routes/auth.py)):**
-   - Cookie-bearing state endpoints (`/auth/refresh` and `/auth/logout`) verify `Origin` against `CORS_ORIGINS` (`_check_origin_csrf`), rejecting mismatched origins with `403 CSRF_ORIGIN_MISMATCH`.
+   - Cookie-bearing state endpoints (`/auth/refresh` and `/auth/logout`) verify `Origin` against `CORS_ORIGINS` (`_check_origin_csrf`), rejecting mismatched origins with `403 CSRF_ORIGIN_MISMATCH`. Production also rejects a missing Origin (`403 CSRF_ORIGIN_REQUIRED`).
 3. **Security Response Headers ([`core/middleware.py`](../backend/app/core/middleware.py)):**
    - `SecurityHeadersMiddleware` injects on every HTTP response:
      - `X-Content-Type-Options: nosniff`
      - `X-Frame-Options: DENY`
      - `Referrer-Policy: strict-origin-when-cross-origin`
      - `Content-Security-Policy: default-src 'self'`
-   - In production Docker builds, [`nginx.conf`](../frontend/nginx.conf) also sets matching security headers (`X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`) and disables directory listing.
+   - The production [HTTPS frontend template](../frontend/nginx.production.conf.template) applies HSTS and a CSP for the SPA, with framing protection and a no-referrer policy on HTML and static assets. Forwarded client identity is accepted only from configured trusted proxies.
 4. **Input Validation & Mass-Assignment Prevention:**
    - Route handlers extract explicit allowlisted keys (`allowed_fields` on updates, service-level field picking) rather than passing arbitrary JSON dictionaries directly to `$set` updates.
    - [`catalogue_service.py`](../backend/app/services/catalogue_service.py) enforces strict `^[A-Z0-9\-/]{1,10}$` room codes, `capacity in [1, 8]`, and batch caps (`<= 200` rooms).
@@ -105,7 +105,7 @@ Even inside transactions or single-document updates, repositories guard against 
    - [`backend/Dockerfile`](../backend/Dockerfile) creates non-root user `appuser` (UID `1001`) before starting Uvicorn (`--workers 1`) or `python -m app.worker`.
 
 > [!NOTE]
-> `RateLimiter` is stored in-memory per Python process. The default single-process `--workers 1` configuration keeps counts consistent; multi-replica scaling in the future should back `RateLimiter` with Redis or shared counters.
+> MongoDB shares rate limits across replicas; store failures return 503. Process-local `memory` mode is restricted to development/test environments. The production profile requires secure cookies, explicit HTTPS origins, authenticated TLS MongoDB, and TLS SMTP. See the [deployment runbook](operations-testing-and-runbook.md#production-configuration-and-secrets).
 
 ---
 

@@ -7,6 +7,7 @@ from pymongo import ASCENDING, DESCENDING, IndexModel
 
 async def create_indexes(db) -> None:
     """Create all required indexes. Safe to call multiple times (idempotent)."""
+    await db["rate_limits"].create_index("expires_at", expireAfterSeconds=0, name="rate_limits_ttl")
 
     # ── users ─────────────────────────────────────────────────────────────────
     await db["users"].create_indexes(

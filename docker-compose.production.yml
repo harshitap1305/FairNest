@@ -1,0 +1,72 @@
+# Authenticated, verified-TLS external MongoDB is configured through mongo_uri.
+# Public access is only through the HTTPS frontend; API and LB have no host ports.
+services:
+  api1: &api
+    build: ./backend
+    env_file: ${FAIRNEST_ENV_FILE:-.env.production}
+    environment:
+      ENVIRONMENT: production
+      JWT_SECRET_FILE: /run/secrets/jwt_secret
+      MONGO_URI_FILE: /run/secrets/mongo_uri
+      SMTP_PASSWORD_FILE: /run/secrets/smtp_password
+      TRUSTED_PROXY_CIDRS: 172.30.0.4/32
+    command: ["python", "-m", "app.server"]
+    secrets: [jwt_secret, mongo_uri, smtp_password]
+    networks: [application, database_egress]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/ready', timeout=5)"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+  api2:
+    <<: *api
+  worker:
+    <<: *api
+    command: ["python", "-m", "app.worker"]
+    healthcheck: {disable: true}
+  email_worker:
+    <<: *api
+    command: ["python", "-m", "app.email_worker"]
+    healthcheck: {disable: true}
+  backend:
+    image: nginx:stable-alpine
+    volumes: ["./ops/production-nginx.conf:/etc/nginx/conf.d/default.conf:ro"]
+    depends_on:
+      api1: {condition: service_healthy}
+      api2: {condition: service_healthy}
+    networks:
+      application: {ipv4_address: 172.30.0.4}
+    restart: unless-stopped
+  frontend:
+    build: ./frontend
+    environment:
+      APP_HOST: ${APP_HOST:?Set APP_HOST in .env.production}
+      NGINX_ENVSUBST_FILTER: ^APP_HOST
+    volumes:
+      - ./frontend/nginx.production.conf.template:/etc/nginx/templates/default.conf.template:ro
+    secrets: [tls_certificate, tls_private_key]
+    ports: ["80:80", "443:443"]
+    depends_on: [backend]
+    networks:
+      application: {ipv4_address: 172.30.0.3}
+      edge: {}
+    restart: unless-stopped
+networks:
+  application:
+    internal: true
+    ipam:
+      config: [{subnet: 172.30.0.0/24}]
+  database_egress: {}
+  edge: {}
+secrets:
+  jwt_secret:
+    file: ${FAIRNEST_SECRETS_DIR:-./.secrets}/jwt_secret
+  mongo_uri:
+    file: ${FAIRNEST_SECRETS_DIR:-./.secrets}/mongo_uri
+  smtp_password:
+    file: ${FAIRNEST_SECRETS_DIR:-./.secrets}/smtp_password
+  tls_certificate:
+    file: ${TLS_CERT_FILE:-./.secrets/tls.crt}
+  tls_private_key:
+    file: ${TLS_KEY_FILE:-./.secrets/tls.key}

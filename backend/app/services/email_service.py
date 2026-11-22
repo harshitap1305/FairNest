@@ -3,6 +3,7 @@
 import asyncio
 import itertools
 import logging
+import ssl
 import uuid
 from datetime import timedelta
 from email.message import EmailMessage
@@ -14,6 +15,25 @@ from app.core import clock
 from app.core.config import get_settings
 
 logger = logging.getLogger(__name__)
+
+
+async def send_message(message, settings=None):
+    """Use explicit STARTTLS or implicit TLS, always verifying server certificates."""
+    settings = settings or get_settings()
+    context = ssl.create_default_context(cafile=settings.SMTP_TLS_CA_FILE or None)
+    async with asyncio.timeout(settings.EMAIL_SEND_TIMEOUT_SECONDS):
+        return await aiosmtplib.send(
+            message,
+            hostname=settings.SMTP_HOST,
+            port=settings.SMTP_PORT,
+            username=settings.SMTP_USER or None,
+            password=settings.SMTP_PASSWORD or None,
+            start_tls=settings.SMTP_STARTTLS,
+            use_tls=settings.SMTP_USE_TLS,
+            tls_context=context,
+            validate_certs=True,
+            timeout=settings.EMAIL_SEND_TIMEOUT_SECONDS,
+        )
 
 
 async def cleanup_expired_outbox(db):
@@ -108,15 +128,7 @@ async def dispatch_outbox(db, send=None):
                     if send:
                         await send(message)
                     else:
-                        await aiosmtplib.send(
-                            message,
-                            hostname=settings.SMTP_HOST,
-                            port=settings.SMTP_PORT,
-                            username=settings.SMTP_USER or None,
-                            password=settings.SMTP_PASSWORD or None,
-                            start_tls=settings.SMTP_STARTTLS,
-                            timeout=timeout,
-                        )
+                        await send_message(message, settings)
             except Exception as exc:
                 failed_at = clock.now()
                 result = await db["outbox"].update_one(

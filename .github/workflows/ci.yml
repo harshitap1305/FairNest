@@ -10,6 +10,17 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  deployment-config:
+    name: Deployment configuration validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Compose profiles with placeholder configuration
+        run: |
+          FAIRNEST_ENV_FILE=.env.example docker compose config --quiet
+          FAIRNEST_ENV_FILE=.env.example docker compose -f docker-compose.ha.yml config --quiet
+          FAIRNEST_ENV_FILE=.env.production.example docker compose --env-file .env.production.example -f docker-compose.production.yml config --quiet
+
   backend:
     name: Backend tests (FastAPI + MongoDB rs0)
     runs-on: ubuntu-latest

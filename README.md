@@ -71,3 +71,5 @@ The measured low-latency result applies to paced browsing. Saturation bursts and
 6. Let the worker close and settle the release, inspect the credit ledger, then show the simulation figures and measured concurrency/recovery results.
 
 The data and measurements in this repository are synthetic and local. They are not evidence of a production deployment or a user usability study.
+
+Production configuration, HTTPS, shared limits, and SMTP setup are documented in the [deployment runbook](docs/operations-testing-and-runbook.md#production-configuration-and-secrets). Copy `.env.production.example` for configurable placeholders; real database, certificate, and mail settings are supplied at deployment.

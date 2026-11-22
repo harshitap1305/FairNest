@@ -27,7 +27,9 @@ async def ready(db=Depends(get_db)):
     try:
         await db.command("ping")
         return {"status": "ok", "db": "connected"}
-    except Exception as e:
+    except Exception:
         from fastapi.responses import JSONResponse
 
-        return JSONResponse(status_code=503, content={"status": "error", "detail": str(e)})
+        return JSONResponse(
+            status_code=503, content={"status": "error", "detail": "Database unavailable"}
+        )

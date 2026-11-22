@@ -20,6 +20,7 @@ from app.core.middleware import (
     SecurityHeadersMiddleware,
     TimingMiddleware,
 )
+from app.core.proxy import HTTPSRequiredMiddleware, TrustedProxyMiddleware
 from app.db.client import close_db, connect_db, get_db
 from app.db.indexes import create_indexes
 from app.db.validators import create_validators
@@ -51,11 +52,12 @@ def create_app() -> FastAPI:
 
     # ── Middlewares ────────────────────────────────────────────────────────────
     app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=1)
+    app.add_middleware(HTTPSRequiredMiddleware, production=settings.ENVIRONMENT == "production")
     app.add_middleware(TimingMiddleware)
     app.add_middleware(RequestIDMiddleware)
     app.add_middleware(SecurityHeadersMiddleware)
 
-    origins = [o.strip() for o in settings.CORS_ORIGINS.split(",") if o.strip()]
+    origins = settings.cors_origins_list
     app.add_middleware(
         CORSMiddleware,
         allow_origins=origins,
@@ -63,6 +65,7 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    app.add_middleware(TrustedProxyMiddleware, trusted_networks=settings.trusted_proxy_networks)
 
     # ── Exception handlers ─────────────────────────────────────────────────────
     @app.exception_handler(AppError)

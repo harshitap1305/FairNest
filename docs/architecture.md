@@ -24,7 +24,7 @@ flowchart LR
 | Component | Entrypoint | Exposed Port | Responsibility | Source |
 |---|---|---|---|---|
 | **MongoDB (`mongo`)** | `mongod --replSet rs0` | `27017` | Persistent store across 20 collections, partial unique indexes, TTL cleanup, `$jsonSchema` validation, multi-document ACID transactions. | [docker-compose.yml](../docker-compose.yml) |
-| **FastAPI API (`backend`)** | `uvicorn app.main:app` | `8000` | HTTP JSON API under `/api/v1`, JWT auth, rate limiting, RBAC & hostel scope enforcement, idempotency, transactional mutations. | [main.py](../backend/app/main.py) |
+| **FastAPI API (`backend`)** | `python -m app.server` | `8000` | HTTP JSON API under `/api/v1`, JWT auth, rate limiting, RBAC & hostel scope enforcement, idempotency, transactional mutations. | [main.py](../backend/app/main.py) |
 | **Lifecycle Worker (`worker`)** | `python -m app.worker` | — | Independent jobs every 30 seconds: +10m hold grace, hold expiry + cascade, scheduled window open/close, cycle auto-close, 10-minute invariant checks. | [worker.py](../backend/app/worker.py) |
 | **Email Worker (`email_worker`)** | `python -m app.email_worker` | — | Bounded SMTP delivery, expiring-link cleanup, retry leases, and queue/job health. | [email_worker.py](../backend/app/email_worker.py) |
 | **Frontend Proxy (`frontend`)** | `nginx:alpine` | `5173` → `80` | Serves SPA bundle with `try_files` HTML5 fallback, `1y` immutable asset caching, and reverse-proxies `/api/` to `http://backend:8000`. | [nginx.conf](../frontend/nginx.conf) |
@@ -187,3 +187,5 @@ Overlapping identical accepts for the same database, allotment, and user share o
 Round-1 allocation batches accepted memberships, allotment inserts, and application updates inside its transaction. Individual inventory holds retain their CAS guards. The complete API allocation is measured separately from pure allocator computation and retains deterministic audit snapshots and rollback behavior.
 
 The system drill preserves the original shared HTTPX driver as an explicit mode, adds persistent per-user connections, and optionally uses an [aiohttp ClientSession](https://docs.aiohttp.org/en/stable/client_quickstart.html) to cross-check load-client contention. Case request counts and concurrency remain recorded. Topology/driver changes prevent a simple before/after latency attribution; the report keeps each configuration separate.
+
+The [production Compose template](../docker-compose.production.yml) adds a TLS edge, a private load balancer, explicit forwarding trust, and environment/file-based secrets. It uses an externally provisioned authenticated TLS MongoDB replica set. Atomic MongoDB rate-limit buckets are shared across API replicas; the local default and HA drill topologies remain development profiles. See the [production runbook](operations-testing-and-runbook.md#production-configuration-and-secrets).
