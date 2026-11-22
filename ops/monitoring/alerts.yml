@@ -1,0 +1,55 @@
+groups:
+  - name: fairnest-operations
+    rules:
+      - alert: FairNestTargetDown
+        expr: up{job=~"fairnest-.*"} == 0
+        for: 30s
+        labels: {severity: critical}
+        annotations: {summary: "A FairNest scrape target is unavailable"}
+      - alert: FairNestTelemetryUnavailable
+        expr: fairnest_operational_collection_success == 0
+        for: 30s
+        labels: {severity: critical}
+        annotations: {summary: "Operational database collection is failing"}
+      - alert: FairNestWorkerStale
+        expr: time() - fairnest_worker_last_heartbeat_timestamp_seconds > 45
+        for: 30s
+        labels: {severity: critical}
+        annotations: {summary: "A worker cannot persist its heartbeat"}
+      - alert: FairNestOverdueHolds
+        expr: max(fairnest_oldest_overdue_hold_seconds) > 90
+        for: 1m
+        labels: {severity: warning}
+        annotations: {summary: "Expired holds are not being processed"}
+      - alert: FairNestTransactionFailures
+        expr: sum(increase(fairnest_transaction_failures_total{kind="database"}[5m])) > 0
+        for: 10s
+        labels: {severity: warning}
+        annotations: {summary: "Database transactions are failing after driver retries"}
+      - alert: FairNestInvariantViolation
+        expr: max(fairnest_invariant_violations) > 0
+        labels: {severity: critical}
+        annotations: {summary: "Database invariant verification found violations"}
+      - alert: FairNestInvariantCheckStale
+        expr: time() - max(fairnest_invariant_last_check_timestamp_seconds) > 900
+        for: 1m
+        labels: {severity: warning}
+        annotations: {summary: "No recent successful invariant scan"}
+      - alert: FairNestEmailBacklog
+        expr: max(fairnest_email_oldest_pending_seconds) > 300 or max(fairnest_email_backlog) > 100
+        for: 1m
+        labels: {severity: warning}
+        annotations: {summary: "Account email delivery is delayed"}
+      - alert: FairNestJobFailures
+        expr: increase(fairnest_job_failures_total[5m]) > 0
+        labels: {severity: warning}
+        annotations: {summary: "A background job failed or timed out"}
+      - alert: FairNestBackupFailed
+        expr: max(increase(fairnest_backup_failures_total[30m])) > 0
+        labels: {severity: critical}
+        annotations: {summary: "A scheduled snapshot failed"}
+      - alert: FairNestBackupStale
+        expr: time() - max(fairnest_backup_last_snapshot_timestamp_seconds) > 1800
+        for: 1m
+        labels: {severity: critical}
+        annotations: {summary: "The most recent snapshot exceeds the 30-minute RPO"}

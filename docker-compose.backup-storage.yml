@@ -1,0 +1,10 @@
+# Overlay for a pre-provisioned protected off-host mount. Never auto-create the
+# directory: a missing mount must stop startup rather than fill the local disk.
+services:
+  backup:
+    volumes:
+      - type: bind
+        source: ${FAIRNEST_BACKUP_STORAGE:?Set the pre-provisioned backup mount path}
+        target: /backups
+        bind:
+          create_host_path: false

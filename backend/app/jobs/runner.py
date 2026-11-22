@@ -55,6 +55,9 @@ async def run_job(db, name, callback, timeout):
                 )
         except Exception:
             logger.error("Could not persist health for job %s", name)
+    from app.ops.monitoring import job_finished
+
+    job_finished(name, status == "SUCCEEDED")
     return status == "SUCCEEDED"
 
 
@@ -65,12 +68,19 @@ async def run_periodic_job(db, name, callback, interval, timeout):
 
 
 async def run_jobs(db, worker_name, jobs, timeout):
+    from app.ops.monitoring import register_jobs
+
+    register_jobs([f"{worker_name}:heartbeat", *[f"{worker_name}:{job[0]}" for job in jobs]])
+
     async def heartbeat():
         await db["job_locks"].update_one(
             {"job_name": f"{worker_name}_heartbeat"},
             {"$set": {"last_seen_at": clock.now()}},
             upsert=True,
         )
+        from app.ops.monitoring import heartbeat_seen
+
+        heartbeat_seen()
 
     async with asyncio.TaskGroup() as group:
         group.create_task(run_periodic_job(db, f"{worker_name}:heartbeat", heartbeat, 10, timeout))

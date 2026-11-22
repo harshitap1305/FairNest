@@ -7,7 +7,7 @@ from collections.abc import Awaitable, Callable
 from functools import wraps
 from typing import Any
 
-from pymongo.errors import DuplicateKeyError
+from pymongo.errors import DuplicateKeyError, PyMongoError
 
 from app.core.errors import ConflictError
 from app.core.performance import record, section
@@ -22,10 +22,17 @@ async def tracked_transaction(session, callback):
         attempts += 1
         return await callback(active_session)
 
+    failure = None
     try:
         with section("transaction"):
             return await session.with_transaction(attempt)
+    except Exception as exc:
+        failure = "database" if isinstance(exc, PyMongoError) else "application"
+        raise
     finally:
+        from app.ops.monitoring import transaction_finished
+
+        transaction_finished(max(0, attempts - 1), failure)
         record("transaction_retries", count=max(0, attempts - 1))
 
 

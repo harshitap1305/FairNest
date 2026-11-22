@@ -1,0 +1,176 @@
+rule_files:
+- alerts.yml
+evaluation_interval: 10s
+tests:
+- name: Injected operational failures fire every alert
+  interval: 30s
+  input_series:
+  - series: up{job="fairnest-api",instance="api1"}
+    values: '0x100'
+  - series: fairnest_operational_collection_success{job="fairnest-api",instance="api1"}
+    values: '0x100'
+  - series: fairnest_worker_last_heartbeat_timestamp_seconds{worker="worker"}
+    values: '0x100'
+  - series: fairnest_oldest_overdue_hold_seconds
+    values: 180x100
+  - series: fairnest_transaction_failures_total{kind="database"}
+    values: 0+1x100
+  - series: fairnest_invariant_violations
+    values: 1x100
+  - series: fairnest_invariant_last_check_timestamp_seconds
+    values: '0x100'
+  - series: fairnest_email_oldest_pending_seconds
+    values: 600x100
+  - series: fairnest_email_backlog
+    values: 101x100
+  - series: fairnest_job_failures_total{job_name="worker:expire_holds"}
+    values: 0+1x100
+  - series: fairnest_backup_failures_total
+    values: 0+1x100
+  - series: fairnest_backup_last_snapshot_timestamp_seconds
+    values: '0x100'
+  alert_rule_test:
+  - eval_time: 40m
+    alertname: FairNestTargetDown
+    exp_alerts:
+    - exp_labels:
+        severity: critical
+        job: fairnest-api
+        instance: api1
+      exp_annotations:
+        summary: A FairNest scrape target is unavailable
+  - eval_time: 40m
+    alertname: FairNestTelemetryUnavailable
+    exp_alerts:
+    - exp_labels:
+        severity: critical
+        job: fairnest-api
+        instance: api1
+      exp_annotations:
+        summary: Operational database collection is failing
+  - eval_time: 40m
+    alertname: FairNestWorkerStale
+    exp_alerts:
+    - exp_labels:
+        severity: critical
+        worker: worker
+      exp_annotations:
+        summary: A worker cannot persist its heartbeat
+  - eval_time: 40m
+    alertname: FairNestOverdueHolds
+    exp_alerts:
+    - exp_labels:
+        severity: warning
+      exp_annotations:
+        summary: Expired holds are not being processed
+  - eval_time: 40m
+    alertname: FairNestTransactionFailures
+    exp_alerts:
+    - exp_labels:
+        severity: warning
+      exp_annotations:
+        summary: Database transactions are failing after driver retries
+  - eval_time: 40m
+    alertname: FairNestInvariantViolation
+    exp_alerts:
+    - exp_labels:
+        severity: critical
+      exp_annotations:
+        summary: Database invariant verification found violations
+  - eval_time: 40m
+    alertname: FairNestInvariantCheckStale
+    exp_alerts:
+    - exp_labels:
+        severity: warning
+      exp_annotations:
+        summary: No recent successful invariant scan
+  - eval_time: 40m
+    alertname: FairNestEmailBacklog
+    exp_alerts:
+    - exp_labels:
+        severity: warning
+      exp_annotations:
+        summary: Account email delivery is delayed
+  - eval_time: 40m
+    alertname: FairNestJobFailures
+    exp_alerts:
+    - exp_labels:
+        severity: warning
+        job_name: worker:expire_holds
+      exp_annotations:
+        summary: A background job failed or timed out
+  - eval_time: 40m
+    alertname: FairNestBackupFailed
+    exp_alerts:
+    - exp_labels:
+        severity: critical
+      exp_annotations:
+        summary: A scheduled snapshot failed
+  - eval_time: 40m
+    alertname: FairNestBackupStale
+    exp_alerts:
+    - exp_labels:
+        severity: critical
+      exp_annotations:
+        summary: The most recent snapshot exceeds the 30-minute RPO
+- name: Healthy systems stay quiet
+  interval: 30s
+  input_series:
+  - series: up{job="fairnest-api",instance="api1"}
+    values: 1x100
+  - series: fairnest_operational_collection_success{job="fairnest-api",instance="api1"}
+    values: 1x100
+  - series: fairnest_worker_last_heartbeat_timestamp_seconds{worker="worker"}
+    values: 0+30x100
+  - series: fairnest_oldest_overdue_hold_seconds
+    values: '0x100'
+  - series: fairnest_transaction_failures_total{kind="database"}
+    values: '0x100'
+  - series: fairnest_invariant_violations
+    values: '0x100'
+  - series: fairnest_invariant_last_check_timestamp_seconds
+    values: 0+30x100
+  - series: fairnest_email_oldest_pending_seconds
+    values: '0x100'
+  - series: fairnest_email_backlog
+    values: '0x100'
+  - series: fairnest_job_failures_total{job_name="worker:expire_holds"}
+    values: '0x100'
+  - series: fairnest_backup_failures_total
+    values: '0x100'
+  - series: fairnest_backup_last_snapshot_timestamp_seconds
+    values: 0+30x100
+  alert_rule_test:
+  - eval_time: 40m
+    alertname: FairNestTargetDown
+    exp_alerts: []
+  - eval_time: 40m
+    alertname: FairNestTelemetryUnavailable
+    exp_alerts: []
+  - eval_time: 40m
+    alertname: FairNestWorkerStale
+    exp_alerts: []
+  - eval_time: 40m
+    alertname: FairNestOverdueHolds
+    exp_alerts: []
+  - eval_time: 40m
+    alertname: FairNestTransactionFailures
+    exp_alerts: []
+  - eval_time: 40m
+    alertname: FairNestInvariantViolation
+    exp_alerts: []
+  - eval_time: 40m
+    alertname: FairNestInvariantCheckStale
+    exp_alerts: []
+  - eval_time: 40m
+    alertname: FairNestEmailBacklog
+    exp_alerts: []
+  - eval_time: 40m
+    alertname: FairNestJobFailures
+    exp_alerts: []
+  - eval_time: 40m
+    alertname: FairNestBackupFailed
+    exp_alerts: []
+  - eval_time: 40m
+    alertname: FairNestBackupStale
+    exp_alerts: []

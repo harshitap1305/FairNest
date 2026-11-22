@@ -6,6 +6,8 @@ services:
     env_file: ${FAIRNEST_ENV_FILE:-.env.production}
     environment:
       ENVIRONMENT: production
+      METRICS_HOST: 0.0.0.0
+      METRICS_PORT: 9101
       JWT_SECRET_FILE: /run/secrets/jwt_secret
       MONGO_URI_FILE: /run/secrets/mongo_uri
       SMTP_PASSWORD_FILE: /run/secrets/smtp_password
@@ -52,6 +54,46 @@ services:
       application: {ipv4_address: 172.30.0.3}
       edge: {}
     restart: unless-stopped
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    profiles: [monitoring]
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=7d"]
+    volumes:
+      - ./ops/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./ops/monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus_data:/prometheus
+    ports: ["127.0.0.1:9090:9090"]
+    restart: unless-stopped
+
+    networks: [application]
+  alertmanager:
+    image: prom/alertmanager:v0.28.1
+    profiles: [monitoring]
+    volumes:
+      - ./ops/monitoring/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager_data:/alertmanager
+    ports: ["127.0.0.1:9093:9093"]
+    restart: unless-stopped
+
+    networks: [application]
+  backup:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.backup
+    profiles: [backup]
+    environment:
+      MONGO_DB: ${MONGO_DB:-hostel_allotment}
+      C_MIN: ${C_MIN:-0}
+      C_MAX: ${C_MAX:-10}
+      ENVIRONMENT: production
+      BACKUP_MONGO_URI_FILE: /run/secrets/backup_mongo_uri
+    secrets: [backup_certificate, backup_mongo_uri]
+    volumes: ["backup_data:/backups"]
+    tmpfs: ["/tmp:mode=0700,uid=1001,gid=1001,size=268435456"]
+    restart: unless-stopped
+
+    networks: [application, database_egress]
+
 networks:
   application:
     internal: true
@@ -70,3 +112,12 @@ secrets:
     file: ${TLS_CERT_FILE:-./.secrets/tls.crt}
   tls_private_key:
     file: ${TLS_KEY_FILE:-./.secrets/tls.key}
+
+  backup_certificate:
+    file: ${BACKUP_CERTIFICATE_FILE:-./.secrets/backup.crt}
+  backup_mongo_uri:
+    file: ${FAIRNEST_SECRETS_DIR:-./.secrets}/backup_mongo_uri
+volumes:
+  prometheus_data: {}
+  alertmanager_data: {}
+  backup_data: {}

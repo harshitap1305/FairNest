@@ -1,4 +1,4 @@
-.PHONY: up down seed test lint sim evaluate-sim evaluate-system evaluate-performance test-sim ha-up ha-down
+.PHONY: up down seed test lint sim evaluate-sim evaluate-system evaluate-performance test-sim ha-up ha-down verify-operations verify-alerts
 
 up:
 	docker compose up --build -d
@@ -43,3 +43,11 @@ ha-up:
 
 ha-down:
 	docker compose -f docker-compose.ha.yml down
+
+# Fresh committed checkout, isolated Compose project/volumes, synthetic data only.
+verify-operations:
+	python backend/scripts/verify_ha_operations.py --mode docker --out evaluation/operations-latest
+
+verify-alerts:
+	promtool check rules ops/monitoring/alerts.yml
+	promtool test rules ops/monitoring/alerts.test.yml

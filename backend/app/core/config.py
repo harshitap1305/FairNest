@@ -46,6 +46,8 @@ class Settings(BaseSettings):
 
     # Logging
     LOG_LEVEL: str = "INFO"
+    METRICS_HOST: str = "127.0.0.1"
+    METRICS_PORT: int = Field(0, ge=0, le=65535)
 
     # Bootstrap
     BOOTSTRAP_SUPER_ADMIN_EMAIL: str = ""

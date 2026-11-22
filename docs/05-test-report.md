@@ -1,5 +1,7 @@
 # System tests, load and recovery evidence
 
+The initial drill below is historical. Later phase sections record subsequent fixes, current regression counts, and remaining verification limits.
+
 ## Scope
 
 The local drill used macOS 26.3.1 arm64, 8 logical CPUs, Python 3.11.15, MongoDB 7.0.23, three native MongoDB replica-set nodes, and two single-process Uvicorn instances over loopback TCP. The replica-set election timeout was 2 seconds. All accounts and bookings were synthetic; no application database or real emails were used. API/database/driver replicas share one machine, so these are reproducible local measurements rather than production capacity claims.
@@ -170,3 +172,42 @@ The new checks cover:
 Native Nginx and native authenticated-Mongo tests skip when their executables are unavailable. Set `FAIRNEST_NGINX_BINARY` to run with an extracted executable; `mongod` must be on PATH for the latter test. SMTP tests use local sockets and OpenSSL-generated test certificates. The standard backend suite still requires a disposable replica set at `MONGO_URI`. CI additionally validates all three Compose profiles using example configuration.
 
 Real provider delivery, recipient mailbox arrival, public DNS/certificate renewal, externally provisioned database availability/backups, and a production Docker deployment remain unverified. No external email was sent. The phase 3 latency failures remain open; shared rate-store and HTTPS proxy overhead require a fresh production-topology capacity run. Deployment steps and environment/secret configuration are in the [runbook](operations-testing-and-runbook.md#production-configuration-and-secrets).
+
+## Phase 5 — HA, monitoring, and backup operations (2026-11-22)
+
+This phase supplies a reproducible course-project operations demonstration. Docker daemon access was unavailable (`/var/run/docker.sock` permission denied; passwordless sudo unavailable). The user explicitly chose local verification with **Docker acceptance pending**. The fresh-checkout Docker driver and manual CI workflow are implemented, but their runtime results are not claimed here. Public deployment, off-host storage, external alert delivery, and production-size disaster recovery are outside this local demonstration.
+
+### Local recovery and alert evidence
+
+[Final drill results](../evaluation/phase5-native-final/results.json) use three disposable MongoDB 8.0.21 members, two Uvicorn API processes, independent lifecycle/email worker processes, native Nginx 1.24.0, Prometheus 2.45.3, and Python 3.12.3 on one Linux host. The checked-in HA proxy configurations are rendered only to replace container addresses and ports with loopback endpoints. Prometheus scrapes every API and worker separately; the local scrape/evaluation interval is 2 seconds, while Compose uses 10 seconds. Alert thresholds and `for` durations are unchanged. Prometheus/alert images used by CI/Compose are pinned separately; that container runtime remains unverified locally.
+
+All browsing and booking requests go through **frontend Nginx → internal Nginx load balancer → API**, rather than directly selecting the surviving API. The synthetic dataset contains three users, two room allotments, and one MAIN allocation record. Both allotments confirmed before the injected failures. The run includes **1,773 browsing requests with zero errors** during API failure, database election, worker stops/restarts, and alert injection. Its longest request was 1.97 seconds; this recovery drill is not a latency-capacity benchmark.
+
+| Check | Measured result | Target / outcome |
+|---|---|---|
+| API failure through both proxies | First successful readiness response in 0.005 s | RTO 15 s; passed locally |
+| Database election under traffic | 2.03 s; both confirmed allotments preserved | RTO 30 s; no observed acknowledged loss |
+| Lifecycle worker restart | 2.43 s to a new persisted/scraped heartbeat | RTO 30 s; passed locally |
+| Email worker restart | 2.03 s to a new persisted/scraped heartbeat | RTO 30 s; passed locally |
+| Private monitoring targets | Both APIs plus both workers scraped | 4 targets; passed locally |
+| Live alerts | API target down, overdue holds, invariant violation, email backlog reached firing state | Passed; no external notifications sent |
+| Encrypted snapshot | 21 collections, 7,172-byte archive | Completed locally |
+| Isolated restore | 2.83 s; all captured counts, one allocation record/replay, and invariants verified | RTO 300 s; zero invariant violations |
+
+The [earlier exploratory drill](../evaluation/phase5-native/results.json) is retained separately. Final worker recovery requires a heartbeat newer than the restart request; cached Prometheus `up` status is not accepted as recovery evidence. The report records the base commit and that the native run includes uncommitted changes.
+
+All **11 alert rules** passed `promtool check rules` and `promtool test rules`, including injected failure conditions and a healthy case. This covers transaction/store failures, missing/stale workers, overdue holds, invariant state, email backlog, and backup failures/freshness. Four alert types also fired during the real process/database drill; the remaining types have rule-level tests rather than claimed live fault injection.
+
+### Backup scheduling and safeguards
+
+The [scheduler process check](../evaluation/phase5-native-final/scheduler.json) used a one-second test interval and retention of two archives: **four successful snapshots**, an injected encryption-certificate failure recorded durably, successful retry after restoring the certificate, and exactly **two retained archives**. Deployment defaults remain a 15-minute delay and 96 successful archives. This accelerated test does not claim 24 hours of continuous operation.
+
+Backup tests verify a consistent snapshot while live state subsequently changes, BSON counts/hashes, allocation digests/replay, validator/index restoration, source/existing-destination refusal, retention only after success, encrypted archive corruption rejection, unsafe archive path rejection, private storage permissions, and production credential/TLS guards. Plaintext staging uses private scratch storage; Compose supplies tmpfs, and only encrypted archives are published to retained storage. The final private-scratch publication path additionally passed all eight focused backup/guard tests after the full regression run.
+
+The backup RPO target is **30 minutes**, monitored from snapshot time; the restore RTO target is **five minutes for this tested synthetic dataset**. Majority-elected failover targets zero acknowledged write loss. These are documented course-project objectives, not production guarantees. The snapshot does not include database users, deployment secrets, or point-in-time oplog recovery. The supplied off-host mount overlay and external alert receivers are optional future deployment configuration, not prerequisites for the local demo.
+
+### Regression and remaining acceptance
+
+**Full backend regression: 289 passed in 193.32 seconds**, including the previous operational/database/TLS cases. Final focused backup/guard checks: **8 passed**. Changed/new Python files pass Ruff and Black; default, HA, production, monitoring/backup, and protected-storage-overlay Compose configurations parse successfully. Alert rules and their healthy/fault cases pass Promtool; `git diff --check` passes. Frontend JavaScript and simulator source were unchanged and were not rerun.
+
+The remaining phase 5 gate is the **fresh-checkout Docker drill** (`make verify-operations`, after committing these files). Native success does not establish container image builds, volume ownership/tmpfs behavior, Compose DNS/routing, or Docker restart behavior. The manual HA operations workflow runs that same Docker scenario when a suitable runner is available. Earlier burst latency failures and real SMTP delivery remain separate open items. See the [course-project operations runbook](operations-testing-and-runbook.md#phase-5-ha-monitoring-backups-and-recovery-targets).

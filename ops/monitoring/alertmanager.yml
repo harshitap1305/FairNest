@@ -1,0 +1,12 @@
+global:
+  resolve_timeout: 1m
+route:
+  receiver: operator
+  group_by: [alertname, job, instance]
+  group_wait: 10s
+  group_interval: 1m
+  repeat_interval: 1h
+receivers:
+  # Local drills retain firing alerts in the UI. Configure an approved receiver
+  # before production; this default deliberately sends no external notifications.
+  - name: operator

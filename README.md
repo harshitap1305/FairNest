@@ -73,3 +73,5 @@ The measured low-latency result applies to paced browsing. Saturation bursts and
 The data and measurements in this repository are synthetic and local. They are not evidence of a production deployment or a user usability study.
 
 Production configuration, HTTPS, shared limits, and SMTP setup are documented in the [deployment runbook](docs/operations-testing-and-runbook.md#production-configuration-and-secrets). Copy `.env.production.example` for configurable placeholders; real database, certificate, and mail settings are supplied at deployment.
+
+Operational monitoring, alert rules, encrypted scheduled backups, recovery objectives, and fresh-checkout HA drills are described in the [phase 5 runbook](docs/operations-testing-and-runbook.md#phase-5-ha-monitoring-backups-and-recovery-targets). Run `make verify-operations` after committing changes to exercise the Docker topology with synthetic data.

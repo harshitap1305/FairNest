@@ -29,7 +29,10 @@ async def main():
             ("cleanup", lambda: cleanup_expired_outbox(db), 30),
             ("outbox_stats", lambda: record_outbox_stats(db), 10),
         ]
-        await run_jobs(db, "email_worker", jobs, settings.WORKER_JOB_TIMEOUT_SECONDS)
+        from app.ops.monitoring import exporter
+
+        async with exporter(db, "email_worker", settings):
+            await run_jobs(db, "email_worker", jobs, settings.WORKER_JOB_TIMEOUT_SECONDS)
     finally:
         await close_db()
 

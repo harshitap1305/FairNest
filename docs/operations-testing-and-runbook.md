@@ -1,6 +1,6 @@
 # Operations, Testing & Runbook
 
-This guide covers environment configuration, Docker Compose and native local execution, operational CLI scripts, verification checklists, failure recovery procedures, and the complete automated test inventory.
+This guide covers environment configuration, Docker Compose and native local execution, operational CLI scripts, verification checklists, failure recovery procedures, and historical test inventory. Current verification results are in the phase sections of the test report.
 
 ## Account email delivery
 
@@ -174,7 +174,7 @@ Use `python -m app.server` for production; it disables Uvicorn's independent pro
 
 ## 5. Testing, Linting & Build Verification
 
-### Full Automated Test Inventory (**63 Verified Tests**)
+### Historical Initial Test Inventory (**63 Verified Tests**)
 
 | Suite | File | Count | What Is Verified |
 |---|---|---|---|
@@ -231,3 +231,90 @@ cd frontend && npm run build
 `/api/v1/metrics` also exports per-route component histograms, response byte totals, and operation counters, using route templates rather than raw URLs. The 150 ms bucket supports the availability threshold. Scrape each API process separately. Generated per-case `.prom` snapshots retain the before/after counters for investigation; JSON summaries are committed.
 
 Install `backend/requirements-evaluation.txt` for the optional independent driver. Use `make evaluate-performance` for the measured eight-process profile, or invoke `backend/scripts/evaluate_system.py` with `--driver shared|users|aiohttp`, `--api-instances 2..8`, `--allocation-runs 0..10`, `--distinct-accepts`, and `--load-only`. The drill creates only synthetic databases and loopback servers, and removes its temporary data/processes on exit. The default driver is now `users`; explicitly pass `--driver shared` to reproduce the original load-client topology. Eight-process native measurements do not validate the two-API HA Compose topology or Nginx routing.
+
+
+## Phase 5: HA, monitoring, backups, and recovery targets
+
+For the course project, the local HA drill, four scrape targets, tested alert rules, and encrypted backup/restore demonstration are the intended scope. Off-host storage and external notification setup below are optional deployment guidance; no external provider is required for the demo. Docker runtime acceptance remains pending where daemon access is unavailable.
+
+The HA profile is a **local drill topology**: three replica-set members on one host, two API processes, frontend Nginx plus the internal load balancer, and independent lifecycle/email workers. The production profile uses an externally provisioned authenticated TLS database. Neither single-host Compose topology survives loss of its Docker host without external infrastructure.
+
+### Start and observe the HA profile
+
+```bash
+cp .env.example .env
+# Adjust local development settings, then:
+docker compose -f docker-compose.ha.yml --profile monitoring up --build -d
+```
+
+Both APIs now have readiness checks before the load balancer starts. Nginx bounds connection/read/retry delays, retries eligible reads against the surviving API, and preserves its default protection against replaying an already-sent non-idempotent request. Recreated containers that receive different addresses require a load-balancer reload; the automated restart drill stops/starts the existing containers.
+
+Prometheus is loopback-only at `http://127.0.0.1:9090`; Alertmanager is loopback-only at `http://127.0.0.1:9093`. Each API and worker has a private exporter on port **9101**, with four distinct scrape targets. No exporter port is published. Native processes enable this exporter with `METRICS_HOST` / `METRICS_PORT`; the default port `0` disables it. The existing `/api/v1/metrics` remains the API HTTP instrumentation endpoint, while the private exporter also collects operational database gauges and process-local worker/transaction metrics.
+
+The [alert rules](../ops/monitoring/alerts.yml) cover missing targets, failed telemetry collection, worker heartbeats older than 45 seconds, holds overdue more than 90 seconds, database transaction failures after driver retries, invariant violations/stale scans, email age above 5 minutes or queue depth above 100, job failures, failed backups, and snapshot age beyond 30 minutes. Rule-specific `for` periods avoid brief startup/transient noise. The invariant scan reads a consistent snapshot without the old 5,000-document truncation and checks the CLI's six invariants plus inventory/allotment correspondence. Heartbeats and job success are distinct signals; process health alone does not establish progress.
+
+The default Alertmanager receiver records firing alerts in its UI and **sends no external notifications**. Configure and test an approved email/webhook receiver in `ops/monitoring/alertmanager.yml` before production, with credentials supplied by your secret manager. Configure monitoring of Prometheus/Alertmanager themselves outside this application; an in-stack monitor cannot report its own host loss. `promtool test rules ops/monitoring/alerts.test.yml` exercises all 11 alert conditions and a healthy case. CI runs these checks with the pinned Prometheus image. The local live drill fires API-down, overdue-hold, invariant, and email-backlog alerts without sending messages.
+
+### Scheduled, protected snapshots
+
+The optional `backup` profile runs `backup_operations.py schedule`: a snapshot immediately on startup, then a **15-minute delay after each completed attempt**, retaining **96 successful encrypted archives**. Failed attempts log a sanitized failure type, update durable failure records when MongoDB is reachable, and retry on the next interval. API/worker exporters expose backup timestamps/failures; stale-snapshot alerts also detect a stopped scheduler or loss of the database. Retention runs only after publishing a complete successful archive.
+
+Backups read all application collections in **one read-only MongoDB snapshot transaction**. BSON files, exact counts and SHA-256 hashes, allocation record digests, indexes, validators, and credit bounds are captured together. A concurrent schema change aborts the attempt; schedule migrations outside the snapshot window. Large snapshots may hit MongoDB's transaction lifetime limit (commonly 60 seconds); monitor failures and size/tune the deployment before relying on the targets below. This application-database format is not an oplog/PITR or whole-cluster backup and does not back up database users/roles or deployment secrets.
+
+The archive uses OpenSSL CMS with **AES-256-GCM**. The scheduler receives only a public encryption certificate; keep the matching private decryption key separately in an access-controlled recovery vault, retain old keys when rotating certificates, and test recovery from that vault. No private key is mounted into the scheduled backup service. Generate a backup-specific key pair in your secure provisioning environment, for example:
+
+```bash
+# Run in a private directory; store the private key offline after provisioning.
+openssl req -x509 -newkey rsa:3072 -nodes -days 365 \
+  -subj /CN=FairNest-backup -keyout backup.key -out backup.crt
+```
+
+Put the **public certificate** at `.secrets/backup.crt` (or set `BACKUP_CERTIFICATE_FILE`). For production, supply `.secrets/backup_mongo_uri` as a read-only snapshot account, with additional permission to update the `job_locks` backup status record in the application database. Do not reuse root credentials. `BACKUP_MONGO_URI_FILE` / `BACKUP_MONGO_URI` are mutually exclusive; production operational connections require password authentication and verified TLS. Private CA bundles use `BACKUP_MONGO_TLS_CA_FILE` and an explicitly mounted readable bundle. The application JWT/SMTP secrets are not needed by the backup image.
+
+Only authenticated encrypted bytes enter the retained backup directory, which must be mode **0700** and writable by UID **1001**. Compose stages plaintext BSON in a private **256 MiB tmpfs** at `/tmp`; increase its capacity for larger datasets. Native execution must use protected scratch storage (`BACKUP_SCRATCH_DIR` if needed). Archives are mode **0600**, published atomically after fsync. The default named volume is suitable for local drills. **For production, use a protected off-host mount** and the supplied overlay so startup refuses a missing directory. Verify mount identity and health before launch; an existing local directory does not establish that off-host storage is mounted:
+
+```bash
+# Pre-provision the off-host storage/mount, private permissions, and UID 1001 access.
+# Set FAIRNEST_BACKUP_STORAGE to its absolute path in the deployment environment.
+docker compose --env-file .env.production \
+  -f docker-compose.production.yml -f docker-compose.backup-storage.yml \
+  --profile monitoring --profile backup up --build -d
+```
+
+The overlay does not provision or authenticate a storage provider. Restrict its access, monitor mount availability, maintain independent/immutable copies according to institutional policy, and include that provider in restore drills. The archive contains password/session hashes and potentially unexpired account links; access and key protection matter even though the retained file is encrypted. Routine application startup does not restore a backup.
+
+### Recovery objectives and safe restore
+
+| Failure | Target | Data-loss objective |
+|---|---|---|
+| One API fails, survivor reachable through both Nginx hops | RTO 15 seconds | No acknowledged committed writes lost |
+| Primary election with a healthy majority | RTO 30 seconds | Zero majority-acknowledged write loss |
+| Independent lifecycle/email worker restart | RTO 30 seconds to a fresh persisted heartbeat | Durable queued work retained; SMTP delivery remains at least once |
+| Isolated database restore and verification | RTO 5 minutes for the tested synthetic dataset | Backup RPO 30 minutes |
+
+The snapshot timestamp, rather than archive completion time, drives the RPO alert. The 15-minute scheduling delay and nominal 5-minute attempt budget leave margin inside the 30-minute objective. These are **operational targets**, not guarantees for arbitrary data size, lost quorum, missing encryption keys, off-host storage outages, or operator response time. The restore RTO measures command start through decryption, data/index restoration, counts, allocation replay, and invariants; it excludes obtaining keys/storage and cutover. Measure the complete institutional disaster response separately.
+
+Restore requires a **new `fairnest_restore_*` database** and refuses an existing destination or the source database. Use an isolated recovery replica set and a separately authorized restore account; production connection validation still applies. Supply `RESTORE_MONGO_URI_FILE` / `RESTORE_MONGO_URI` and optional `RESTORE_MONGO_TLS_CA_FILE` through the recovery environment. With backend dependencies, OpenSSL, and the offline key available:
+
+```bash
+python backend/scripts/backup_operations.py restore \
+  --archive /protected-storage/fairnest-SNAPSHOT.cms \
+  --certificate /recovery/backup.crt --key /recovery/backup.key \
+  --database fairnest_restore_DRILL_ID
+```
+
+The verifier authenticates/decrypts the archive, rejects unsafe tar entries, verifies BSON hashes and every collection count, matches all allocation record digests, replays every MAIN allocation's commitment/input/output checks, and runs full invariants. Indexes (including TTL indexes) are installed after data verification, so expiry cannot silently change the counts during checking. Verification reports captured counts; TTL expiry may remove stale records afterward. Failure leaves only the isolated partial destination for inspection and never drops or overwrites source data. Rebuild database users/secrets and perform a separate approved cutover after verification; account links/session lifetimes may require operational invalidation following recovery.
+
+### Reproducible acceptance drill
+
+After committing the phase 5 changes, run `make verify-operations`. It archives **committed HEAD** into a fresh temporary checkout, uses an isolated Compose project and volumes with ephemeral loopback host ports, creates only synthetic users/bookings, and runs all traffic through **frontend Nginx → load balancer → API**. It kills one API, verifies the API-down alert, steps down the database primary under browsing traffic, independently restarts both worker types, requires new heartbeat timestamps, injects alert conditions, and restores an encrypted snapshot into a fresh database. Cleanup removes only that drill's project/volumes. Real `.env` files, application databases, and secrets are not copied. The manual **HA operations acceptance** GitHub Actions workflow runs the same Docker command and saves its evidence.
+
+For local executable verification:
+
+```bash
+python backend/scripts/verify_ha_operations.py --mode native \
+  --nginx /path/to/nginx --prometheus /path/to/prometheus \
+  --out evaluation/operations-native
+```
+
+Native mode requires `mongod`, OpenSSL, GNU tar, and backend dependencies; it creates three loopback replica-set members and disposable API/worker/Nginx/Prometheus processes. It uses the checked-in proxy and alert configurations, but does not validate Docker networking, image builds, file mounts, container DNS, or external storage. See [phase 5 evidence](05-test-report.md#phase-5--ha-monitoring-and-backup-operations-2026-11-22). Docker acceptance remains explicitly pending where this account lacks daemon access.

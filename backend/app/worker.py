@@ -241,34 +241,17 @@ async def run_close_cycle_check(db, client):
 
 
 async def run_invariant_check(db):
-    violations = []
-    inventory = (
-        await db["room_inventory"]
-        .find({"status": {"$in": ["HELD", "CONFIRMED"]}})
-        .to_list(length=5000)
+    from app.ops.invariants import check_invariants
+
+    settings = get_settings()
+    violations = await check_invariants(db, settings.C_MIN, settings.C_MAX)
+    await db["job_locks"].update_one(
+        {"job_name": "invariant_result"},
+        {"$set": {"violations": len(violations), "checked_at": _clock.now()}},
+        upsert=True,
     )
-    for inv in inventory:
-        active_allotments = await db["allotments"].count_documents(
-            {"cycle_id": inv["cycle_id"], "room_id": inv["room_id"], "is_active": True}
-        )
-        if active_allotments != 1:
-            violations.append(
-                f"Room {inv['room_id']} in cycle {inv['cycle_id']} "
-                f"has status {inv['status']} but {active_allotments} active allotments"
-            )
-    available = await db["room_inventory"].find({"status": "AVAILABLE"}).to_list(length=5000)
-    for inv in available:
-        active_allotments = await db["allotments"].count_documents(
-            {"cycle_id": inv["cycle_id"], "room_id": inv["room_id"], "is_active": True}
-        )
-        if active_allotments > 0:
-            violations.append(
-                f"AVAILABLE room {inv['room_id']} has {active_allotments} active allotments"
-            )
     if violations:
-        logger.critical("INVARIANT VIOLATIONS DETECTED: %s", violations)
-    else:
-        logger.debug("Invariant check passed")
+        logger.critical("INVARIANT VIOLATIONS DETECTED (%s)", len(violations))
     return violations
 
 
@@ -327,9 +310,12 @@ async def main():
         db = get_db(settings.MONGO_DB)
         await create_indexes(db)
         await create_validators(db)
-        await run_jobs(
-            db, "worker", lifecycle_jobs(db, get_client()), settings.WORKER_JOB_TIMEOUT_SECONDS
-        )
+        from app.ops.monitoring import exporter
+
+        async with exporter(db, "worker", settings):
+            await run_jobs(
+                db, "worker", lifecycle_jobs(db, get_client()), settings.WORKER_JOB_TIMEOUT_SECONDS
+            )
     finally:
         await close_db()
 

@@ -36,8 +36,13 @@ async def lifespan(app: FastAPI):
     db = get_db(settings.MONGO_DB)
     await create_indexes(db)
     await create_validators(db)
-    yield
-    await close_db()
+    from app.ops.monitoring import exporter
+
+    try:
+        async with exporter(db, "api", settings):
+            yield
+    finally:
+        await close_db()
 
 
 def create_app() -> FastAPI:

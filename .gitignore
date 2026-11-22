@@ -36,3 +36,7 @@ evaluation/**/api*.txt
 evaluation/**/worker*.txt
 # Recreated by the system drill; committed JSON retains per-case summaries.
 evaluation/**/*-api*.prom
+
+# Private backup artifacts
+.backups/
+*.cms

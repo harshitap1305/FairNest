@@ -1,0 +1,20 @@
+name: HA operations acceptance
+on:
+  workflow_dispatch:
+jobs:
+  operations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r backend/requirements.txt
+      - name: Fresh-checkout Docker recovery, alert and restore drill
+        run: python backend/scripts/verify_ha_operations.py --mode docker --out evaluation/operations-docker
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: operations-evidence
+          path: evaluation/operations-docker/

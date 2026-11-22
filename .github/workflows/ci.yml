@@ -19,7 +19,13 @@ jobs:
         run: |
           FAIRNEST_ENV_FILE=.env.example docker compose config --quiet
           FAIRNEST_ENV_FILE=.env.example docker compose -f docker-compose.ha.yml config --quiet
-          FAIRNEST_ENV_FILE=.env.production.example docker compose --env-file .env.production.example -f docker-compose.production.yml config --quiet
+          FAIRNEST_ENV_FILE=.env.production.example docker compose --env-file .env.production.example -f docker-compose.production.yml --profile monitoring --profile backup config --quiet
+          FAIRNEST_ENV_FILE=.env.production.example FAIRNEST_BACKUP_STORAGE=/tmp/protected-store docker compose --env-file .env.production.example -f docker-compose.production.yml -f docker-compose.backup-storage.yml --profile monitoring --profile backup config --quiet
+
+      - name: Validate monitoring configuration and alert behavior
+        run: |
+          docker run --rm -v "$PWD/ops/monitoring:/etc/prometheus:ro" --entrypoint promtool prom/prometheus:v3.16.0 check config /etc/prometheus/prometheus.yml
+          docker run --rm -v "$PWD/ops/monitoring:/rules:ro" --entrypoint promtool prom/prometheus:v3.16.0 test rules /rules/alerts.test.yml
 
   backend:
     name: Backend tests (FastAPI + MongoDB rs0)
