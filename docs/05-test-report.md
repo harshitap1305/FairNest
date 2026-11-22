@@ -61,3 +61,13 @@ Room-list responses now use direct ORJSON serialization to avoid redundant gener
 | Real email, usability study, dependency advisory remediation | Not part of these synthetic drills | Not validated |
 
 The API metrics endpoint is `/api/v1/metrics`; labels contain method/status rather than student IDs or resource URLs. Scrape each API separately. The worker now automatically settles CLOSED cycles and writes a heartbeat. The final native drill ran with these worker changes, but the dedicated new operational assertions still require an approved regression run.
+
+## Phase 1 room safety verification — 22 November 2026
+
+The subsequent full backend run passed **198 tests**, including the two operational tests previously reported as unrun. This supersedes their pending verification status above. The run used Python 3.12 and a disposable loopback MongoDB 8.0.21 single-node replica set; the CI Python 3.11/MongoDB 7 environment was not executed in this local verification.
+
+The 17 new cases in `tests/integration/test_room_safety.py` cover unsafe-room revocation for HELD and CONFIRMED allotments, replacement offers on other rooms, zero-penalty settlement, transaction rollback and retry after notification/audit failures, atomic maintenance toggles, concurrent acceptance/cascade, role and hostel scope, capacity-edit rejection for all live inventory states, historical capacity preservation, and a controlled release-opening/capacity-edit race.
+
+The warden UI now exposes **Revoke and block room** separately from ordinary **Revoke**. The new command atomically marks the room MAINTENANCE, its inventory BLOCKED, and the allotment REVOKED before cascade. Release opening snapshots and locks room descriptors transactionally, coordinating with catalogue edits. No database migration is required; `rooms.inventory_revision` is initialized by its first atomic increment.
+
+Frontend tests, ESLint, and the production build passed under Node 18.19.1. All seven changed Python files pass Ruff and Black; `git diff --check` passes. Browser interaction was not exercised. The load measurements above were not rerun by this phase, so the recorded latency failures remain open.

@@ -17,6 +17,7 @@ from app.core.scope import (
 )
 from app.repositories import catalogue as cat_repo
 from app.repositories import core_repos as repo
+from app.services import catalogue_service
 from app.services.catalogue_service import parse_room_entries
 
 router = APIRouter(tags=["catalogue"])
@@ -367,56 +368,4 @@ async def update_room(room_id: str, body: dict, user=Depends(current_warden), db
         raise NotFoundError("Room not found")
     assert_staff_scope(user, room["hostel_id"])
 
-    allowed_fields = {"status", "capacity", "features", "room_no"}
-    update = {k: v for k, v in body.items() if k in allowed_fields}
-    if not update:
-        return {"message": "No changes"}
-
-    if "status" in update and update["status"] not in ("ACTIVE", "MAINTENANCE"):
-        raise ValidationError("Status must be ACTIVE or MAINTENANCE")
-    if "capacity" in update:
-        cap = int(update["capacity"])
-        if cap < 1 or cap > 8:
-            raise ValidationError("Capacity must be 1-8")
-        update["capacity"] = cap
-
-    # Guard against altering rooms with active HELD/CONFIRMED allotments
-    if update.get("status") == "MAINTENANCE":
-        live_busy = await db["room_inventory"].find_one(
-            {
-                "room_id": room_id,
-                "is_live": True,
-                "status": {"$in": ["HELD", "CONFIRMED"]},
-            }
-        )
-        if live_busy:
-            raise ConflictError(
-                "Room has an active HELD or CONFIRMED allotment; revoke allotment before setting maintenance",
-                code="ROOM_BUSY",
-            )
-        await db["room_inventory"].update_many(
-            {"room_id": room_id, "is_live": True, "status": "AVAILABLE"},
-            {"$set": {"status": "BLOCKED"}},
-        )
-    elif update.get("status") == "ACTIVE":
-        await db["room_inventory"].update_many(
-            {"room_id": room_id, "is_live": True, "status": "BLOCKED"},
-            {"$set": {"status": "AVAILABLE"}},
-        )
-
-    await cat_repo.update_room(db, room_id, update)
-    await repo.create_audit_log(
-        db,
-        {
-            "actor_id": str(user["_id"]),
-            "role": user["role"],
-            "action": "UPDATE_ROOM",
-            "target_type": "room",
-            "target_id": room_id,
-            "before": {"status": room.get("status"), "capacity": room.get("capacity")},
-            "after": update,
-            "request_id": "",
-            "ip": "",
-        },
-    )
-    return {"message": "Room updated"}
+    return await catalogue_service.update_room(db, room_id, body, user)

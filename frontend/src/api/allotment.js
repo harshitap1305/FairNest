@@ -32,6 +32,9 @@ export const revokeAllotment = (allotmentId, reason) =>
     headers: { 'Idempotency-Key': generateIdempotencyKey() },
   }).then((r) => r.data)
 
+export const revokeAndBlockRoom = (allotmentId, reason) =>
+  client.post(`/admin/allotments/${allotmentId}/revoke-and-block`, { reason }).then((r) => r.data)
+
 export const extendHold = (allotmentId, reason, extraHours = 24) =>
   client.post(`/admin/allotments/${allotmentId}/extend`, { reason, extra_hours: extraHours }, {
     headers: { 'Idempotency-Key': generateIdempotencyKey() },

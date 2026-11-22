@@ -4,6 +4,10 @@ from __future__ import annotations
 
 import re
 
+from app.core.errors import ConflictError, NotFoundError, ValidationError
+from app.db.transactions import transactional
+from app.repositories import catalogue as cat_repo
+from app.repositories import core_repos as repo
 
 _VALID_ROOM_NO = re.compile(r"^[A-Z0-9\-/]{1,10}$")
 
@@ -42,6 +46,7 @@ def parse_room_entries(
     tokens = [t.strip() for t in re.split(r"[,\n]", room_numbers or "") if t.strip()]
     if len(tokens) > max_tokens:
         from app.core.errors import ValidationError
+
         raise ValidationError(f"Maximum {max_tokens} rooms per batch (got {len(tokens)})")
 
     seen: set[str] = set()
@@ -100,3 +105,76 @@ async def get_availability_summary(db, cycle_id: str) -> dict:
         "available_beds": available,
         "held_beds": held,
     }
+
+
+@transactional
+async def update_room(db, room_id: str, body: dict, user: dict) -> dict:
+    """Edit catalogue and live inventory atomically, coordinated with release opening."""
+    room = await cat_repo.get_room(db, room_id)
+    if not room:
+        raise NotFoundError("Room not found")
+    await cat_repo.lock_rooms(db, [room_id])
+
+    allowed_fields = {"status", "capacity", "features", "room_no"}
+    update = {k: v for k, v in body.items() if k in allowed_fields}
+    if not update:
+        return {"message": "No changes"}
+
+    if "status" in update and update["status"] not in ("ACTIVE", "MAINTENANCE"):
+        raise ValidationError("Status must be ACTIVE or MAINTENANCE")
+    if "capacity" in update:
+        try:
+            cap = int(update["capacity"])
+        except (ValueError, TypeError, OverflowError) as exc:
+            raise ValidationError("Capacity must be an integer between 1 and 8") from exc
+        if cap < 1 or cap > 8:
+            raise ValidationError("Capacity must be 1-8")
+        update["capacity"] = cap
+        if cap != room["capacity"] and await db["room_inventory"].find_one(
+            {"room_id": room_id, "is_live": True}
+        ):
+            raise ConflictError(
+                "Capacity cannot change while the room belongs to a live release",
+                code="ROOM_IN_LIVE_RELEASE",
+            )
+
+    # Guard against altering rooms with active HELD/CONFIRMED allotments
+    if update.get("status") == "MAINTENANCE":
+        live_busy = await db["room_inventory"].find_one(
+            {
+                "room_id": room_id,
+                "is_live": True,
+                "status": {"$in": ["HELD", "CONFIRMED"]},
+            }
+        )
+        if live_busy:
+            raise ConflictError(
+                "Room has an active HELD or CONFIRMED allotment; use Revoke and block room to mark it unavailable",
+                code="ROOM_BUSY",
+            )
+        await db["room_inventory"].update_many(
+            {"room_id": room_id, "is_live": True, "status": "AVAILABLE"},
+            {"$set": {"status": "BLOCKED"}, "$inc": {"version": 1}},
+        )
+    elif update.get("status") == "ACTIVE":
+        await db["room_inventory"].update_many(
+            {"room_id": room_id, "is_live": True, "status": "BLOCKED"},
+            {"$set": {"status": "AVAILABLE"}, "$inc": {"version": 1}},
+        )
+
+    await cat_repo.update_room(db, room_id, update)
+    await repo.create_audit_log(
+        db,
+        {
+            "actor_id": str(user["_id"]),
+            "role": user["role"],
+            "action": "UPDATE_ROOM",
+            "target_type": "room",
+            "target_id": room_id,
+            "before": {"status": room.get("status"), "capacity": room.get("capacity")},
+            "after": update,
+            "request_id": "",
+            "ip": "",
+        },
+    )
+    return {"message": "Room updated"}

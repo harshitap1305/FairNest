@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-from typing import Optional
 
 from fastapi import APIRouter, Depends, Header
 from fastapi.responses import JSONResponse
@@ -56,9 +55,13 @@ async def get_my_latest_allotment(
     uid = str(user["_id"])
     if cycle_id:
         return await get_my_allotment_for_cycle(cycle_id, user, db)
-    rows = await db["allotments"].find(
-        {"members.user_id": uid}
-    ).sort([("is_active", -1), ("created_at", -1)]).limit(1).to_list(length=1)
+    rows = (
+        await db["allotments"]
+        .find({"members.user_id": uid})
+        .sort([("is_active", -1), ("created_at", -1)])
+        .limit(1)
+        .to_list(length=1)
+    )
     if not rows:
         return None
     return await allotment_service.serialize_allotment(db, rows[0])
@@ -88,14 +91,21 @@ async def list_allotments(
     if status:
         q["status"] = status
 
-    rows = await db["allotments"].find(q).sort("created_at", -1).skip(skip).limit(limit).to_list(length=limit)
+    rows = (
+        await db["allotments"]
+        .find(q)
+        .sort("created_at", -1)
+        .skip(skip)
+        .limit(limit)
+        .to_list(length=limit)
+    )
     return [await allotment_service.serialize_allotment(db, a) for a in rows]
 
 
 @router.post("/allotments/{allotment_id}/accept")
 async def accept_allotment(
     allotment_id: str,
-    idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
+    idempotency_key: str | None = Header(None, alias="Idempotency-Key"),
     user=Depends(get_current_user),
     db=Depends(get_db),
     client=Depends(get_client),
@@ -109,14 +119,16 @@ async def accept_allotment(
     doc = await allotment_service.accept_allotment(db, client, allotment_id, uid)
     out = await allotment_service.serialize_allotment(db, doc)
     if idempotency_key:
-        await store_idempotency(db, uid, idempotency_key, req_hash, json.loads(json.dumps(out, default=str)), 200)
+        await store_idempotency(
+            db, uid, idempotency_key, req_hash, json.loads(json.dumps(out, default=str)), 200
+        )
     return out
 
 
 @router.post("/allotments/{allotment_id}/decline")
 async def decline_allotment(
     allotment_id: str,
-    idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
+    idempotency_key: str | None = Header(None, alias="Idempotency-Key"),
     user=Depends(get_current_user),
     db=Depends(get_db),
     client=Depends(get_client),
@@ -130,14 +142,16 @@ async def decline_allotment(
     doc = await allotment_service.decline_allotment(db, client, allotment_id, uid)
     out = await allotment_service.serialize_allotment(db, doc)
     if idempotency_key:
-        await store_idempotency(db, uid, idempotency_key, req_hash, json.loads(json.dumps(out, default=str)), 200)
+        await store_idempotency(
+            db, uid, idempotency_key, req_hash, json.loads(json.dumps(out, default=str)), 200
+        )
     return out
 
 
 @router.post("/allotments/{allotment_id}/cancel")
 async def cancel_allotment(
     allotment_id: str,
-    idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
+    idempotency_key: str | None = Header(None, alias="Idempotency-Key"),
     user=Depends(get_current_user),
     db=Depends(get_db),
     client=Depends(get_client),
@@ -151,7 +165,9 @@ async def cancel_allotment(
     doc = await allotment_service.cancel_allotment(db, client, allotment_id, uid)
     out = await allotment_service.serialize_allotment(db, doc)
     if idempotency_key:
-        await store_idempotency(db, uid, idempotency_key, req_hash, json.loads(json.dumps(out, default=str)), 200)
+        await store_idempotency(
+            db, uid, idempotency_key, req_hash, json.loads(json.dumps(out, default=str)), 200
+        )
     return out
 
 
@@ -163,6 +179,21 @@ async def revoke_allotment(
     db=Depends(get_db),
     client=Depends(get_client),
 ):
+    return await _revoke_allotment(allotment_id, body, user, db, client)
+
+
+@router.post("/admin/allotments/{allotment_id}/revoke-and-block")
+async def revoke_and_block_room(
+    allotment_id: str,
+    body: dict,
+    user=Depends(current_warden),
+    db=Depends(get_db),
+    client=Depends(get_client),
+):
+    return await _revoke_allotment(allotment_id, body, user, db, client, block_room=True)
+
+
+async def _revoke_allotment(allotment_id, body, user, db, client, *, block_room=False):
     reason = (body.get("reason") or "").strip()
     if len(reason) < 10:
         raise ValidationError("Reason must be at least 10 characters")
@@ -170,9 +201,12 @@ async def revoke_allotment(
     if not existing:
         raise NotFoundError("Allotment not found")
     cycle = await cat_repo.get_cycle(db, existing["cycle_id"])
-    if cycle:
-        assert_staff_scope(user, cycle["hostel_id"])
-    doc = await allotment_service.revoke_allotment(db, client, allotment_id, reason, str(user["_id"]))
+    if not cycle:
+        raise NotFoundError("Cycle not found")
+    assert_staff_scope(user, cycle["hostel_id"])
+    doc = await allotment_service.revoke_allotment(
+        db, client, allotment_id, reason, str(user["_id"]), block_room=block_room
+    )
     return await allotment_service.serialize_allotment(db, doc)
 
 
@@ -193,7 +227,9 @@ async def extend_hold(
     if cycle:
         assert_staff_scope(user, cycle["hostel_id"])
     extra_hours = int(body.get("extra_hours", 24))
-    doc = await allotment_service.extend_hold(db, allotment_id, reason, str(user["_id"]), extra_hours)
+    doc = await allotment_service.extend_hold(
+        db, allotment_id, reason, str(user["_id"]), extra_hours
+    )
     return await allotment_service.serialize_allotment(db, doc)
 
 
@@ -227,5 +263,7 @@ async def manual_assign_application(
     if not cycle:
         raise NotFoundError("Cycle not found")
     assert_staff_scope(user, cycle["hostel_id"])
-    doc = await allotment_service.manual_assign(db, client, cycle_id, application_id, room_id, str(user["_id"]))
+    doc = await allotment_service.manual_assign(
+        db, client, cycle_id, application_id, room_id, str(user["_id"])
+    )
     return await allotment_service.serialize_allotment(db, doc)

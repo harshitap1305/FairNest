@@ -80,6 +80,15 @@ async def get_room(db, room_id: str) -> dict | None:
     return await db["rooms"].find_one({"_id": ObjectId(room_id)})
 
 
+async def lock_rooms(db, room_ids: list[str], session=None) -> None:
+    """Serialize catalogue edits with release snapshots in the same transaction."""
+    await db["rooms"].update_many(
+        {"_id": {"$in": [ObjectId(rid) for rid in room_ids]}},
+        {"$inc": {"inventory_revision": 1}},
+        session=session,
+    )
+
+
 async def get_room_by_hostel_no(db, hostel_id: str, room_no: str) -> dict | None:
     return await db["rooms"].find_one({"hostel_id": hostel_id, "room_no": room_no.upper()})
 
@@ -258,8 +267,10 @@ async def release_room(
     allotment_id: str,
     from_status: str = "HELD",
     session=None,
+    *,
+    target_status: str = "AVAILABLE",
 ) -> bool:
-    """HELD or CONFIRMED → AVAILABLE."""
+    """Release an allotment, optionally blocking an unsafe room atomically."""
     r = await db["room_inventory"].update_one(
         {
             "cycle_id": cycle_id,
@@ -269,7 +280,7 @@ async def release_room(
         },
         {
             "$set": {
-                "status": "AVAILABLE",
+                "status": target_status,
                 "allotment_id": None,
                 "updated_at": _clock.now(),
             },

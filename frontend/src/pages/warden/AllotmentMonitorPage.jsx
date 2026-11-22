@@ -5,7 +5,7 @@ import {
   DialogContent, DialogActions, TextField, MenuItem, Stack,
 } from '@mui/material'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { listAllotments, extendHold, revokeAllotment } from '../../api/allotment'
+import { listAllotments, extendHold, revokeAllotment, revokeAndBlockRoom } from '../../api/allotment'
 import LoadingSpinner from '../../components/common/LoadingSpinner'
 import { formatDatetime, timeUntil } from '../../utils/dates'
 import { getErrorMessage } from '../../utils/errors'
@@ -19,10 +19,28 @@ const STATUS_COLORS = {
   REVOKED: 'error',
 }
 
+const ACTIONS = {
+  extend: {
+    title: 'Extend Hold Deadline',
+    label: 'Extend Hold',
+    description: 'One-time grace extension before hold expiry.',
+  },
+  revoke: {
+    title: 'Revoke Allotment',
+    label: 'Revoke Allotment',
+    description: 'Revoking frees the room for cascade and places the group back into the waitlist without credit penalty.',
+  },
+  block: {
+    title: 'Revoke and Block Room',
+    label: 'Revoke and Block Room',
+    description: 'Mark this room unavailable for maintenance and revoke the allotment together. The group returns to the waitlist without a credit penalty and may receive another eligible room.',
+  },
+}
+
 export default function AllotmentMonitorPage() {
   const qc = useQueryClient()
   const [statusFilter, setStatusFilter] = useState('HELD')
-  const [modalAction, setModalAction] = useState(null) // { type: 'extend' | 'revoke', allotmentId }
+  const [modalAction, setModalAction] = useState(null) // { type: 'extend' | 'revoke' | 'block', allotmentId }
   const [reason, setReason] = useState('')
   const [extraHours, setExtraHours] = useState(24)
   const [mutError, setMutError] = useState(null)
@@ -45,12 +63,17 @@ export default function AllotmentMonitorPage() {
   })
 
   const revokeMut = useMutation({
-    mutationFn: () => revokeAllotment(modalAction.allotmentId, reason),
+    mutationFn: () => {
+      const revoke = modalAction.type === 'block' ? revokeAndBlockRoom : revokeAllotment
+      return revoke(modalAction.allotmentId, reason)
+    },
     onSuccess: () => {
       setModalAction(null)
       setReason('')
       setMutError(null)
       qc.invalidateQueries({ queryKey: ['allotments-warden'] })
+      qc.invalidateQueries({ queryKey: ['hostel-rooms'] })
+      qc.invalidateQueries({ queryKey: ['occupancy'] })
     },
     onError: (e) => setMutError(getErrorMessage(e)),
   })
@@ -58,6 +81,16 @@ export default function AllotmentMonitorPage() {
   if (isLoading) return <LoadingSpinner />
 
   const reasonTooShort = reason.trim().length < 10
+  const action = ACTIONS[modalAction?.type]
+  const isPending = extendMut.isPending || revokeMut.isPending
+  const openAction = (type, allotmentId) => {
+    setReason('')
+    setMutError(null)
+    setModalAction({ type, allotmentId })
+  }
+  const closeAction = () => {
+    if (!isPending) setModalAction(null)
+  }
 
   return (
     <Box sx={{ p: 3 }}>
@@ -122,20 +155,27 @@ export default function AllotmentMonitorPage() {
                         {a.status === 'HELD' && !a.grace_used && (
                           <Button
                             size="small"
-                            onClick={() => { setReason(''); setModalAction({ type: 'extend', allotmentId: a._id }) }}
+                            onClick={() => openAction('extend', a._id)}
                           >
                             Extend Hold
                           </Button>
                         )}
-                        {['HELD', 'CONFIRMED'].includes(a.status) && (
+                        {['HELD', 'CONFIRMED'].includes(a.status) && (<>
                           <Button
                             size="small"
                             color="error"
-                            onClick={() => { setReason(''); setModalAction({ type: 'revoke', allotmentId: a._id }) }}
+                            onClick={() => openAction('revoke', a._id)}
                           >
                             Revoke
                           </Button>
-                        )}
+                          <Button
+                            size="small"
+                            color="error"
+                            onClick={() => openAction('block', a._id)}
+                          >
+                            Revoke and block room
+                          </Button>
+                        </>)}
                       </Stack>
                     </TableCell>
                   </TableRow>
@@ -146,16 +186,14 @@ export default function AllotmentMonitorPage() {
         </TableContainer>
       )}
 
-      <Dialog open={Boolean(modalAction)} onClose={() => setModalAction(null)} maxWidth="sm" fullWidth>
+      <Dialog open={Boolean(modalAction)} onClose={closeAction} maxWidth="sm" fullWidth>
         <DialogTitle>
-          {modalAction?.type === 'extend' ? 'Extend Hold Deadline' : 'Revoke Allotment'}
+          {action?.title}
         </DialogTitle>
         <DialogContent>
           {mutError && <Alert severity="error" sx={{ mb: 2 }}>{mutError}</Alert>}
           <Typography variant="body2" color="text.secondary" mb={2}>
-            {modalAction?.type === 'extend'
-              ? 'One-time grace extension before hold expiry.'
-              : 'Revoking frees the room for cascade and places the group back into the waitlist without credit penalty.'}
+            {action?.description}
           </Typography>
           {modalAction?.type === 'extend' && (
             <TextField
@@ -181,14 +219,14 @@ export default function AllotmentMonitorPage() {
           />
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setModalAction(null)}>Cancel</Button>
+          <Button disabled={isPending} onClick={closeAction}>Cancel</Button>
           <Button
             variant="contained"
-            color={modalAction?.type === 'revoke' ? 'error' : 'primary'}
-            disabled={reasonTooShort || extendMut.isPending || revokeMut.isPending}
+            color={modalAction?.type === 'extend' ? 'primary' : 'error'}
+            disabled={reasonTooShort || isPending}
             onClick={() => (modalAction?.type === 'extend' ? extendMut.mutate() : revokeMut.mutate())}
           >
-            {modalAction?.type === 'extend' ? 'Extend Hold' : 'Revoke Allotment'}
+            {action?.label}
           </Button>
         </DialogActions>
       </Dialog>

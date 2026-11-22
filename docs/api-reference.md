@@ -76,7 +76,7 @@ All FairNest HTTP endpoints are mounted under the `/api/v1` prefix (except Nginx
 | `POST /api/v1/admin/hostels/{hostel_id}/floors` | `WARDEN+` (`assert_staff_scope`) | `{floor_no, label?}` | Creates floor (`409 FLOOR_ALREADY_EXISTS`). |
 | `POST /api/v1/admin/floors/{floor_id}/rooms/from-list` | `WARDEN+` (`assert_staff_scope`) | `?dry_run=false`<br>`{room_numbers, capacity=2, features=[], dry_run?, skip_existing?}` | Parses ≤200 tokens (`101, 102:3, A-10`). Dry-run returns `{to_create, duplicates_in_input, already_exist, invalid}`; commit inserts in ACID txn (`409 ROOMS_ALREADY_EXIST`). |
 | `POST /api/v1/admin/floors/{floor_id}/rooms/bulk` | `WARDEN+` (`assert_staff_scope`) | `{from_no, to_no, capacity=2, features=[]}` | Numeric range batch insert (max 200). |
-| `PATCH /api/v1/admin/rooms/{room_id}` | `WARDEN+` (`assert_staff_scope`) | `{status?, capacity?, features?, room_no?}` | Toggles `ACTIVE`/`MAINTENANCE` & syncs live inventory (`BLOCKED`/`AVAILABLE`). Rejects `MAINTENANCE` if room is `HELD`/`CONFIRMED` (`409 ROOM_BUSY`). |
+| `PATCH /api/v1/admin/rooms/{room_id}` | `WARDEN+` (`assert_staff_scope`) | `{status?, capacity?, features?, room_no?}` | Toggles `ACTIVE`/`MAINTENANCE` & syncs live inventory (`BLOCKED`/`AVAILABLE`). Rejects `MAINTENANCE` if room is `HELD`/`CONFIRMED` (`409 ROOM_BUSY`); use `revoke-and-block` for unsafe occupied rooms. Capacity changes require no live inventory for the room (`409 ROOM_IN_LIVE_RELEASE`). Catalogue and inventory updates are transactional and serialize with release opening. |
 
 ---
 
@@ -132,6 +132,7 @@ All FairNest HTTP endpoints are mounted under the `/api/v1` prefix (except Nginx
 | `POST /api/v1/allotments/{allotment_id}/cancel` | Bearer (Member) | Optional `Idempotency-Key` | Cancels `CONFIRMED` booking before `final_deadline_at` & cycle close → `CANCELLED`, frees room, marks `FORFEITED`, triggers `run_cascade` (`409 CANCEL_CUTOFF_PASSED`). |
 | `POST /api/v1/admin/allotments/{allotment_id}/extend` | `WARDEN+` (`assert_staff_scope`) | `{reason, extra_hours=24}` | One-time staff extension (`reason` ≥10 chars, `extra_hours` clamped `1..72`). |
 | `POST /api/v1/admin/allotments/{allotment_id}/revoke` | `WARDEN+` (`assert_staff_scope`) | `{reason}` | Revokes `HELD`/`CONFIRMED` (`reason` ≥10 chars), frees room, sets app `WAITLISTED` with `reinsert=True` (`0` penalty), runs `run_cascade`. |
+| `POST /api/v1/admin/allotments/{allotment_id}/revoke-and-block` | `WARDEN+` (`assert_staff_scope`) | `{reason}` | Revokes `HELD`/`CONFIRMED` and marks physical room `MAINTENANCE` and live inventory `BLOCKED` in one transaction. Requires reason ≥10 chars. Reinserts the application without a credit penalty; cascade runs only after commit and excludes the blocked room. |
 | `POST /api/v1/admin/cycles/{cycle_id}/cascade` | `ADMIN+` (`assert_staff_scope`) | Path `cycle_id` | Triggers deterministic `assign_in_order` cascade (`{cascade_allotted, allotted, round_no, remaining_waitlisted}`). |
 | `POST /api/v1/admin/applications/{application_id}/assign` | `ADMIN+` (`assert_staff_scope`) | `{cycle_id, room_id}` | Manual override offering an `AVAILABLE` fitting room (`round_no=99`, `HELD`). |
 

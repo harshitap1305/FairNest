@@ -93,7 +93,7 @@ npm install && npm run dev
 
 ### Pre-Release Checklist (Before Opening a Hostel Cycle)
 1. Confirm `GET /api/v1/health/ready` returns `{"status": "ok", "db": "connected"}` and `worker` is running (`run_invariant_check` runs every `10m`).
-2. Verify physical rooms on [`/warden/rooms`](features.md#3-warden-workflows-warden-plus-admin--super_admin) (`ACTIVE` vs `MAINTENANCE`).
+2. Room capacity changes are rejected while any release has live inventory for that room (`409 ROOM_IN_LIVE_RELEASE`), including available or blocked rooms. Change capacity after closing/settling the release; historical inventory snapshots retain their original capacity. Verify physical rooms on [`/warden/rooms`](features.md#3-warden-workflows-warden-plus-admin--super_admin) (`ACTIVE` vs `MAINTENANCE`).
 3. Verify any accessibility priority requests in `/warden/accessibility` **before** `close-window` runs (because Tier `0` vs Tier `1` is snapshotted onto `SUBMITTED` applications at `close-window`).
 4. Ensure overlapping cycles on the same physical rooms are closed/settled (`is_live: false`), avoiding `409 ROOM_IN_LIVE_RELEASE`.
 
@@ -102,7 +102,7 @@ npm install && npm run dev
 | Incident | Diagnosis | Recovery Procedure |
 |---|---|---|
 | **Allocation failed mid-flight leaving cycle in `ALLOCATING`** | Check `backend` JSON logs by `X-Request-ID`. | `allocation_service.run_allocation` contains an `except:` rollback to `APPLICATIONS_CLOSED`. If the container was `SIGKILL`ed before reaching `except:`, verify no `MAIN` run was inserted in `allocation_runs`, then safely reset `cycles.status` back to `APPLICATIONS_CLOSED` via mongosh and retry `/allocate`. |
-| **Room reported unsafe / uninhabitable after allotment** | Student reports maintenance emergency on `HELD` or `CONFIRMED` room. | Do **not** toggle maintenance first (`409 ROOM_BUSY`). Open `/warden/allotments`, **Revoke** the allotment with an audit reason (≥10 chars) to put the displaced group at the front of the next cascade (`reinsert=True`, `0` penalty), then mark the room `MAINTENANCE` (`BLOCKED`). |
+| **Room reported unsafe / uninhabitable after allotment** | Student reports maintenance emergency on `HELD` or `CONFIRMED` room. | Do **not** toggle maintenance first (`409 ROOM_BUSY`). Open `/warden/allotments` and choose **Revoke and block room** with an audit reason (≥10 chars). This atomically marks the room `MAINTENANCE`, its live inventory `BLOCKED`, and the allotment `REVOKED`, then reinserts the displaced group without a credit penalty. Cascade runs after commit and can offer another eligible room. Ordinary **Revoke** keeps the room available and is not the unsafe-room recovery action. |
 | **Student group stuck awaiting 1 confirmation before deadline** | Roommate has temporary connectivity/travel issue. | Worker automatically applies one `+10m` grace extension when expired if a member is still `PENDING`. If more time is required, Warden/Admin can click **Extend Hold** (+1–72h, once per allotment) in `/warden/allotments`. |
 | **Audit hash check (`verify_allocation`) fails** | Compare `computed_input_hash` vs `stored_input_hash` and `seed_ok`. | Inspect `audit_logs` around cycle `RUN_ALLOCATION`, `CLOSE_WINDOW`, and user accessibility updates. Never manually mutate `applications.weight`, `tier`, or `ranked_choices` after `APPLICATIONS_CLOSED`. |
 | **Account locked after failed logins** | Student hit 5 wrong passwords (`LOCKED` for 15m). | Wait 15m or unlock immediately in `/admin/users` (`PUT /api/v1/admin/users/{id}/unlock`). |

@@ -104,32 +104,9 @@ async def open_cycle_impl(
         raise ValidationError("Application close must be in the future")
     hostel_id = cycle["hostel_id"]
     selected_room_ids: list[str] = cycle.get("room_ids") or []
-    rooms = await cat_repo.list_rooms_by_hostel(db, hostel_id, status="ACTIVE")
-    if selected_room_ids:
-        selected_set = {str(rid) for rid in selected_room_ids}
-        rooms = [r for r in rooms if str(r["_id"]) in selected_set]
-
-    if not rooms:
-        raise ValidationError("No ACTIVE rooms selected/available in this hostel to open cycle")
-
     seed_secret = os.urandom(32).hex()
     seed_commitment = hashlib.sha256(bytes.fromhex(seed_secret)).hexdigest()
     now = _clock.now()
-
-    inventory_docs = [
-        {
-            "cycle_id": cycle_id,
-            "room_id": str(room["_id"]),
-            "hostel_id": room["hostel_id"],
-            "floor_no": room["floor_no"],
-            "capacity": int(room["capacity"]),
-            "status": "AVAILABLE",
-            "allotment_id": None,
-            "is_live": True,
-            "version": 0,
-        }
-        for room in rooms
-    ]
 
     async def _do(session):
         from app.db.transactions import SessionDatabase
@@ -144,6 +121,31 @@ async def open_cycle_impl(
         if not moved:
             raise ConflictError("Cycle state changed", code="CONCURRENT_CHANGE")
         await carry_over_for_cycle(SessionDatabase(db, session), cycle)
+        view = SessionDatabase(db, session)
+        rooms = await cat_repo.list_rooms_by_hostel(view, hostel_id, status="ACTIVE")
+        if selected_room_ids:
+            selected_set = {str(rid) for rid in selected_room_ids}
+            rooms = [r for r in rooms if str(r["_id"]) in selected_set]
+
+        if not rooms:
+            raise ValidationError("No ACTIVE rooms selected/available in this hostel to open cycle")
+
+        await cat_repo.lock_rooms(view, [str(room["_id"]) for room in rooms])
+        inventory_docs = [
+            {
+                "cycle_id": cycle_id,
+                "room_id": str(room["_id"]),
+                "hostel_id": room["hostel_id"],
+                "floor_no": room["floor_no"],
+                "capacity": int(room["capacity"]),
+                "status": "AVAILABLE",
+                "allotment_id": None,
+                "is_live": True,
+                "version": 0,
+            }
+            for room in rooms
+        ]
+
         # Double-check room availability in txn (inv_live_room_unique enforces atomicity too)
         room_ids = [d["room_id"] for d in inventory_docs]
         existing_live = await db["room_inventory"].find_one(
@@ -201,8 +203,10 @@ async def open_cycle_impl(
             session=session,
         )
 
+        return len(inventory_docs)
+
     async with client.start_session() as session:
-        await session.with_transaction(_do)
+        rooms_snapshotted = await session.with_transaction(_do)
 
     # Queue in-app notification for eligible hostel students (best-effort)
     students = (
@@ -230,7 +234,7 @@ async def open_cycle_impl(
 
     return {
         "seed_commitment": seed_commitment,
-        "rooms_snapshotted": len(inventory_docs),
+        "rooms_snapshotted": rooms_snapshotted,
     }
 
 

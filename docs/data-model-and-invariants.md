@@ -164,3 +164,9 @@ Six core invariants are verified on demand by [`scripts/check_invariants.py`](..
 ---
 
 **Related:** [System Architecture](architecture.md) · [ADR-0001: MongoDB Replica Set & Transactions](adr/0001-mongo-transactions.md) · [Operations & Runbook](operations-testing-and-runbook.md)
+
+### Room edits and unsafe-room recovery
+
+Release opening snapshots room descriptors inside its transaction. It increments `rooms.inventory_revision` for the selected rooms, coordinating with transactional catalogue edits. A concurrent capacity edit either finishes before the snapshot or is rejected while live inventory exists; historical inventory keeps its original capacity.
+
+`revoke-and-block` changes the physical room to `MAINTENANCE`, releases its held/confirmed inventory directly to `BLOCKED`, revokes the allotment, reinserts its application, and writes notifications/audits in one transaction. Cascade runs after commit. Ordinary revocation still releases inventory to `AVAILABLE`.

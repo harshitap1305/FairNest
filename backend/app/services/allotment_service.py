@@ -344,7 +344,9 @@ async def cancel_allotment(db, client, allotment_id: str, user_id: str) -> dict:
 # ─────────────────────────── revoke (admin / warden) ─────────────────────────
 
 
-async def revoke_allotment(db, client, allotment_id: str, reason: str, actor_id: str) -> dict:
+async def revoke_allotment(
+    db, client, allotment_id: str, reason: str, actor_id: str, *, block_room: bool = False
+) -> dict:
     """Admin/warden revokes. No credit penalty. Priority reinsert in cascade."""
     now = _clock.now()
 
@@ -361,14 +363,44 @@ async def revoke_allotment(db, client, allotment_id: str, reason: str, actor_id:
             )
 
         from_status = allotment["status"]
-        await cat_repo.release_room(
+        if block_room:
+            await cat_repo.lock_rooms(db, [allotment["room_id"]], session=session)
+            room = await db["rooms"].find_one(
+                {"_id": ObjectId(allotment["room_id"])}, session=session
+            )
+            if not room:
+                raise NotFoundError("Room not found")
+            await db["rooms"].update_one(
+                {"_id": room["_id"]},
+                {"$set": {"status": "MAINTENANCE", "updated_at": now}},
+                session=session,
+            )
+            await repo.create_audit_log(
+                db,
+                {
+                    "actor_id": actor_id,
+                    "role": "ADMIN",
+                    "action": "BLOCK_UNSAFE_ROOM",
+                    "target_type": "room",
+                    "target_id": allotment["room_id"],
+                    "before": {"status": room["status"]},
+                    "after": {"status": "MAINTENANCE", "reason": reason},
+                    "request_id": "",
+                    "ip": "",
+                },
+                session=session,
+            )
+        released = await cat_repo.release_room(
             db,
             allotment["cycle_id"],
             allotment["room_id"],
             allotment_id,
             from_status=from_status,
             session=session,
+            target_status="BLOCKED" if block_room else "AVAILABLE",
         )
+        if not released:
+            raise ConflictError("Room allotment changed", code="CONCURRENT_CHANGE")
         await repo.update_allotment(
             db,
             allotment_id,
@@ -376,6 +408,7 @@ async def revoke_allotment(db, client, allotment_id: str, reason: str, actor_id:
                 "status": "REVOKED",
                 "is_active": False,
                 "release_reason": f"REVOKED: {reason}",
+                "room_blocked": block_room,
             },
             session=session,
         )
@@ -398,7 +431,9 @@ async def revoke_allotment(db, client, allotment_id: str, reason: str, actor_id:
                     "user_id": m["user_id"],
                     "type": "ALLOTMENT_REVOKED",
                     "title": "Allotment Revoked by Administration",
-                    "body": f"Reason: {reason}. Your application has been reinserted at the top of the waitlist with no credit penalty.",
+                    "body": f"Reason: {reason}. "
+                    + ("The room is unavailable for maintenance. " if block_room else "")
+                    + "Your application has been reinserted at the top of the waitlist with no credit penalty.",
                     "read": False,
                 },
                 session=session,
@@ -409,11 +444,11 @@ async def revoke_allotment(db, client, allotment_id: str, reason: str, actor_id:
             {
                 "actor_id": actor_id,
                 "role": "ADMIN",
-                "action": "REVOKE_ALLOTMENT",
+                "action": "REVOKE_AND_BLOCK_ROOM" if block_room else "REVOKE_ALLOTMENT",
                 "target_type": "allotment",
                 "target_id": allotment_id,
                 "before": {"status": from_status},
-                "after": {"status": "REVOKED", "reason": reason},
+                "after": {"status": "REVOKED", "reason": reason, "room_blocked": block_room},
                 "request_id": "",
                 "ip": "",
             },
