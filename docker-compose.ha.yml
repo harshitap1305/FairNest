@@ -56,6 +56,9 @@ services:
   worker:
     <<: *api
     command: ["python", "-m", "app.worker"]
+  email_worker:
+    <<: *api
+    command: ["python", "-m", "app.email_worker"]
   frontend:
     build: ./frontend
     ports: ["5173:80"]

@@ -1,6 +1,6 @@
 # System Architecture & Design
 
-FairNest is structured as a **layered modular monolith** paired with a **dedicated background worker**, a **React 18 Single Page Application (SPA)**, a **replicated MongoDB database (`rs0`)**, and a **pure-core-sharing simulation suite**. This architecture delivers strong ACID consistency, clean domain boundaries, and zero algorithmic drift between online allocation and offline fairness experiments without the distributed-transaction overhead of microservices.
+FairNest is structured as a **layered modular monolith** paired with **separate lifecycle and email workers**, a **React 18 Single Page Application (SPA)**, a **replicated MongoDB database (`rs0`)**, and a **pure-core-sharing simulation suite**. This architecture delivers strong ACID consistency, clean domain boundaries, and zero algorithmic drift between online allocation and offline fairness experiments without the distributed-transaction overhead of microservices.
 
 ---
 
@@ -11,6 +11,7 @@ flowchart LR
     Browser["User Browser (React 18 SPA)"] -->|HTTP /api/v1/*| Nginx["Nginx Reverse Proxy (Port 5173 -> 80)"]
     Nginx -->|"Static Assets (1y immutable)"| SPA["Built Vite Bundle (/usr/share/nginx/html)"]
     Nginx -->|"Proxy /api/"| API["FastAPI Backend API (uvicorn :8000)"]
+    Email["Email Worker (python -m app.email_worker)"] --> Mongo
     Worker["Background Lifecycle Worker (python -m app.worker)"] -->|"w=majority / ACID Txns"| Mongo["MongoDB 7/8 Replica Set rs0 (:27017)"]
     API -->|"AsyncMongoClient w=majority"| Mongo
     CLI["Admin CLI Scripts (bootstrap, demo, verify, invariants)"] --> Mongo
@@ -24,12 +25,13 @@ flowchart LR
 |---|---|---|---|---|
 | **MongoDB (`mongo`)** | `mongod --replSet rs0` | `27017` | Persistent store across 20 collections, partial unique indexes, TTL cleanup, `$jsonSchema` validation, multi-document ACID transactions. | [docker-compose.yml](../docker-compose.yml) |
 | **FastAPI API (`backend`)** | `uvicorn app.main:app` | `8000` | HTTP JSON API under `/api/v1`, JWT auth, rate limiting, RBAC & hostel scope enforcement, idempotency, transactional mutations. | [main.py](../backend/app/main.py) |
-| **Lifecycle Worker (`worker`)** | `python -m app.worker` | — | Autonomous 30-second loop: +10m hold grace, hold expiry + cascade, scheduled window open/close, cycle auto-close, 10-minute invariant checks. | [worker.py](../backend/app/worker.py) |
+| **Lifecycle Worker (`worker`)** | `python -m app.worker` | — | Independent jobs every 30 seconds: +10m hold grace, hold expiry + cascade, scheduled window open/close, cycle auto-close, 10-minute invariant checks. | [worker.py](../backend/app/worker.py) |
+| **Email Worker (`email_worker`)** | `python -m app.email_worker` | — | Bounded SMTP delivery, expiring-link cleanup, retry leases, and queue/job health. | [email_worker.py](../backend/app/email_worker.py) |
 | **Frontend Proxy (`frontend`)** | `nginx:alpine` | `5173` → `80` | Serves SPA bundle with `try_files` HTML5 fallback, `1y` immutable asset caching, and reverse-proxies `/api/` to `http://backend:8000`. | [nginx.conf](../frontend/nginx.conf) |
 | **Policy Simulator (`simulator`)** | `python -m simulator.run` | — | Offline Monte Carlo evaluation of policies (`random`, `credit_weighted`, `min_credit`, `max_credit`, `static_priority`, `fcfs`) across scenarios `S1`–`S8`. | [run.py](../simulator/simulator/run.py) |
 
 > [!NOTE]
-> The backend and worker run from the **same Docker image** (`backend/Dockerfile`) built as a multi-stage `python:3.11-slim` image and running under a non-root user (`appuser`, UID `1001`).
+> The backend and workers run from the **same Docker image** (`backend/Dockerfile`) built as a multi-stage `python:3.11-slim` image and running under a non-root user (`appuser`, UID `1001`).
 
 ---
 
@@ -166,10 +168,10 @@ sequenceDiagram
 
 ## 5. Worker Scheduling & Autonomous Lifecycle Loop
 
-The background worker ([`app/worker.py`](../backend/app/worker.py)) starts by initializing all DB indexes and `$jsonSchema` validators, then executes every `FAST_INTERVAL = 30` seconds:
+The lifecycle worker initializes indexes and validators, then starts independently scheduled tasks through [`jobs/runner.py`](../backend/app/jobs/runner.py). Claim recovery, reminders, expiry, scheduled opening/closing, cascade, cycle closing, settlement, and expired-email cleanup run every 30 seconds after their previous invocation finishes. The invariant job runs every 10 minutes. Each invocation has a timeout and a separate failure boundary, with start, success, failure, and duration records in `job_locks`.
 
-1. [`run_expire_holds(db, client)`](../backend/app/worker.py#L23-L79): Queries `HELD` allotments with `expires_at <= now`. Attempts atomic one-time `try_extend_grace` (+10 minutes if `grace_used=False` and at least one member is `PENDING`). Otherwise atomically claims `HELD → EXPIRED`, releases inventory (`HELD → AVAILABLE`), marks application `FORFEITED`, notifies members, and runs [`run_cascade`](../backend/app/services/allotment_service.py#L496-L675).
-2. [`run_open_window(db, client)`](../backend/app/worker.py#L81-L101): Claims `SCHEDULED` cycles past `apply_open_at` via atomic `SCHEDULED → APPLICATIONS_OPEN_PENDING`, runs [`open_cycle_impl`](../backend/app/services/cycle_service.py#L69-L192), and reverts to `SCHEDULED` on exception.
-3. [`run_close_window(db, client)`](../backend/app/worker.py#L104-L116): Finds `APPLICATIONS_OPEN` cycles past `apply_close_at` and executes [`close_window_impl`](../backend/app/services/cycle_service.py#L195-L282).
-4. [`run_close_cycle_check(db, client)`](../backend/app/worker.py#L149-L190): Automatically closes `ALLOTMENT_ACTIVE` cycles when: (a) `available == 0 and held == 0`, (b) `now > final_deadline_at`, or (c) `held == 0` and `_no_waitlisted_can_fit` confirms no waitlisted group can occupy any remaining `AVAILABLE` room. Releases `is_live: false` on `room_inventory` and transitions lingering `WAITLISTED` applications to `UNALLOTTED`.
-5. [`run_invariant_check(db)`](../backend/app/worker.py#L192-L219): Runs every 20 ticks (~10 minutes) to log `CRITICAL` alerts if any `HELD`/`CONFIRMED` inventory diverges from active allotments or if any `AVAILABLE` room still has an active allotment.
+Reminder claims and notifications commit together per hold. A unique recipient/allotment/generation key prevents duplicates; a manual hold extension advances the generation. A cancelled transaction rolls back and remains eligible for retry.
+
+The separate [`email_worker.py`](../backend/app/email_worker.py) process sends up to `EMAIL_CONCURRENCY` messages concurrently, claiming each only when a sender is free. Each send has a whole-operation deadline. Leases are fenced by ownership tokens; interrupted work resumes after lease expiry. Expired payload cleanup and queue statistics have independent schedules. SMTP completion remains at least once across crashes and uses stable Message-IDs.
+
+Both processes update independent heartbeats every 10 seconds. Heartbeat freshness indicates liveness, while per-job last-success times indicate processing progress. All restart recovery derives from persisted database state rather than an in-memory task queue.

@@ -14,7 +14,7 @@ services:
 
   backend:
     build: ./backend
-    env_file: .env
+    env_file: ${FAIRNEST_ENV_FILE:-.env}
     depends_on:
       mongo:
         condition: service_healthy
@@ -26,12 +26,24 @@ services:
   worker:
     build: ./backend
     command: python -m app.worker
-    env_file: .env
+    env_file: ${FAIRNEST_ENV_FILE:-.env}
     depends_on:
       mongo:
         condition: service_healthy
     volumes:
       - ./backend:/app
+    restart: unless-stopped
+
+  email_worker:
+    build: ./backend
+    command: python -m app.email_worker
+    env_file: ${FAIRNEST_ENV_FILE:-.env}
+    depends_on:
+      mongo:
+        condition: service_healthy
+    volumes:
+      - ./backend:/app
+    restart: unless-stopped
 
   frontend:
     build: ./frontend

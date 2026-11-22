@@ -170,3 +170,9 @@ Six core invariants are verified on demand by [`scripts/check_invariants.py`](..
 Release opening snapshots room descriptors inside its transaction. It increments `rooms.inventory_revision` for the selected rooms, coordinating with transactional catalogue edits. A concurrent capacity edit either finishes before the snapshot or is rejected while live inventory exists; historical inventory keeps its original capacity.
 
 `revoke-and-block` changes the physical room to `MAINTENANCE`, releases its held/confirmed inventory directly to `BLOCKED`, revokes the allotment, reinserts its application, and writes notifications/audits in one transaction. Cascade runs after commit. Ordinary revocation still releases inventory to `AVAILABLE`.
+
+### Reliable reminders and worker health
+
+Hold reminders commit the marker and recipient notifications in one transaction. `notifications_hold_reminder_unique` covers `(allotment_id, user_id, reminder_generation)` only for reminder documents with a generation; legacy notifications are excluded. Manual extension advances the allotment generation. Startup creates this index without rewriting existing records.
+
+Outbox claims include a random `lease_id`; completion/retry updates require matching ownership and SENDING status. Interrupted leases become claimable after `lease_until`. The outbox has status/retry, status/lease, and expiry indexes. Cleanup clears expired payloads even when SMTP is disabled. Worker/job health and aggregate outbox counts are stored in `job_locks` without a TTL expiry.

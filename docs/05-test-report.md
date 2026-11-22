@@ -71,3 +71,20 @@ The 17 new cases in `tests/integration/test_room_safety.py` cover unsafe-room re
 The warden UI now exposes **Revoke and block room** separately from ordinary **Revoke**. The new command atomically marks the room MAINTENANCE, its inventory BLOCKED, and the allotment REVOKED before cascade. Release opening snapshots and locks room descriptors transactionally, coordinating with catalogue edits. No database migration is required; `rooms.inventory_revision` is initialized by its first atomic increment.
 
 Frontend tests, ESLint, and the production build passed under Node 18.19.1. All seven changed Python files pass Ruff and Black; `git diff --check` passes. Browser interaction was not exercised. The load measurements above were not rerun by this phase, so the recorded latency failures remain open.
+
+## Phase 2 worker reliability verification — 22 November 2026
+
+Email now runs in a separate `app.email_worker` process. Lifecycle jobs have independent schedules, timeouts, and failure boundaries. Both workers persist heartbeat and per-job start/success/failure/duration records. Email sends have bounded concurrency and whole-send deadlines, fenced ownership leases, backoff retries, and queue health records. Expired payload cleanup runs independently of SMTP delivery and configuration.
+
+Hold reminders commit all pending-recipient notifications and their completion marker in one transaction. A unique allotment/recipient/generation index prevents duplicates. Manual hold extension advances the reminder generation, allowing another deliberate reminder.
+
+Verification used Python 3.12 and disposable MongoDB 8.0.21, without real SMTP or application data:
+
+- The full backend regression run passed **217 tests**, covering all 198 preceding cases and the initial 19 phase 2 cases.
+- After final email-job deadline and malformed-payload hardening, `tests/integration/test_worker_reliability.py` passed **21 tests**, including two additional malformed-payload cases. The current suite collects **219 cases**; the reliability run overlaps the regression run.
+- The reliability cases cover transaction rollback on partial reminder failure and cancellation, concurrent reminder workers, extension generations, deadline rechecks, cleanup without SMTP, whole-send timeout and retry, concurrency/batch bounds, cancelled and reclaimed leases, stale-owner fencing, concurrent dispatchers, malformed payload isolation, sanitized retry/job health, failing/hung job isolation, and cleanup racing an in-flight sender.
+- Native subprocess tests started both `app.worker` and `app.email_worker`, observed their independent heartbeats, verified settlement, stopped/restarted the lifecycle worker, and verified durable backlog recovery without duplicate credit settlement.
+- Both standard and HA Compose configurations parse with `FAIRNEST_ENV_FILE=.env.example`; Docker container runtime was not exercised.
+- All eight changed Python files pass Ruff and Black; `git diff --check` passes. Frontend and simulator sources were unchanged and were not rerun for this phase.
+
+The Python 3.11/MongoDB 7 CI environment, real SMTP delivery, Docker HA behavior, and the earlier burst latency failures remain outside this verification.

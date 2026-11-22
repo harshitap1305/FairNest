@@ -21,7 +21,7 @@ sim:
 	cd simulator && python -m simulator.run --config configs/base.yaml --cycles 20 --seeds 30 --out results/s1
 
 logs:
-	docker compose logs -f backend worker
+	docker compose logs -f backend worker email_worker
 
 # Full implementation-plan evaluation, distinct from the quick policy demo.
 evaluate-sim:

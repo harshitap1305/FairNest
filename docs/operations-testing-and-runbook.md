@@ -4,9 +4,19 @@ This guide covers environment configuration, Docker Compose and native local exe
 
 ## Account email delivery
 
-Set `APP_URL` to the public frontend origin and configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM`, optional `SMTP_USER`/`SMTP_PASSWORD`, and `SMTP_STARTTLS` (see `.env.example`). Run the worker to dispatch activation and password-reset links. Without an SMTP host, pending messages remain queued. Super admins can download all imported activation links or use **Resend activation** on an invited user, which also downloads the replacement link for local demos. Password reset requires email delivery.
+Set `APP_URL` to the public frontend origin and configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM`, optional `SMTP_USER`/`SMTP_PASSWORD`, and `SMTP_STARTTLS` (see `.env.example`). Run `python -m app.email_worker` to dispatch activation and password-reset links. Compose starts it as the separate `email_worker` service. Without an SMTP host, unexpired messages remain queued; expiry cleanup still runs in both workers. Super admins can download all imported activation links or use **Resend activation** on an invited user, which also downloads the replacement link for local demos. Password reset requires email delivery.
 
-The outbox leases pending messages, retries failures with backoff, and clears secret payloads after delivery or expiry. Delivery is at least once after a process crash; messages carry a stable Message-ID. Do not publish downloaded activation files.
+The outbox claims messages only when a sender is free, sends at most `EMAIL_CONCURRENCY` messages at once, and bounds each entire send by `EMAIL_SEND_TIMEOUT_SECONDS`. Lease ownership tokens prevent an old sender from overwriting a reclaimed message. Failures retry with backoff and store only error types, never exception messages containing links or credentials. Secret payloads are cleared after delivery or expiry, including messages waiting for a future retry. Delivery is at least once after a process crash; messages carry a stable Message-ID. Do not publish downloaded activation files.
+
+## Worker scheduling and recovery
+
+Lifecycle jobs run independently every 30 seconds after their previous run completes, with a separate 10-minute invariant job. Each job has its own timeout and error boundary. Email delivery runs in its own process, so SMTP outages cannot stall room expiry, release scheduling, cascade, or settlement. A timed-out job is cancelled; transaction context managers roll back unfinished writes. Durable database state is retried on the next run or process restart.
+
+Each reminder commits its completion marker and every pending member's in-app notification in one transaction. A partial failure rolls back the whole reminder. The unique notification identity `(allotment_id, user_id, reminder_generation)` prevents duplicates. Manual hold extension advances the generation and re-arms reminders. Existing completed legacy reminders are retained.
+
+Inspect `job_locks` records named `worker:<job>` and `email_worker:<job>` for `started_at`, `last_success_at`, `last_failure_at`, `last_failure_type`, `last_duration_seconds`, and run/success/failure counts. `RUNNING` without a recent finish can indicate interruption; a later run replaces it. Independent `worker_heartbeat` and `email_worker_heartbeat` records update every 10 seconds. Heartbeats indicate process liveness; inspect individual job success times to establish progress.
+
+The `email_outbox` record stores queue counts, the number of pending retries, the oldest pending creation time, and SMTP configuration status every 10 seconds. Individual outbox rows expose attempts, next retry time, last failure time, and error type. Records describe the latest run across replicas, not a per-instance history. A crashed sender's work becomes claimable after its lease expires (at least 120 seconds, and longer than the configured send timeout). SMTP delivery remains at least once: a crash after server acceptance can cause a duplicate with the same Message-ID.
 
 ---
 
@@ -29,6 +39,9 @@ Copy [`.env.example`](../.env.example) to `.env` at the repository root and upda
 | `ALLOWED_EMAIL_DOMAINS` | `iitbhilai.demo` | `""` | Optional comma-separated institutional email domain whitelist. |
 | `C_INIT` / `C_MIN` / `C_MAX` | *(optional env overrides)* | `3` / `0` / `10` | Fairness credit initial value and hard clamp bounds. |
 | `MIN_WINDOW_MINUTES` | *(optional env override)* | `60` | Minimum allowed scheduled open-to-close window length. |
+| `EMAIL_CONCURRENCY` / `EMAIL_BATCH_SIZE` | `4` / `100` | `4` / `100` | Parallel SMTP sends per email process and maximum claims per dispatch batch. |
+| `EMAIL_SEND_TIMEOUT_SECONDS` / `EMAIL_POLL_SECONDS` | `30` / `5` | `30` / `5` | Whole-send deadline and delay after each batch. |
+| `WORKER_JOB_TIMEOUT_SECONDS` | `60` | `60` | Deadline for each lifecycle job; email batch deadline also allows its configured bounded sends to finish. |
 | `HOLD_REMINDER_HOURS` | `6` | `6` | Worker sends a one-time `HOLD_EXPIRING_SOON` reminder to non-accepted members when a hold has this many hours left. `0` disables reminders. |
 
 ---
@@ -37,10 +50,10 @@ Copy [`.env.example`](../.env.example) to `.env` at the repository root and upda
 
 ### Option A: Docker Compose (Recommended Production-Like Stack)
 
-[`docker-compose.yml`](../docker-compose.yml) defines 5 services (`mongo`, `mongo-init`, `backend`, `worker`, `frontend`):
+[`docker-compose.yml`](../docker-compose.yml) defines 5 services (`mongo`, `backend`, `worker`, `email_worker`, `frontend`):
 
 ```bash
-# Build & launch MongoDB rs0 (with automated rs.initiate()), API, Worker, and Nginx+SPA
+# Build & launch MongoDB rs0 (with automated rs.initiate()), API, lifecycle worker, email worker, and Nginx+SPA
 make up
 # Or: docker compose up --build -d
 
@@ -71,7 +84,11 @@ uvicorn app.main:app --reload --port 8000
 cd backend
 python -m app.worker
 
-# 3. Frontend Dev Server (Vite proxies /api -> localhost:8000 via vite.config.js)
+# 3. Email worker (separate terminal)
+cd backend
+python -m app.email_worker
+
+# 4. Frontend Dev Server (Vite proxies /api -> localhost:8000 via vite.config.js)
 cd frontend
 npm install && npm run dev
 ```

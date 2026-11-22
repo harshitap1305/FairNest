@@ -7,13 +7,16 @@ import logging
 from datetime import timedelta
 
 from bson import ObjectId
+from pymongo import ReturnDocument
 
 from app.core import clock as _clock
 from app.core.config import get_settings
 from app.core.logging import configure_logging
 from app.db.client import connect_db, get_client, get_db
 from app.db.indexes import create_indexes
+from app.db.transactions import transactional
 from app.db.validators import create_validators
+from app.jobs.runner import run_jobs
 
 logger = logging.getLogger(__name__)
 
@@ -47,14 +50,7 @@ async def run_expire_holds(db, client):
 
 
 async def run_hold_reminders(db, now=None, reminder_hours: int | None = None) -> int:
-    """Nudge members who still have not accepted a hold that is about to expire.
-
-    Each allotment is reminded at most once: the ``reminder_sent_at`` flag is claimed
-    atomically, so several workers running in parallel never send duplicates.
-    Returns the number of notifications created.
-    """
-    from app.repositories.core_repos import create_notification
-
+    """Commit each hold's reminder notifications and completion marker together."""
     now = now or _clock.now()
     hours = reminder_hours if reminder_hours is not None else get_settings().HOLD_REMINDER_HOURS
     if hours <= 0:
@@ -67,51 +63,60 @@ async def run_hold_reminders(db, now=None, reminder_hours: int | None = None) ->
                 "status": "HELD",
                 "expires_at": {"$gt": now, "$lte": horizon},
                 "reminder_sent_at": None,
-            }
+            },
+            {"_id": 1},
         )
         .to_list(length=1000)
     )
-
     sent = 0
-    for allotment in candidates:
-        claimed = await db["allotments"].update_one(
-            {"_id": allotment["_id"], "status": "HELD", "reminder_sent_at": None},
-            {"$set": {"reminder_sent_at": now}},
-        )
-        if claimed.modified_count == 0:
+    for candidate in candidates:
+        sent += await _remind_hold(db, candidate["_id"], now, horizon)
+    return sent
+
+
+@transactional
+async def _remind_hold(db, allotment_id, now, horizon):
+    from app.repositories.core_repos import create_notification
+
+    allotment = await db["allotments"].find_one_and_update(
+        {
+            "_id": allotment_id,
+            "status": "HELD",
+            "expires_at": {"$gt": now, "$lte": horizon},
+            "reminder_sent_at": None,
+        },
+        {"$set": {"reminder_sent_at": now}},
+        return_document=ReturnDocument.AFTER,
+    )
+    if not allotment:
+        return 0
+    minutes_left = max(1, int((allotment["expires_at"] - now).total_seconds() // 60))
+    left = (
+        f"{minutes_left // 60}h {minutes_left % 60}m" if minutes_left >= 60 else f"{minutes_left}m"
+    )
+    room = "your offered room"
+    room_id = allotment.get("room_id")
+    if room_id and ObjectId.is_valid(str(room_id)):
+        room_doc = await db["rooms"].find_one({"_id": ObjectId(str(room_id))}, {"room_no": 1})
+        if room_doc and room_doc.get("room_no"):
+            room = f"room {room_doc['room_no']}"
+    sent = 0
+    for member in allotment.get("members", []):
+        if member.get("accept_status") != "PENDING":
             continue
-        minutes_left = max(1, int((allotment["expires_at"] - now).total_seconds() // 60))
-        left = (
-            f"{minutes_left // 60}h {minutes_left % 60}m"
-            if minutes_left >= 60
-            else f"{minutes_left}m"
+        await create_notification(
+            db,
+            {
+                "user_id": member["user_id"],
+                "type": "HOLD_EXPIRING_SOON",
+                "title": "Action needed: room hold expiring soon",
+                "body": f"Only {left} left to accept {room}. If every member has not accepted before the deadline, the room is released to the waitlist.",
+                "allotment_id": str(allotment_id),
+                "reminder_generation": allotment.get("reminder_generation", 0),
+                "read": False,
+            },
         )
-        room = "your offered room"
-        room_id = allotment.get("room_id")
-        if room_id and ObjectId.is_valid(str(room_id)):
-            room_doc = await db["rooms"].find_one({"_id": ObjectId(str(room_id))}, {"room_no": 1})
-            if room_doc and room_doc.get("room_no"):
-                room = f"room {room_doc['room_no']}"
-        for m in allotment.get("members", []):
-            if m.get("accept_status") != "PENDING":
-                continue
-            await create_notification(
-                db,
-                {
-                    "user_id": m["user_id"],
-                    "type": "HOLD_EXPIRING_SOON",
-                    "title": "Action needed: room hold expiring soon",
-                    "body": (
-                        f"Only {left} left to accept {room}. If every member has not accepted "
-                        "before the deadline, the room is released to the waitlist."
-                    ),
-                    "allotment_id": str(allotment["_id"]),
-                    "read": False,
-                },
-            )
-            sent += 1
-    if sent:
-        logger.info("Sent %d hold-expiry reminders", sent)
+        sent += 1
     return sent
 
 
@@ -121,13 +126,17 @@ async def run_open_window(db, client):
 
     now = _clock.now()
     cycles = await get_scheduled_to_open(db, now)
+    failures = 0
     for cycle in cycles:
         cycle_id = str(cycle["_id"])
         try:
             await open_cycle_impl(db, client, cycle_id, "system", allowed_from=("SCHEDULED",))
             logger.info("Cycle %s opened automatically", cycle_id)
         except Exception as exc:
-            logger.error("Failed opening scheduled cycle %s: %s", cycle_id, exc)
+            failures += 1
+            logger.error("Failed opening scheduled cycle %s (%s)", cycle_id, type(exc).__name__)
+    if failures:
+        raise RuntimeError("Scheduled cycle opening failed")
 
 
 async def run_close_window(db, client):
@@ -136,13 +145,17 @@ async def run_close_window(db, client):
 
     now = _clock.now()
     cycles = await get_open_to_close(db, now)
+    failures = 0
     for cycle in cycles:
         cycle_id = str(cycle["_id"])
         try:
             await close_window_impl(db, client, cycle_id, "system")
             logger.info("Cycle %s window closed automatically", cycle_id)
         except Exception as exc:
-            logger.debug("Close window skipped for %s: %s", cycle_id, exc)
+            failures += 1
+            logger.warning("Close window failed for %s (%s)", cycle_id, type(exc).__name__)
+    if failures:
+        raise RuntimeError("Application window closing failed")
 
 
 def _no_waitlisted_can_fit(cycle: dict, waitlisted: list[dict], available_inv: list[dict]) -> bool:
@@ -279,44 +292,46 @@ async def run_settlement(db, client):
         await settle_cycle(db, client, str(cycle["_id"]))
 
 
+async def run_cascades(db, client):
+    from app.services.allotment_service import run_cascade
+
+    async for cycle in db["cycles"].find({"status": "ALLOTMENT_ACTIVE"}):
+        await run_cascade(db, client, str(cycle["_id"]))
+
+
+def lifecycle_jobs(db, client):
+    from app.services.email_service import cleanup_expired_outbox
+
+    # Each job has its own schedule and failure boundary. Durable state is the queue.
+    return [
+        ("recover_lifecycle_claims", lambda: recover_lifecycle_claims(db), FAST_INTERVAL),
+        ("hold_reminders", lambda: run_hold_reminders(db), FAST_INTERVAL),
+        ("expire_holds", lambda: run_expire_holds(db, client), FAST_INTERVAL),
+        ("open_windows", lambda: run_open_window(db, client), FAST_INTERVAL),
+        ("close_windows", lambda: run_close_window(db, client), FAST_INTERVAL),
+        ("cascades", lambda: run_cascades(db, client), FAST_INTERVAL),
+        ("close_cycles", lambda: run_close_cycle_check(db, client), FAST_INTERVAL),
+        ("settlement", lambda: run_settlement(db, client), FAST_INTERVAL),
+        ("email_cleanup", lambda: cleanup_expired_outbox(db), FAST_INTERVAL),
+        ("invariant_check", lambda: run_invariant_check(db), 600),
+    ]
+
+
 async def main():
+    from app.db.client import close_db
+
     settings = get_settings()
     configure_logging(settings.LOG_LEVEL)
-    logger.info("Worker starting...")
     await connect_db(settings.MONGO_URI)
-    db = get_db(settings.MONGO_DB)
-    client = get_client()
-    await create_indexes(db)
-    await create_validators(db)
-    logger.info("Worker ready, starting job loop")
-    tick = 0
-    while True:
-        try:
-            await recover_lifecycle_claims(db)
-            from app.services.email_service import dispatch_outbox
-
-            await dispatch_outbox(db)
-            await run_hold_reminders(db)
-            await run_expire_holds(db, client)
-            await run_open_window(db, client)
-            await run_close_window(db, client)
-            from app.services.allotment_service import run_cascade
-
-            async for cycle in db["cycles"].find({"status": "ALLOTMENT_ACTIVE"}):
-                await run_cascade(db, client, str(cycle["_id"]))
-            await run_close_cycle_check(db, client)
-            await run_settlement(db, client)
-            await db["job_locks"].update_one(
-                {"job_name": "worker_heartbeat"},
-                {"$set": {"last_seen_at": _clock.now()}},
-                upsert=True,
-            )
-            tick += 1
-            if tick % 20 == 0:
-                await run_invariant_check(db)
-        except Exception as exc:
-            logger.error("Worker job error: %s", exc, exc_info=True)
-        await asyncio.sleep(FAST_INTERVAL)
+    try:
+        db = get_db(settings.MONGO_DB)
+        await create_indexes(db)
+        await create_validators(db)
+        await run_jobs(
+            db, "worker", lifecycle_jobs(db, get_client()), settings.WORKER_JOB_TIMEOUT_SECONDS
+        )
+    finally:
+        await close_db()
 
 
 if __name__ == "__main__":

@@ -16,7 +16,7 @@ This document maps every **Non-Functional Requirement** of FairNest—concurrenc
 | **Authentication Security** | Resistant to offline brute-force, XSS token theft, & token replay | Argon2id (`64 MiB`), RAM-only JWT (`15m`), SHA-256 rotated HttpOnly refresh tokens + reuse family kill |
 | **Authorization & IDOR** | Role least-privilege, hostel isolation, zero enumeration leaks | RBAC guards (`deps.py`), student `404` concealment vs. staff `403 HOSTEL_SCOPE_DENIED` (`scope.py`) |
 | **Abuse & Transport Defense** | Brute-force throttling, CSRF defense, clickjacking/MIME protection | Sliding token-bucket `RateLimiter` + 15m lockout, Origin/Referer checks, `SecurityHeadersMiddleware` |
-| **Reliability & Self-Healing** | Holds never leak if a client drops; crashes roll back cleanly | 4 fast `worker.py` jobs (`30s`) + 10m invariant audit, `ALLOCATING` crash rollback, `+10m` grace extension, `settle_cycle` per-user txns |
+| **Reliability & Self-Healing** | Holds never leak if a client drops; crashes roll back cleanly | Independent timed `worker.py` jobs (`30s`) + 10m invariant audit + separate leased email worker, `ALLOCATING` crash rollback, `+10m` grace extension, `settle_cycle` per-user txns |
 | **Observability & Auditability** | End-to-end request correlation and tamper-evident audit logs | `RequestIDMiddleware` (`X-Request-ID`), `structlog` UTC JSON, immutable `audit_logs` + `credit_ledger` |
 | **Performance** | Avoid N+1 DB queries on dashboard, cascade, rooms, and audits | Batched `$in` room lookups, indexed projections, single-flight frontend refresh (`_refreshPromise`) |
 | **Determinism & Testability** | Bit-identical replay under fixed seed and controllable clock | HMAC-SHA256 allocator without `random`/DB/clock + injectable `core/clock.py` |
@@ -123,8 +123,9 @@ Even inside transactions or single-document updates, repositories guard against 
 ## 6. Reliability, Fault Tolerance & Self-Healing
 
 - **Automated Background Maintenance ([`worker.py`](../backend/app/worker.py)):**
-  - Runs 4 idempotent lifecycle jobs on a `30s` loop (`run_expire_holds`, `run_open_window`, `run_close_window`, `run_close_cycle_check`), plus a `10m` invariant sanity audit (`run_invariant_check`).
+  - Runs independent lifecycle jobs every `30s` after completion, plus a `10m` invariant sanity audit. Per-job timeouts and failure boundaries prevent one job from blocking the others. Start, success, failure, and duration records are stored in `job_locks`; heartbeat progress is tracked separately.
   - `allocation_service.run_allocation` wraps execution in an `except:` guard that rolls an interrupted `ALLOCATING` cycle cleanly back to `APPLICATIONS_CLOSED`.
+- **Email and Reminder Recovery:** Separate `app.email_worker` process uses bounded SMTP concurrency, whole-send timeouts, fenced leases, and retry backoff. Expired payload cleanup runs even without SMTP. Reminder notifications and their completion marker commit in one transaction; a manual extension advances a unique reminder generation.
 - **Orphan / Dead-Process Safety:**
   - Closing (`run_close_cycle_check`), settling (`settle_cycle`), or cancelling (`cancel_cycle`) releases `is_live: False` on `room_inventory` so rooms never remain permanently stranded across cycles.
 - **Deterministic Clock Injection ([`core/clock.py`](../backend/app/core/clock.py)):**

@@ -50,7 +50,7 @@ The measured low-latency result applies to paced browsing. Saturation bursts and
 
 `make ha-up` starts the separate three-node topology in `docker-compose.ha.yml`, with two API instances behind Nginx. `make ha-down` stops it while preserving its volumes. The HA Compose configuration has been parsed successfully; the measured failover drill used native local processes, not Docker.
 
-`/api/v1/metrics` exports per-process request counters and latency histograms. Scrape each API instance separately when running replicas. The worker records a heartbeat and automatically settles closed cycles. Configure SMTP for account emails; the super-admin UI also exports activation links for demos.
+`/api/v1/metrics` exports per-process request counters and latency histograms. Scrape each API instance separately when running replicas. The lifecycle worker runs independently scheduled jobs and automatically settles closed cycles. A separate `email_worker` dispatches account emails with bounded concurrency and retries. Both workers record heartbeats and job health in `job_locks`; expired email links are scrubbed even without SMTP. Configure SMTP for account emails; the super-admin UI also exports activation links for demos.
 
 ## Demo walkthrough
 

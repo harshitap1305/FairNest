@@ -486,6 +486,7 @@ async def extend_hold(
             "expires_at": new_expires,
             "admin_extended": True,
             "reminder_sent_at": None,  # re-arm the expiry reminder for the new deadline
+            "reminder_generation": allotment.get("reminder_generation", 0) + 1,
             "admin_extend_reason": reason,
             "admin_extend_by": actor_id,
         },

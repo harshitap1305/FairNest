@@ -5,6 +5,7 @@ from __future__ import annotations
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import Field
 from pydantic_settings import BaseSettings
 
 _BACKEND_DIR = Path(__file__).resolve().parents[2]
@@ -43,6 +44,11 @@ class Settings(BaseSettings):
     SMTP_PASSWORD: str = ""
     SMTP_FROM: str = "fairnest@localhost"
     SMTP_STARTTLS: bool = True
+    EMAIL_CONCURRENCY: int = Field(4, ge=1, le=32)
+    EMAIL_BATCH_SIZE: int = Field(100, ge=1, le=1000)
+    EMAIL_SEND_TIMEOUT_SECONDS: float = Field(30, ge=0.1, le=300)
+    EMAIL_POLL_SECONDS: float = Field(5, ge=0.1, le=300)
+    WORKER_JOB_TIMEOUT_SECONDS: float = Field(60, ge=0.1, le=600)
 
     # Credits
     C_INIT: int = 3

@@ -1,6 +1,6 @@
 # FairNest Setup Guide (Docker & Local)
 
-This guide covers setting up and running the complete **FairNest** stack (MongoDB replica set `rs0`, FastAPI backend, 30-second lifecycle worker, and React frontend) using either **Docker Compose** or a **Local (Native)** environment.
+This guide covers setting up and running the complete **FairNest** stack (MongoDB replica set `rs0`, FastAPI backend, independent lifecycle and email workers, and React frontend) using either **Docker Compose** or a **Local (Native)** environment.
 
 ---
 
@@ -58,7 +58,8 @@ make up
 This starts 4 containers:
 - `mongo` (`mongo:7` configured with `--replSet rs0` and automatic `rs.initiate()`)
 - `backend` (FastAPI API on port `8000`)
-- `worker` (30-second hold-expiry, window-scheduler, and invariant-check worker)
+- `worker` (independent lifecycle jobs, transaction-safe reminders, and invariant checks)
+- `email_worker` (bounded SMTP delivery and retry processing)
 - `frontend` (React production build served by Nginx on port `5173`, proxying `/api/*` → `backend:8000`)
 
 Wait until the containers are healthy (`docker compose ps`).
@@ -79,7 +80,7 @@ make seed
 ### 4. Useful Docker Commands
 ```bash
 # Follow API & Worker logs
-docker compose logs -f backend worker
+docker compose logs -f backend worker email_worker
 
 # Stop containers (keep MongoDB data volume)
 docker compose down
@@ -145,7 +146,7 @@ python3 scripts/load_demo_data.py
 - `create_super_admin.py` prompts for a password (minimum 12 characters) and creates `admin@iitbhilai.demo` (`SUPER_ADMIN`), plus all indexes and schema validators.
 - `load_demo_data.py` seeds 4 hostels (`BH1`, `BH2`, `GH1`, `GH2`), 5 floors per hostel, ~100 beds, and 300 active demo students (`student1@iitbhilai.demo` … `student300@iitbhilai.demo`, password `demo_password_123`).
 
-### 4. Start API, Worker, and Frontend (3 Separate Terminals)
+### 4. Start API, Workers, and Frontend (4 Separate Terminals)
 
 **Terminal 1 — FastAPI Backend (`http://localhost:8000`):**
 ```bash
@@ -161,7 +162,14 @@ source venv/bin/activate
 python -m app.worker
 ```
 
-**Terminal 3 — Vite Frontend Dev Server (`http://localhost:5173`):**
+**Terminal 3 — Email Worker:**
+```bash
+cd FairNest/backend
+source venv/bin/activate
+python -m app.email_worker
+```
+
+**Terminal 4 — Vite Frontend Dev Server (`http://localhost:5173`):**
 ```bash
 cd FairNest/frontend
 npm install
