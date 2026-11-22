@@ -9,13 +9,17 @@ from .generators import SimGroup, SimStudent
 
 
 def random_policy(
-    group: SimGroup, students: Dict[str, SimStudent], arrival_order: Optional[Dict[str, int]] = None
+    group: SimGroup,
+    students: Dict[str, SimStudent],
+    arrival_order: Optional[Dict[str, int]] = None,
 ) -> float:
     return 1.0
 
 
 def credit_weighted_policy(
-    group: SimGroup, students: Dict[str, SimStudent], arrival_order: Optional[Dict[str, int]] = None
+    group: SimGroup,
+    students: Dict[str, SimStudent],
+    arrival_order: Optional[Dict[str, int]] = None,
 ) -> float:
     """FairNest canonical policy: MEAN of (1 + member credits)."""
     credits = [students[sid].credit_balance for sid in group.member_ids]
@@ -23,7 +27,9 @@ def credit_weighted_policy(
 
 
 def min_credit_policy(
-    group: SimGroup, students: Dict[str, SimStudent], arrival_order: Optional[Dict[str, int]] = None
+    group: SimGroup,
+    students: Dict[str, SimStudent],
+    arrival_order: Optional[Dict[str, int]] = None,
 ) -> float:
     """MIN of (1 + member credits)."""
     credits = [students[sid].credit_balance for sid in group.member_ids]
@@ -31,7 +37,9 @@ def min_credit_policy(
 
 
 def max_credit_policy(
-    group: SimGroup, students: Dict[str, SimStudent], arrival_order: Optional[Dict[str, int]] = None
+    group: SimGroup,
+    students: Dict[str, SimStudent],
+    arrival_order: Optional[Dict[str, int]] = None,
 ) -> float:
     """MAX of (1 + member credits)."""
     credits = [students[sid].credit_balance for sid in group.member_ids]
@@ -39,17 +47,21 @@ def max_credit_policy(
 
 
 def static_priority_policy(
-    group: SimGroup, students: Dict[str, SimStudent], arrival_order: Optional[Dict[str, int]] = None
+    group: SimGroup,
+    students: Dict[str, SimStudent],
+    arrival_order: Optional[Dict[str, int]] = None,
 ) -> float:
-    """Seniority-based static weight (sum/mean of academic year)."""
+    """Placeholder weight; the engine applies fixed minimum-roll-number order."""
     years = [students[sid].year for sid in group.member_ids]
     return float(1 + sum(years) / max(len(years), 1))
 
 
 def fcfs_policy(
-    group: SimGroup, students: Dict[str, SimStudent], arrival_order: Optional[Dict[str, int]] = None
+    group: SimGroup,
+    students: Dict[str, SimStudent],
+    arrival_order: Optional[Dict[str, int]] = None,
 ) -> float:
-    """First-come-first-served inverse arrival weight."""
+    """Placeholder weight; the engine sorts by member latency plus cycle jitter."""
     pos = arrival_order.get(group.group_id, 0) if arrival_order else 0
     return 1.0 / (pos + 1)
 

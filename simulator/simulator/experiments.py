@@ -110,3 +110,9 @@ def run_all_experiments(
         print(f"Results written to {output_csv}")
 
     return all_results
+
+
+if __name__ == "__main__":
+    from .run import main
+
+    main()

@@ -1,5 +1,8 @@
 """Tests for FairNest policy simulator: determinism, allocator alignment, fairness invariants, no payment."""
 
+# Standalone invocation needs the local import paths established first.
+# ruff: noqa: E402
+
 import os
 import sys
 
@@ -9,8 +12,18 @@ for p in (_SIM_ROOT, _BACKEND_DIR):
     if p not in sys.path:
         sys.path.insert(0, p)
 
-from app.allocator.core import AppIn, Choice, Policy, RoomIn, assign_in_order  # noqa: E402
-from simulator.engine import allocate, run_simulation, simulate_multi_cycle  # noqa: E402
+from app.allocator.core import (
+    AppIn,
+    Choice,
+    Policy,
+    RoomIn,
+    assign_in_order,
+)  # noqa: E402
+from simulator.engine import (
+    allocate,
+    run_simulation,
+    simulate_multi_cycle,
+)  # noqa: E402
 from simulator.generators import (  # noqa: E402
     SimCycleInput,
     SimGroup,
@@ -69,8 +82,20 @@ def test_no_overbooking_and_exact_fit():
 def test_tier0_accessibility_prioritized():
     """Tier-0 (accessibility verified) solo student beats high-credit Tier-1 solo student for same room."""
     students = [
-        SimStudent("s_acc", "M", credit_balance=0, hostel_id="H_M1", accessibility_verified=True),
-        SimStudent("s_high", "M", credit_balance=10, hostel_id="H_M1", accessibility_verified=False),
+        SimStudent(
+            "s_acc",
+            "M",
+            credit_balance=0,
+            hostel_id="H_M1",
+            accessibility_verified=True,
+        ),
+        SimStudent(
+            "s_high",
+            "M",
+            credit_balance=10,
+            hostel_id="H_M1",
+            accessibility_verified=False,
+        ),
     ]
     rooms = [SimRoom("r101", "H_M1", 1, "101", "M", capacity=1)]
     groups = [
@@ -98,8 +123,26 @@ def test_cascade_preserves_round1_order():
         "r1": RoomIn(hostel_id="H1", floor_no=1, room_no="101", capacity=1),
     }
     apps = [
-        AppIn(id="g_later", tier=1, group_size=1, choices=[Choice(kind="ROOM", room_id="r1", hostel_id="H1")], fallback="NONE", weight=10.0, reinsert=False, order_index=5),
-        AppIn(id="g_earlier", tier=1, group_size=1, choices=[Choice(kind="ROOM", room_id="r1", hostel_id="H1")], fallback="NONE", weight=1.0, reinsert=False, order_index=2),
+        AppIn(
+            id="g_later",
+            tier=1,
+            group_size=1,
+            choices=[Choice(kind="ROOM", room_id="r1", hostel_id="H1")],
+            fallback="NONE",
+            weight=10.0,
+            reinsert=False,
+            order_index=5,
+        ),
+        AppIn(
+            id="g_earlier",
+            tier=1,
+            group_size=1,
+            choices=[Choice(kind="ROOM", room_id="r1", hostel_id="H1")],
+            fallback="NONE",
+            weight=1.0,
+            reinsert=False,
+            order_index=2,
+        ),
     ]
     res = assign_in_order(apps, rooms, {"r1"}, Policy())
     assert len(res.allotments) == 1
@@ -107,7 +150,16 @@ def test_cascade_preserves_round1_order():
 
     # Reinsert takes top priority even if order_index is larger
     apps.append(
-        AppIn(id="g_revoked", tier=1, group_size=1, choices=[Choice(kind="ROOM", room_id="r1", hostel_id="H1")], fallback="NONE", weight=1.0, reinsert=True, order_index=9)
+        AppIn(
+            id="g_revoked",
+            tier=1,
+            group_size=1,
+            choices=[Choice(kind="ROOM", room_id="r1", hostel_id="H1")],
+            fallback="NONE",
+            weight=1.0,
+            reinsert=True,
+            order_index=9,
+        )
     )
     res2 = assign_in_order(apps, rooms, {"r1"}, Policy())
     assert res2.allotments[0].app_id == "g_revoked"
@@ -140,3 +192,54 @@ def test_multi_cycle_credits_stay_clamped_and_no_payment():
         for s in students:
             assert 0 <= s.credit_balance <= 10
             assert not hasattr(s, "payment_status")
+
+
+def test_empty_choices_never_allow_cross_hostel_fallback():
+    students = [SimStudent("s", "M", 3, "H_M1")]
+    ci = SimCycleInput(
+        "c",
+        students,
+        [SimRoom("r", "H_F1", 1, "101", "F", 1)],
+        [SimGroup("g", "H_M1", ["s"])],
+        {"g": []},
+        {"g": "ANY_ELIGIBLE"},
+    )
+    assert allocate(ci, "credit_weighted", 1) == {"g": None}
+
+
+def test_generated_simulations_respect_every_group_hostel():
+    for seed in range(30):
+        students = generate_students(200, seed)
+        rooms = generate_rooms(100, seed)
+        groups = generate_groups(students, 0.4, 4, seed)
+        ci = generate_cycle_input(students, rooms, groups, "c", seed)
+        allocation = allocate(ci, "credit_weighted", seed)
+        room_map = {r.room_id: r for r in rooms}
+        for group in groups:
+            if allocation[group.group_id]:
+                assert room_map[allocation[group.group_id]].hostel_id == group.hostel_id
+
+
+def test_confirmation_rate_counts_failed_cascade_offers(monkeypatch):
+    import simulator.engine as engine
+
+    students = [SimStudent(f"s{i}", "M", 3, "H_M1") for i in range(3)]
+    groups = [SimGroup(f"g{i}", "H_M1", [f"s{i}"]) for i in range(3)]
+    ci = SimCycleInput(
+        "c",
+        students,
+        [SimRoom("r", "H_M1", 1, "101", "M", 1)],
+        groups,
+        {g.group_id: [Choice("ROOM", room_id="r", hostel_id="H_M1")] for g in groups},
+        {g.group_id: "NONE" for g in groups},
+    )
+    attempts = []
+
+    def confirmations(holds, *args):
+        attempts.append(holds)
+        return {gid: "CONFIRMED" if len(attempts) == 3 else "DECLINED" for gid in holds}
+
+    monkeypatch.setattr(engine, "simulate_confirmations", confirmations)
+    result = engine.run_simulation(ci, "credit_weighted", 1, 0.8)
+    assert result["n_confirmed"] == 1 and len(attempts) == 3
+    assert result["confirm_rate"] == 0.3333

@@ -17,6 +17,7 @@ class SimStudent:
     hostel_id: str
     accessibility_verified: bool = False
     year: int = 1
+    arrival_latency: float = 1.0
 
 
 @dataclass
@@ -85,23 +86,26 @@ def generate_students(
                 hostel_id=hostel_id,
                 accessibility_verified=tier0,
                 year=year,
+                arrival_latency=rng.lognormvariate(0, 0.8),
             )
         )
     return students
 
 
-def generate_rooms(n_beds: int, seed: int) -> List[SimRoom]:
+def generate_rooms(n_beds: int, seed: int, room_mix=None) -> List[SimRoom]:
     rng = random.Random(seed)
     rooms: List[SimRoom] = []
     capacities = [1, 2, 3, 4]
-    beds_per_hostel = max(4, n_beds // len(_HOSTELS))
+    if n_beds < 0:
+        raise ValueError("n_beds must be nonnegative")
 
-    for hostel_id, gender in _HOSTELS:
+    for hostel_index, (hostel_id, gender) in enumerate(_HOSTELS):
+        beds_per_hostel = n_beds // len(_HOSTELS) + int(hostel_index < n_beds % len(_HOSTELS))
         beds = 0
         floor_no = 1
         room_seq = 1
         while beds < beds_per_hostel:
-            cap = rng.choice(capacities)
+            cap = rng.choices(capacities, weights=room_mix or [1, 1, 1, 1], k=1)[0]
             if beds + cap > beds_per_hostel:
                 cap = max(1, beds_per_hostel - beds)
                 if cap > 4:
@@ -130,6 +134,7 @@ def generate_groups(
     p_group: float,
     max_group_size: int,
     seed: int,
+    target_group_share: float | None = None,
 ) -> List[SimGroup]:
     """Form solo and same-hostel groups (matches single-hostel release scope R-RLS-1)."""
     rng = random.Random(seed)
@@ -142,14 +147,26 @@ def generate_groups(
     for hostel_id in sorted(by_hostel.keys()):
         ungrouped = list(by_hostel[hostel_id])
         rng.shuffle(ungrouped)
+        grouped_remaining = (
+            int(len(ungrouped) * target_group_share) if target_group_share is not None else None
+        )
         while ungrouped:
             s = ungrouped.pop()
-            if ungrouped and rng.random() < p_group:
-                max_sz = min(max_group_size, len(ungrouped) + 1)
+            form_group = grouped_remaining is not None and grouped_remaining >= 2
+            if ungrouped and (
+                form_group if grouped_remaining is not None else rng.random() < p_group
+            ):
+                max_sz = min(
+                    max_group_size,
+                    len(ungrouped) + 1,
+                    (grouped_remaining if grouped_remaining is not None else max_group_size),
+                )
                 size = rng.randint(2, max_sz) if max_sz >= 2 else 1
                 members = [s]
                 for _ in range(size - 1):
                     members.append(ungrouped.pop())
+                if grouped_remaining is not None:
+                    grouped_remaining -= size
             else:
                 members = [s]
             tier = 0 if any(m.accessibility_verified for m in members) else 1
@@ -174,6 +191,7 @@ def generate_cycle_input(
     fill_rule: str = "EXACT",
     floor_choice_prob: float = 0.2,
     fallback_prob: float = 0.6,
+    zipf_s: float = 0.0,
 ) -> SimCycleInput:
     """Generate ranked ROOM/FLOOR choices within the group's hostel matching fill_rule."""
     rng = random.Random(seed)
@@ -186,7 +204,16 @@ def generate_cycle_input(
             eligible = [r for r in rooms if r.hostel_id == g.hostel_id and r.capacity == gsize]
         else:
             eligible = [r for r in rooms if r.hostel_id == g.hostel_id and r.capacity >= gsize]
-        rng.shuffle(eligible)
+        eligible.sort(key=lambda room: room.room_id)
+        # Exponential-race sampling without replacement: a stable popularity
+        # order shared by applicants plus independent preference noise.
+        import math
+
+        priorities = [
+            (math.log(max(rng.random(), 1e-15)) * ((i + 1) ** zipf_s), r)
+            for i, r in enumerate(eligible)
+        ]
+        eligible = [r for _, r in sorted(priorities, key=lambda item: item[0], reverse=True)]
         choices: List[Choice] = []
         floors_seen = set()
         for r in eligible[:6]:

@@ -20,14 +20,29 @@ from simulator.plots import (
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="FairNest Policy Simulator")
-    parser.add_argument("--config", default=None, help="Path to base config YAML (e.g. configs/base.yaml)")
-    parser.add_argument("--policy", default=None, help="Single policy to run (default: all S1-S8 scenarios)")
+    parser.add_argument(
+        "--config",
+        default=None,
+        help="Path to base config YAML (e.g. configs/base.yaml)",
+    )
+    parser.add_argument(
+        "--policy",
+        default=None,
+        help="Single policy to run (default: all S1-S8 scenarios)",
+    )
     parser.add_argument("--cycles", type=int, default=None, help="Number of cycles per run")
-    parser.add_argument("--seeds", type=int, default=None, help="Number of random seeds per scenario")
-    parser.add_argument("--out", default=None, help="Output directory for CSV, summary JSON, and plots")
-    parser.add_argument("--output", default=None, help="Explicit output CSV file path (legacy alias)")
+    parser.add_argument(
+        "--seeds", type=int, default=None, help="Number of random seeds per scenario"
+    )
+    parser.add_argument(
+        "--out", default=None, help="Output directory for CSV, summary JSON, and plots"
+    )
+    parser.add_argument(
+        "--output", default=None, help="Explicit output CSV file path (legacy alias)"
+    )
     parser.add_argument("--plots-dir", default=None, help="Directory to save plots (legacy alias)")
     parser.add_argument("--no-plots", action="store_true", help="Skip plot generation")
+    parser.add_argument("--all", action="store_true", help="Run every scenario (the default)")
     args = parser.parse_args()
 
     out_dir = args.out or args.plots_dir or "results"

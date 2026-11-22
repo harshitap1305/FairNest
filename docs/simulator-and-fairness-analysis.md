@@ -1,5 +1,7 @@
 # Policy Simulator & Fairness Analysis
 
+For the complete implementation-plan S1–S8 sweeps, run `make evaluate-sim` and read [06-simulation-report.md](06-simulation-report.md). The legacy `simulator.run`/`simulator.experiments` entry points remain quick policy demos; their eight labels are not the full experimental sweep.
+
 FairNest includes an offline **Monte Carlo policy simulation suite** (`simulator/`) built to empirically validate fairness, efficiency, and long-horizon starvation resistance across allocation mechanisms before deploying parameter tuning into production.
 
 > [!IMPORTANT]

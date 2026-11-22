@@ -1,0 +1,6592 @@
+{
+  "metadata": {
+    "seeds": 30,
+    "baseline": {
+      "n_students": 300,
+      "n_beds": 100,
+      "cycles": 20,
+      "p_confirm": 0.85,
+      "p_group": 0.4,
+      "group_share": 0.5,
+      "max_group_size": 4,
+      "zipf_s": 1,
+      "fill_rule": "EXACT",
+      "p_tier0": 0,
+      "c_init": 3,
+      "c_min": 0,
+      "c_max": 10,
+      "carry_over_factor": 0.5,
+      "max_cascade_rounds": 10
+    },
+    "cases": 46,
+    "runs": 1380,
+    "elapsed_seconds": 206.89595966599882,
+    "method": "seed-level t intervals; fixed synthetic cohort; no payments; tiers off to isolate lottery policies",
+    "cases_config": [
+      {
+        "scenario": "S1",
+        "case": "random",
+        "policy": "random",
+        "overrides": {
+          "cycles": 20
+        }
+      },
+      {
+        "scenario": "S1",
+        "case": "credit_weighted",
+        "policy": "credit_weighted",
+        "overrides": {
+          "cycles": 20
+        }
+      },
+      {
+        "scenario": "S1",
+        "case": "min_credit",
+        "policy": "min_credit",
+        "overrides": {
+          "cycles": 20
+        }
+      },
+      {
+        "scenario": "S1",
+        "case": "max_credit",
+        "policy": "max_credit",
+        "overrides": {
+          "cycles": 20
+        }
+      },
+      {
+        "scenario": "S1",
+        "case": "static_priority",
+        "policy": "static_priority",
+        "overrides": {
+          "cycles": 20
+        }
+      },
+      {
+        "scenario": "S1",
+        "case": "fcfs",
+        "policy": "fcfs",
+        "overrides": {
+          "cycles": 20
+        }
+      },
+      {
+        "scenario": "S2",
+        "case": "share=0.2:credit_weighted",
+        "policy": "credit_weighted",
+        "overrides": {
+          "group_share": 0.2
+        }
+      },
+      {
+        "scenario": "S2",
+        "case": "share=0.2:min_credit",
+        "policy": "min_credit",
+        "overrides": {
+          "group_share": 0.2
+        }
+      },
+      {
+        "scenario": "S2",
+        "case": "share=0.2:max_credit",
+        "policy": "max_credit",
+        "overrides": {
+          "group_share": 0.2
+        }
+      },
+      {
+        "scenario": "S2",
+        "case": "share=0.5:credit_weighted",
+        "policy": "credit_weighted",
+        "overrides": {
+          "group_share": 0.5
+        }
+      },
+      {
+        "scenario": "S2",
+        "case": "share=0.5:min_credit",
+        "policy": "min_credit",
+        "overrides": {
+          "group_share": 0.5
+        }
+      },
+      {
+        "scenario": "S2",
+        "case": "share=0.5:max_credit",
+        "policy": "max_credit",
+        "overrides": {
+          "group_share": 0.5
+        }
+      },
+      {
+        "scenario": "S2",
+        "case": "share=0.8:credit_weighted",
+        "policy": "credit_weighted",
+        "overrides": {
+          "group_share": 0.8
+        }
+      },
+      {
+        "scenario": "S2",
+        "case": "share=0.8:min_credit",
+        "policy": "min_credit",
+        "overrides": {
+          "group_share": 0.8
+        }
+      },
+      {
+        "scenario": "S2",
+        "case": "share=0.8:max_credit",
+        "policy": "max_credit",
+        "overrides": {
+          "group_share": 0.8
+        }
+      },
+      {
+        "scenario": "S3",
+        "case": "zipf=0.5",
+        "policy": "credit_weighted",
+        "overrides": {
+          "zipf_s": 0.5
+        }
+      },
+      {
+        "scenario": "S3",
+        "case": "zipf=1",
+        "policy": "credit_weighted",
+        "overrides": {
+          "zipf_s": 1
+        }
+      },
+      {
+        "scenario": "S3",
+        "case": "zipf=1.5",
+        "policy": "credit_weighted",
+        "overrides": {
+          "zipf_s": 1.5
+        }
+      },
+      {
+        "scenario": "S4",
+        "case": "confirm=0.7",
+        "policy": "credit_weighted",
+        "overrides": {
+          "p_confirm": 0.7
+        }
+      },
+      {
+        "scenario": "S4",
+        "case": "confirm=0.85",
+        "policy": "credit_weighted",
+        "overrides": {
+          "p_confirm": 0.85
+        }
+      },
+      {
+        "scenario": "S4",
+        "case": "confirm=0.95",
+        "policy": "credit_weighted",
+        "overrides": {
+          "p_confirm": 0.95
+        }
+      },
+      {
+        "scenario": "S5",
+        "case": "50_cycles:random",
+        "policy": "random",
+        "overrides": {
+          "cycles": 50
+        }
+      },
+      {
+        "scenario": "S5",
+        "case": "50_cycles:credit_weighted",
+        "policy": "credit_weighted",
+        "overrides": {
+          "cycles": 50
+        }
+      },
+      {
+        "scenario": "S5",
+        "case": "50_cycles:static_priority",
+        "policy": "static_priority",
+        "overrides": {
+          "cycles": 50
+        }
+      },
+      {
+        "scenario": "S5",
+        "case": "50_cycles:fcfs",
+        "policy": "fcfs",
+        "overrides": {
+          "cycles": 50
+        }
+      },
+      {
+        "scenario": "S6",
+        "case": "cap=6",
+        "policy": "credit_weighted",
+        "overrides": {
+          "c_max": 6
+        }
+      },
+      {
+        "scenario": "S6",
+        "case": "cap=20",
+        "policy": "credit_weighted",
+        "overrides": {
+          "c_max": 20
+        }
+      },
+      {
+        "scenario": "S6",
+        "case": "unallotted=1",
+        "policy": "credit_weighted",
+        "overrides": {
+          "unallotted_delta": 1
+        }
+      },
+      {
+        "scenario": "S6",
+        "case": "unallotted=3",
+        "policy": "credit_weighted",
+        "overrides": {
+          "unallotted_delta": 3
+        }
+      },
+      {
+        "scenario": "S6",
+        "case": "decay=0",
+        "policy": "credit_weighted",
+        "overrides": {
+          "carry_over_factor": 0
+        }
+      },
+      {
+        "scenario": "S6",
+        "case": "decay=1",
+        "policy": "credit_weighted",
+        "overrides": {
+          "carry_over_factor": 1
+        }
+      },
+      {
+        "scenario": "S6",
+        "case": "rank1=-1",
+        "policy": "credit_weighted",
+        "overrides": {
+          "rank_deltas": {
+            "1": -1
+          }
+        }
+      },
+      {
+        "scenario": "S6",
+        "case": "forfeit=0",
+        "policy": "credit_weighted",
+        "overrides": {
+          "forfeit_delta": 0
+        }
+      },
+      {
+        "scenario": "S6",
+        "case": "forfeit=-4",
+        "policy": "credit_weighted",
+        "overrides": {
+          "forfeit_delta": -4
+        }
+      },
+      {
+        "scenario": "S7",
+        "case": "gaming=0:penalty=0",
+        "policy": "credit_weighted",
+        "overrides": {
+          "gaming_fraction": 0,
+          "forfeit_delta": 0
+        }
+      },
+      {
+        "scenario": "S7",
+        "case": "gaming=0:penalty=-2",
+        "policy": "credit_weighted",
+        "overrides": {
+          "gaming_fraction": 0,
+          "forfeit_delta": -2
+        }
+      },
+      {
+        "scenario": "S7",
+        "case": "gaming=0.1:penalty=0",
+        "policy": "credit_weighted",
+        "overrides": {
+          "gaming_fraction": 0.1,
+          "forfeit_delta": 0
+        }
+      },
+      {
+        "scenario": "S7",
+        "case": "gaming=0.1:penalty=-2",
+        "policy": "credit_weighted",
+        "overrides": {
+          "gaming_fraction": 0.1,
+          "forfeit_delta": -2
+        }
+      },
+      {
+        "scenario": "S7",
+        "case": "gaming=0.3:penalty=0",
+        "policy": "credit_weighted",
+        "overrides": {
+          "gaming_fraction": 0.3,
+          "forfeit_delta": 0
+        }
+      },
+      {
+        "scenario": "S7",
+        "case": "gaming=0.3:penalty=-2",
+        "policy": "credit_weighted",
+        "overrides": {
+          "gaming_fraction": 0.3,
+          "forfeit_delta": -2
+        }
+      },
+      {
+        "scenario": "S8",
+        "case": "EXACT:balanced",
+        "policy": "credit_weighted",
+        "overrides": {
+          "fill_rule": "EXACT",
+          "room_mix": [
+            1,
+            1,
+            1,
+            1
+          ]
+        }
+      },
+      {
+        "scenario": "S8",
+        "case": "EXACT:singles",
+        "policy": "credit_weighted",
+        "overrides": {
+          "fill_rule": "EXACT",
+          "room_mix": [
+            7,
+            1,
+            1,
+            1
+          ]
+        }
+      },
+      {
+        "scenario": "S8",
+        "case": "EXACT:large",
+        "policy": "credit_weighted",
+        "overrides": {
+          "fill_rule": "EXACT",
+          "room_mix": [
+            1,
+            1,
+            3,
+            5
+          ]
+        }
+      },
+      {
+        "scenario": "S8",
+        "case": "AT_MOST:balanced",
+        "policy": "credit_weighted",
+        "overrides": {
+          "fill_rule": "AT_MOST",
+          "room_mix": [
+            1,
+            1,
+            1,
+            1
+          ]
+        }
+      },
+      {
+        "scenario": "S8",
+        "case": "AT_MOST:singles",
+        "policy": "credit_weighted",
+        "overrides": {
+          "fill_rule": "AT_MOST",
+          "room_mix": [
+            7,
+            1,
+            1,
+            1
+          ]
+        }
+      },
+      {
+        "scenario": "S8",
+        "case": "AT_MOST:large",
+        "policy": "credit_weighted",
+        "overrides": {
+          "fill_rule": "AT_MOST",
+          "room_mix": [
+            1,
+            1,
+            3,
+            5
+          ]
+        }
+      }
+    ]
+  },
+  "summary": [
+    {
+      "scenario": "S1",
+      "case": "random",
+      "policy": "random",
+      "metrics": {
+        "non_applicant_rate": {
+          "n": 30,
+          "mean": 0.04241743333333333,
+          "low": 0.010563619419996666,
+          "high": 0.07427124724667
+        },
+        "empty_room_rate": {
+          "n": 30,
+          "mean": 0.2122489,
+          "low": 0.1995550585326221,
+          "high": 0.2249427414673779
+        },
+        "bed_utilization": {
+          "n": 30,
+          "mean": 0.7284,
+          "low": 0.7160331576221745,
+          "high": 0.7407668423778256
+        },
+        "forfeit_rate": {
+          "n": 30,
+          "mean": 0.3197443,
+          "low": 0.30992456966496434,
+          "high": 0.3295640303350356
+        },
+        "cascade_rounds": {
+          "n": 30,
+          "mean": 2.14,
+          "low": 2.058337873913435,
+          "high": 2.2216621260865654
+        },
+        "top_3_rate": {
+          "n": 30,
+          "mean": 0.9678764,
+          "low": 0.9603313119792646,
+          "high": 0.9754214880207354
+        },
+        "never_allotted_rate": {
+          "n": 30,
+          "mean": 0.004666666666666667,
+          "low": 0.003012816437045568,
+          "high": 0.006320516896287766
+        },
+        "top_decile_win_share": {
+          "n": 30,
+          "mean": 0.1746037807499377,
+          "low": 0.17279346209352078,
+          "high": 0.17641409940635464
+        },
+        "gaming_success": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "gaming_final_credit": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "allocation_rate": {
+          "n": 30,
+          "mean": 0.16168333333333335,
+          "low": 0.1548863082179859,
+          "high": 0.16848035844868078
+        },
+        "confirm_rate": {
+          "n": 30,
+          "mean": 0.68026,
+          "low": 0.6704392418654668,
+          "high": 0.6900807581345332
+        },
+        "jain_index": {
+          "n": 30,
+          "mean": 0.8596,
+          "low": 0.8551553364026594,
+          "high": 0.8640446635973407
+        },
+        "average_rank": {
+          "n": 30,
+          "mean": 1.46643,
+          "low": 1.4299797301506276,
+          "high": 1.5028802698493722
+        },
+        "top_1_rate": {
+          "n": 30,
+          "mean": 0.6854,
+          "low": 0.6720067421533915,
+          "high": 0.6987932578466085
+        },
+        "max_losing_streak": {
+          "n": 30,
+          "mean": 19.366666666666667,
+          "low": 18.968541189163844,
+          "high": 19.76479214416949
+        },
+        "band_0_2": {
+          "n": 30,
+          "mean": 0.24479333333333334,
+          "low": 0.23912371397529528,
+          "high": 0.2504629526913714
+        },
+        "band_3_5": {
+          "n": 30,
+          "mean": 0.24210333333333334,
+          "low": 0.23770700014614346,
+          "high": 0.24649966652052321
+        },
+        "band_6_10": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "solo_success": {
+          "n": 30,
+          "mean": 0.07880666666666666,
+          "low": 0.06976933936023766,
+          "high": 0.08784399397309567
+        },
+        "group_success": {
+          "n": 30,
+          "mean": 0.4128,
+          "low": 0.40517771304362593,
+          "high": 0.42042228695637407
+        }
+      }
+    },
+    {
+      "scenario": "S1",
+      "case": "credit_weighted",
+      "policy": "credit_weighted",
+      "metrics": {
+        "non_applicant_rate": {
+          "n": 30,
+          "mean": 0.04241743333333333,
+          "low": 0.010563619419996666,
+          "high": 0.07427124724667
+        },
+        "empty_room_rate": {
+          "n": 30,
+          "mean": 0.21133353333333332,
+          "low": 0.1984737667281013,
+          "high": 0.22419329993856535
+        },
+        "bed_utilization": {
+          "n": 30,
+          "mean": 0.7298,
+          "low": 0.7170728351755751,
+          "high": 0.7425271648244249
+        },
+        "forfeit_rate": {
+          "n": 30,
+          "mean": 0.3191387,
+          "low": 0.3093241938140602,
+          "high": 0.3289532061859398
+        },
+        "cascade_rounds": {
+          "n": 30,
+          "mean": 2.1283333333333334,
+          "low": 2.0485649570374083,
+          "high": 2.2081017096292586
+        },
+        "top_3_rate": {
+          "n": 30,
+          "mean": 0.967688,
+          "low": 0.9598529264073887,
+          "high": 0.9755230735926113
+        },
+        "never_allotted_rate": {
+          "n": 30,
+          "mean": 0.003777777777777778,
+          "low": 0.0022539377905715,
+          "high": 0.005301617764984056
+        },
+        "top_decile_win_share": {
+          "n": 30,
+          "mean": 0.17103696035426275,
+          "low": 0.16882619939165772,
+          "high": 0.17324772131686778
+        },
+        "gaming_success": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "gaming_final_credit": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "allocation_rate": {
+          "n": 30,
+          "mean": 0.16187333333333334,
+          "low": 0.15508247325902905,
+          "high": 0.16866419340763764
+        },
+        "confirm_rate": {
+          "n": 30,
+          "mean": 0.6808633333333334,
+          "low": 0.6710520340326316,
+          "high": 0.6906746326340352
+        },
+        "jain_index": {
+          "n": 30,
+          "mean": 0.8688166666666667,
+          "low": 0.8635773217460923,
+          "high": 0.8740560115872411
+        },
+        "average_rank": {
+          "n": 30,
+          "mean": 1.4661666666666666,
+          "low": 1.429433401536616,
+          "high": 1.5028999317967173
+        },
+        "top_1_rate": {
+          "n": 30,
+          "mean": 0.6844466666666666,
+          "low": 0.6711499518806257,
+          "high": 0.6977433814527076
+        },
+        "max_losing_streak": {
+          "n": 30,
+          "mean": 19.433333333333334,
+          "low": 19.12818578083129,
+          "high": 19.738480885835376
+        },
+        "band_0_2": {
+          "n": 30,
+          "mean": 0.22445666666666667,
+          "low": 0.21974910657361849,
+          "high": 0.22916422675971485
+        },
+        "band_3_5": {
+          "n": 30,
+          "mean": 0.24957666666666667,
+          "low": 0.24487428760286542,
+          "high": 0.25427904573046795
+        },
+        "band_6_10": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "solo_success": {
+          "n": 30,
+          "mean": 0.07880666666666666,
+          "low": 0.06976933936023766,
+          "high": 0.08784399397309567
+        },
+        "group_success": {
+          "n": 30,
+          "mean": 0.41375333333333336,
+          "low": 0.40592223038477077,
+          "high": 0.42158443628189596
+        }
+      }
+    },
+    {
+      "scenario": "S1",
+      "case": "min_credit",
+      "policy": "min_credit",
+      "metrics": {
+        "non_applicant_rate": {
+          "n": 30,
+          "mean": 0.04241743333333333,
+          "low": 0.010563619419996666,
+          "high": 0.07427124724667
+        },
+        "empty_room_rate": {
+          "n": 30,
+          "mean": 0.21214323333333332,
+          "low": 0.19962561474042073,
+          "high": 0.2246608519262459
+        },
+        "bed_utilization": {
+          "n": 30,
+          "mean": 0.7290166666666666,
+          "low": 0.7171038905238621,
+          "high": 0.7409294428094712
+        },
+        "forfeit_rate": {
+          "n": 30,
+          "mean": 0.31961626666666665,
+          "low": 0.3097235265193861,
+          "high": 0.3295090068139472
+        },
+        "cascade_rounds": {
+          "n": 30,
+          "mean": 2.1266666666666665,
+          "low": 2.0546511499328735,
+          "high": 2.1986821834004595
+        },
+        "top_3_rate": {
+          "n": 30,
+          "mean": 0.9668330666666667,
+          "low": 0.9589946559475296,
+          "high": 0.9746714773858037
+        },
+        "never_allotted_rate": {
+          "n": 30,
+          "mean": 0.0035555555555555557,
+          "low": 0.0020961830501835697,
+          "high": 0.005014928060927542
+        },
+        "top_decile_win_share": {
+          "n": 30,
+          "mean": 0.16951059103309696,
+          "low": 0.16766747846138638,
+          "high": 0.17135370360480753
+        },
+        "gaming_success": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "gaming_final_credit": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "allocation_rate": {
+          "n": 30,
+          "mean": 0.16169333333333333,
+          "low": 0.1549835644977942,
+          "high": 0.16840310216887244
+        },
+        "confirm_rate": {
+          "n": 30,
+          "mean": 0.68039,
+          "low": 0.6705001523968689,
+          "high": 0.6902798476031312
+        },
+        "jain_index": {
+          "n": 30,
+          "mean": 0.8711,
+          "low": 0.8662824270555958,
+          "high": 0.8759175729444042
+        },
+        "average_rank": {
+          "n": 30,
+          "mean": 1.46672,
+          "low": 1.4304620971721684,
+          "high": 1.5029779028278316
+        },
+        "top_1_rate": {
+          "n": 30,
+          "mean": 0.6848866666666666,
+          "low": 0.6725077789516533,
+          "high": 0.69726555438168
+        },
+        "max_losing_streak": {
+          "n": 30,
+          "mean": 19.366666666666667,
+          "low": 18.980806736150175,
+          "high": 19.75252659718316
+        },
+        "band_0_2": {
+          "n": 30,
+          "mean": 0.22051666666666667,
+          "low": 0.2158643231750706,
+          "high": 0.22516901015826274
+        },
+        "band_3_5": {
+          "n": 30,
+          "mean": 0.25049,
+          "low": 0.24580430986879065,
+          "high": 0.25517569013120933
+        },
+        "band_6_10": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "solo_success": {
+          "n": 30,
+          "mean": 0.07880666666666666,
+          "low": 0.06976933936023766,
+          "high": 0.08784399397309567
+        },
+        "group_success": {
+          "n": 30,
+          "mean": 0.41322,
+          "low": 0.4055388711719881,
+          "high": 0.42090112882801184
+        }
+      }
+    },
+    {
+      "scenario": "S1",
+      "case": "max_credit",
+      "policy": "max_credit",
+      "metrics": {
+        "non_applicant_rate": {
+          "n": 30,
+          "mean": 0.04241743333333333,
+          "low": 0.010563619419996666,
+          "high": 0.07427124724667
+        },
+        "empty_room_rate": {
+          "n": 30,
+          "mean": 0.2113351,
+          "low": 0.19839089843897412,
+          "high": 0.22427930156102588
+        },
+        "bed_utilization": {
+          "n": 30,
+          "mean": 0.7295166666666667,
+          "low": 0.7166689128099302,
+          "high": 0.7423644205234032
+        },
+        "forfeit_rate": {
+          "n": 30,
+          "mean": 0.319261,
+          "low": 0.30936679624051844,
+          "high": 0.3291552037594816
+        },
+        "cascade_rounds": {
+          "n": 30,
+          "mean": 2.131666666666667,
+          "low": 2.048968502570408,
+          "high": 2.214364830762926
+        },
+        "top_3_rate": {
+          "n": 30,
+          "mean": 0.9668815666666667,
+          "low": 0.9586303163599776,
+          "high": 0.9751328169733557
+        },
+        "never_allotted_rate": {
+          "n": 30,
+          "mean": 0.004,
+          "low": 0.002082852990225744,
+          "high": 0.005917147009774256
+        },
+        "top_decile_win_share": {
+          "n": 30,
+          "mean": 0.1712720775366468,
+          "low": 0.16923125612947965,
+          "high": 0.17331289894381396
+        },
+        "gaming_success": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "gaming_final_credit": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "allocation_rate": {
+          "n": 30,
+          "mean": 0.16188333333333332,
+          "low": 0.15505390307954398,
+          "high": 0.16871276358712267
+        },
+        "confirm_rate": {
+          "n": 30,
+          "mean": 0.6807433333333334,
+          "low": 0.6708512091634362,
+          "high": 0.6906354575032305
+        },
+        "jain_index": {
+          "n": 30,
+          "mean": 0.86857,
+          "low": 0.8631393436694799,
+          "high": 0.87400065633052
+        },
+        "average_rank": {
+          "n": 30,
+          "mean": 1.4661933333333332,
+          "low": 1.4278184821015922,
+          "high": 1.5045681845650742
+        },
+        "top_1_rate": {
+          "n": 30,
+          "mean": 0.6860366666666666,
+          "low": 0.672015438171525,
+          "high": 0.7000578951618083
+        },
+        "max_losing_streak": {
+          "n": 30,
+          "mean": 19.133333333333333,
+          "low": 18.708904401686553,
+          "high": 19.557762264980113
+        },
+        "band_0_2": {
+          "n": 30,
+          "mean": 0.22633999999999999,
+          "low": 0.22165588776921868,
+          "high": 0.2310241122307813
+        },
+        "band_3_5": {
+          "n": 30,
+          "mean": 0.24878,
+          "low": 0.24383001972684884,
+          "high": 0.25372998027315113
+        },
+        "band_6_10": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "solo_success": {
+          "n": 30,
+          "mean": 0.07880666666666666,
+          "low": 0.06976933936023766,
+          "high": 0.08784399397309567
+        },
+        "group_success": {
+          "n": 30,
+          "mean": 0.41356333333333334,
+          "low": 0.40572865947105047,
+          "high": 0.4213980071956162
+        }
+      }
+    },
+    {
+      "scenario": "S1",
+      "case": "static_priority",
+      "policy": "static_priority",
+      "metrics": {
+        "non_applicant_rate": {
+          "n": 30,
+          "mean": 0.04241743333333333,
+          "low": 0.010563619419996666,
+          "high": 0.07427124724667
+        },
+        "empty_room_rate": {
+          "n": 30,
+          "mean": 0.2109262,
+          "low": 0.19786214398754348,
+          "high": 0.22399025601245653
+        },
+        "bed_utilization": {
+          "n": 30,
+          "mean": 0.73055,
+          "low": 0.7173436069947251,
+          "high": 0.743756393005275
+        },
+        "forfeit_rate": {
+          "n": 30,
+          "mean": 0.3188608666666667,
+          "low": 0.30947382925862993,
+          "high": 0.32824790407470344
+        },
+        "cascade_rounds": {
+          "n": 30,
+          "mean": 2.1366666666666667,
+          "low": 2.0534685631430727,
+          "high": 2.2198647701902607
+        },
+        "top_3_rate": {
+          "n": 30,
+          "mean": 0.9677779,
+          "low": 0.9602411519266385,
+          "high": 0.9753146480733614
+        },
+        "never_allotted_rate": {
+          "n": 30,
+          "mean": 0.013555555555555555,
+          "low": 0.011067612396866369,
+          "high": 0.01604349871424474
+        },
+        "top_decile_win_share": {
+          "n": 30,
+          "mean": 0.2534359915373735,
+          "low": 0.24705003034041517,
+          "high": 0.25982195273433184
+        },
+        "gaming_success": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "gaming_final_credit": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "allocation_rate": {
+          "n": 30,
+          "mean": 0.16195666666666667,
+          "low": 0.15513328233315982,
+          "high": 0.16878005100017351
+        },
+        "confirm_rate": {
+          "n": 30,
+          "mean": 0.6811366666666666,
+          "low": 0.6717512337588878,
+          "high": 0.6905220995744454
+        },
+        "jain_index": {
+          "n": 30,
+          "mean": 0.7027166666666667,
+          "low": 0.6900081167825933,
+          "high": 0.71542521655074
+        },
+        "average_rank": {
+          "n": 30,
+          "mean": 1.46355,
+          "low": 1.4286457042063274,
+          "high": 1.4984542957936724
+        },
+        "top_1_rate": {
+          "n": 30,
+          "mean": 0.68991,
+          "low": 0.6772718238669541,
+          "high": 0.702548176133046
+        },
+        "max_losing_streak": {
+          "n": 30,
+          "mean": 20,
+          "low": 20.0,
+          "high": 20.0
+        },
+        "band_0_2": {
+          "n": 30,
+          "mean": 0.34011,
+          "low": 0.3255307764962173,
+          "high": 0.35468922350378274
+        },
+        "band_3_5": {
+          "n": 30,
+          "mean": 0.20970666666666668,
+          "low": 0.20588561155606994,
+          "high": 0.21352772177726342
+        },
+        "band_6_10": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "solo_success": {
+          "n": 30,
+          "mean": 0.07880666666666666,
+          "low": 0.06976933936023766,
+          "high": 0.08784399397309567
+        },
+        "group_success": {
+          "n": 30,
+          "mean": 0.4142633333333333,
+          "low": 0.40579453890628664,
+          "high": 0.42273212776038
+        }
+      }
+    },
+    {
+      "scenario": "S1",
+      "case": "fcfs",
+      "policy": "fcfs",
+      "metrics": {
+        "non_applicant_rate": {
+          "n": 30,
+          "mean": 0.04241743333333333,
+          "low": 0.010563619419996666,
+          "high": 0.07427124724667
+        },
+        "empty_room_rate": {
+          "n": 30,
+          "mean": 0.2110413,
+          "low": 0.19794121432536296,
+          "high": 0.224141385674637
+        },
+        "bed_utilization": {
+          "n": 30,
+          "mean": 0.7302833333333333,
+          "low": 0.7174960475238242,
+          "high": 0.7430706191428423
+        },
+        "forfeit_rate": {
+          "n": 30,
+          "mean": 0.31944513333333335,
+          "low": 0.3097775940915816,
+          "high": 0.3291126725750851
+        },
+        "cascade_rounds": {
+          "n": 30,
+          "mean": 2.105,
+          "low": 2.0332157448808768,
+          "high": 2.176784255119123
+        },
+        "top_3_rate": {
+          "n": 30,
+          "mean": 0.9680292666666667,
+          "low": 0.9610711395126978,
+          "high": 0.9749873938206355
+        },
+        "never_allotted_rate": {
+          "n": 30,
+          "mean": 0.012777777777777779,
+          "low": 0.010223091592368446,
+          "high": 0.015332463963187111
+        },
+        "top_decile_win_share": {
+          "n": 30,
+          "mean": 0.23130314698506027,
+          "low": 0.22579369557701678,
+          "high": 0.23681259839310376
+        },
+        "gaming_success": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "gaming_final_credit": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "allocation_rate": {
+          "n": 30,
+          "mean": 0.16193,
+          "low": 0.1551096218378038,
+          "high": 0.16875037816219618
+        },
+        "confirm_rate": {
+          "n": 30,
+          "mean": 0.6805566666666667,
+          "low": 0.6708874952708661,
+          "high": 0.6902258380624673
+        },
+        "jain_index": {
+          "n": 30,
+          "mean": 0.7421166666666666,
+          "low": 0.7309901615884158,
+          "high": 0.7532431717449175
+        },
+        "average_rank": {
+          "n": 30,
+          "mean": 1.4571333333333334,
+          "low": 1.4236557314556049,
+          "high": 1.490610935211062
+        },
+        "top_1_rate": {
+          "n": 30,
+          "mean": 0.68984,
+          "low": 0.6768114020752952,
+          "high": 0.7028685979247048
+        },
+        "max_losing_streak": {
+          "n": 30,
+          "mean": 20,
+          "low": 20.0,
+          "high": 20.0
+        },
+        "band_0_2": {
+          "n": 30,
+          "mean": 0.31294,
+          "low": 0.3014103538830063,
+          "high": 0.3244696461169937
+        },
+        "band_3_5": {
+          "n": 30,
+          "mean": 0.21873,
+          "low": 0.21505470194505721,
+          "high": 0.2224052980549428
+        },
+        "band_6_10": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "solo_success": {
+          "n": 30,
+          "mean": 0.07880666666666666,
+          "low": 0.06976933936023766,
+          "high": 0.08784399397309567
+        },
+        "group_success": {
+          "n": 30,
+          "mean": 0.41408333333333336,
+          "low": 0.40606370852224666,
+          "high": 0.42210295814442006
+        }
+      }
+    },
+    {
+      "scenario": "S2",
+      "case": "share=0.2:credit_weighted",
+      "policy": "credit_weighted",
+      "metrics": {
+        "non_applicant_rate": {
+          "n": 30,
+          "mean": 0.0417764,
+          "low": 0.002455581792134065,
+          "high": 0.08109721820786593
+        },
+        "empty_room_rate": {
+          "n": 30,
+          "mean": 0.4616396,
+          "low": 0.44132631021110824,
+          "high": 0.4819528897888917
+        },
+        "bed_utilization": {
+          "n": 30,
+          "mean": 0.41686666666666666,
+          "low": 0.4023713411046196,
+          "high": 0.43136199222871374
+        },
+        "forfeit_rate": {
+          "n": 30,
+          "mean": 0.27901016666666667,
+          "low": 0.2693793518597534,
+          "high": 0.2886409814735799
+        },
+        "cascade_rounds": {
+          "n": 30,
+          "mean": 1.3416666666666668,
+          "low": 1.2556066241001393,
+          "high": 1.4277267092331942
+        },
+        "top_3_rate": {
+          "n": 30,
+          "mean": 0.9643255333333334,
+          "low": 0.9539086754284877,
+          "high": 0.9747423912381791
+        },
+        "never_allotted_rate": {
+          "n": 30,
+          "mean": 0.049,
+          "low": 0.04080766171439918,
+          "high": 0.05719233828560082
+        },
+        "top_decile_win_share": {
+          "n": 30,
+          "mean": 0.20514632261574214,
+          "low": 0.20164140874817682,
+          "high": 0.20865123648330747
+        },
+        "gaming_success": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "gaming_final_credit": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "allocation_rate": {
+          "n": 30,
+          "mean": 0.08551,
+          "low": 0.08017670847433385,
+          "high": 0.09084329152566616
+        },
+        "confirm_rate": {
+          "n": 30,
+          "mean": 0.7209966666666666,
+          "low": 0.7113661302929796,
+          "high": 0.7306272030403537
+        },
+        "jain_index": {
+          "n": 30,
+          "mean": 0.76285,
+          "low": 0.7533415883044928,
+          "high": 0.7723584116955072
+        },
+        "average_rank": {
+          "n": 30,
+          "mean": 1.4095966666666666,
+          "low": 1.3576182036103868,
+          "high": 1.4615751297229465
+        },
+        "top_1_rate": {
+          "n": 30,
+          "mean": 0.73642,
+          "low": 0.7173512698467932,
+          "high": 0.7554887301532067
+        },
+        "max_losing_streak": {
+          "n": 30,
+          "mean": 20,
+          "low": 20.0,
+          "high": 20.0
+        },
+        "band_0_2": {
+          "n": 30,
+          "mean": 0.12088,
+          "low": 0.11567758098072498,
+          "high": 0.12608241901927503
+        },
+        "band_3_5": {
+          "n": 30,
+          "mean": 0.1409,
+          "low": 0.1359171082115161,
+          "high": 0.1458828917884839
+        },
+        "band_6_10": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "solo_success": {
+          "n": 30,
+          "mean": 0.04952666666666666,
+          "low": 0.04382454223063349,
+          "high": 0.055228791102699834
+        },
+        "group_success": {
+          "n": 30,
+          "mean": 0.5202966666666666,
+          "low": 0.5082851495737059,
+          "high": 0.5323081837596274
+        }
+      }
+    },
+    {
+      "scenario": "S2",
+      "case": "share=0.2:min_credit",
+      "policy": "min_credit",
+      "metrics": {
+        "non_applicant_rate": {
+          "n": 30,
+          "mean": 0.0417764,
+          "low": 0.002455581792134065,
+          "high": 0.08109721820786593
+        },
+        "empty_room_rate": {
+          "n": 30,
+          "mean": 0.46169856666666664,
+          "low": 0.44143594469254466,
+          "high": 0.48196118864078863
+        },
+        "bed_utilization": {
+          "n": 30,
+          "mean": 0.41678333333333334,
+          "low": 0.4024359726779953,
+          "high": 0.4311306939886714
+        },
+        "forfeit_rate": {
+          "n": 30,
+          "mean": 0.27909243333333333,
+          "low": 0.26955759372911753,
+          "high": 0.28862727293754914
+        },
+        "cascade_rounds": {
+          "n": 30,
+          "mean": 1.3433333333333333,
+          "low": 1.2564877400898875,
+          "high": 1.430178926576779
+        },
+        "top_3_rate": {
+          "n": 30,
+          "mean": 0.9640858666666666,
+          "low": 0.9535842213582979,
+          "high": 0.9745875119750353
+        },
+        "never_allotted_rate": {
+          "n": 30,
+          "mean": 0.04811111111111111,
+          "low": 0.0400400923512438,
+          "high": 0.056182129870978426
+        },
+        "top_decile_win_share": {
+          "n": 30,
+          "mean": 0.20498435349750652,
+          "low": 0.20151783441597135,
+          "high": 0.20845087257904168
+        },
+        "gaming_success": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "gaming_final_credit": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "allocation_rate": {
+          "n": 30,
+          "mean": 0.08549666666666667,
+          "low": 0.08017696797119363,
+          "high": 0.0908163653621397
+        },
+        "confirm_rate": {
+          "n": 30,
+          "mean": 0.72092,
+          "low": 0.71138640121009,
+          "high": 0.73045359878991
+        },
+        "jain_index": {
+          "n": 30,
+          "mean": 0.7642066666666667,
+          "low": 0.7548029913888923,
+          "high": 0.7736103419444411
+        },
+        "average_rank": {
+          "n": 30,
+          "mean": 1.41121,
+          "low": 1.3587305399878642,
+          "high": 1.463689460012136
+        },
+        "top_1_rate": {
+          "n": 30,
+          "mean": 0.73549,
+          "low": 0.7160782218521441,
+          "high": 0.7549017781478559
+        },
+        "max_losing_streak": {
+          "n": 30,
+          "mean": 20,
+          "low": 20.0,
+          "high": 20.0
+        },
+        "band_0_2": {
+          "n": 30,
+          "mean": 0.12027333333333333,
+          "low": 0.115238922204494,
+          "high": 0.12530774446217266
+        },
+        "band_3_5": {
+          "n": 30,
+          "mean": 0.14094666666666666,
+          "low": 0.1360119661445405,
+          "high": 0.14588136718879283
+        },
+        "band_6_10": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "solo_success": {
+          "n": 30,
+          "mean": 0.04952666666666666,
+          "low": 0.04382454223063349,
+          "high": 0.055228791102699834
+        },
+        "group_success": {
+          "n": 30,
+          "mean": 0.5201533333333334,
+          "low": 0.5082523940206748,
+          "high": 0.5320542726459919
+        }
+      }
+    },
+    {
+      "scenario": "S2",
+      "case": "share=0.2:max_credit",
+      "policy": "max_credit",
+      "metrics": {
+        "non_applicant_rate": {
+          "n": 30,
+          "mean": 0.0417764,
+          "low": 0.002455581792134065,
+          "high": 0.08109721820786593
+        },
+        "empty_room_rate": {
+          "n": 30,
+          "mean": 0.46159723333333336,
+          "low": 0.4412173969337751,
+          "high": 0.4819770697328916
+        },
+        "bed_utilization": {
+          "n": 30,
+          "mean": 0.41705,
+          "low": 0.40252639061190776,
+          "high": 0.4315736093880922
+        },
+        "forfeit_rate": {
+          "n": 30,
+          "mean": 0.27899546666666664,
+          "low": 0.2693126354333726,
+          "high": 0.2886782978999607
+        },
+        "cascade_rounds": {
+          "n": 30,
+          "mean": 1.3416666666666668,
+          "low": 1.2556066241001393,
+          "high": 1.4277267092331942
+        },
+        "top_3_rate": {
+          "n": 30,
+          "mean": 0.9645216,
+          "low": 0.9542929382006274,
+          "high": 0.9747502617993725
+        },
+        "never_allotted_rate": {
+          "n": 30,
+          "mean": 0.049444444444444444,
+          "low": 0.041417230122786614,
+          "high": 0.057471658766102274
+        },
+        "top_decile_win_share": {
+          "n": 30,
+          "mean": 0.2048311691374117,
+          "low": 0.20138297605747418,
+          "high": 0.20827936221734922
+        },
+        "gaming_success": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "gaming_final_credit": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "allocation_rate": {
+          "n": 30,
+          "mean": 0.08551666666666667,
+          "low": 0.08017726881654433,
+          "high": 0.09085606451678901
+        },
+        "confirm_rate": {
+          "n": 30,
+          "mean": 0.7210133333333334,
+          "low": 0.7113299557195443,
+          "high": 0.7306967109471225
+        },
+        "jain_index": {
+          "n": 30,
+          "mean": 0.7626000000000001,
+          "low": 0.753021146858328,
+          "high": 0.7721788531416721
+        },
+        "average_rank": {
+          "n": 30,
+          "mean": 1.4090666666666667,
+          "low": 1.357755501751759,
+          "high": 1.4603778315815743
+        },
+        "top_1_rate": {
+          "n": 30,
+          "mean": 0.7361866666666667,
+          "low": 0.7169924020338739,
+          "high": 0.7553809312994594
+        },
+        "max_losing_streak": {
+          "n": 30,
+          "mean": 20,
+          "low": 20.0,
+          "high": 20.0
+        },
+        "band_0_2": {
+          "n": 30,
+          "mean": 0.12143333333333334,
+          "low": 0.11607143270680392,
+          "high": 0.12679523395986275
+        },
+        "band_3_5": {
+          "n": 30,
+          "mean": 0.14094666666666666,
+          "low": 0.13596176121183084,
+          "high": 0.14593157212150248
+        },
+        "band_6_10": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "solo_success": {
+          "n": 30,
+          "mean": 0.04952666666666666,
+          "low": 0.04382454223063349,
+          "high": 0.055228791102699834
+        },
+        "group_success": {
+          "n": 30,
+          "mean": 0.52062,
+          "low": 0.5088263965564889,
+          "high": 0.5324136034435111
+        }
+      }
+    },
+    {
+      "scenario": "S2",
+      "case": "share=0.5:credit_weighted",
+      "policy": "credit_weighted",
+      "metrics": {
+        "non_applicant_rate": {
+          "n": 30,
+          "mean": 0.04241743333333333,
+          "low": 0.010563619419996666,
+          "high": 0.07427124724667
+        },
+        "empty_room_rate": {
+          "n": 30,
+          "mean": 0.21133353333333332,
+          "low": 0.1984737667281013,
+          "high": 0.22419329993856535
+        },
+        "bed_utilization": {
+          "n": 30,
+          "mean": 0.7298,
+          "low": 0.7170728351755751,
+          "high": 0.7425271648244249
+        },
+        "forfeit_rate": {
+          "n": 30,
+          "mean": 0.3191387,
+          "low": 0.3093241938140602,
+          "high": 0.3289532061859398
+        },
+        "cascade_rounds": {
+          "n": 30,
+          "mean": 2.1283333333333334,
+          "low": 2.0485649570374083,
+          "high": 2.2081017096292586
+        },
+        "top_3_rate": {
+          "n": 30,
+          "mean": 0.967688,
+          "low": 0.9598529264073887,
+          "high": 0.9755230735926113
+        },
+        "never_allotted_rate": {
+          "n": 30,
+          "mean": 0.003777777777777778,
+          "low": 0.0022539377905715,
+          "high": 0.005301617764984056
+        },
+        "top_decile_win_share": {
+          "n": 30,
+          "mean": 0.17103696035426275,
+          "low": 0.16882619939165772,
+          "high": 0.17324772131686778
+        },
+        "gaming_success": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "gaming_final_credit": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "allocation_rate": {
+          "n": 30,
+          "mean": 0.16187333333333334,
+          "low": 0.15508247325902905,
+          "high": 0.16866419340763764
+        },
+        "confirm_rate": {
+          "n": 30,
+          "mean": 0.6808633333333334,
+          "low": 0.6710520340326316,
+          "high": 0.6906746326340352
+        },
+        "jain_index": {
+          "n": 30,
+          "mean": 0.8688166666666667,
+          "low": 0.8635773217460923,
+          "high": 0.8740560115872411
+        },
+        "average_rank": {
+          "n": 30,
+          "mean": 1.4661666666666666,
+          "low": 1.429433401536616,
+          "high": 1.5028999317967173
+        },
+        "top_1_rate": {
+          "n": 30,
+          "mean": 0.6844466666666666,
+          "low": 0.6711499518806257,
+          "high": 0.6977433814527076
+        },
+        "max_losing_streak": {
+          "n": 30,
+          "mean": 19.433333333333334,
+          "low": 19.12818578083129,
+          "high": 19.738480885835376
+        },
+        "band_0_2": {
+          "n": 30,
+          "mean": 0.22445666666666667,
+          "low": 0.21974910657361849,
+          "high": 0.22916422675971485
+        },
+        "band_3_5": {
+          "n": 30,
+          "mean": 0.24957666666666667,
+          "low": 0.24487428760286542,
+          "high": 0.25427904573046795
+        },
+        "band_6_10": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "solo_success": {
+          "n": 30,
+          "mean": 0.07880666666666666,
+          "low": 0.06976933936023766,
+          "high": 0.08784399397309567
+        },
+        "group_success": {
+          "n": 30,
+          "mean": 0.41375333333333336,
+          "low": 0.40592223038477077,
+          "high": 0.42158443628189596
+        }
+      }
+    },
+    {
+      "scenario": "S2",
+      "case": "share=0.5:min_credit",
+      "policy": "min_credit",
+      "metrics": {
+        "non_applicant_rate": {
+          "n": 30,
+          "mean": 0.04241743333333333,
+          "low": 0.010563619419996666,
+          "high": 0.07427124724667
+        },
+        "empty_room_rate": {
+          "n": 30,
+          "mean": 0.21214323333333332,
+          "low": 0.19962561474042073,
+          "high": 0.2246608519262459
+        },
+        "bed_utilization": {
+          "n": 30,
+          "mean": 0.7290166666666666,
+          "low": 0.7171038905238621,
+          "high": 0.7409294428094712
+        },
+        "forfeit_rate": {
+          "n": 30,
+          "mean": 0.31961626666666665,
+          "low": 0.3097235265193861,
+          "high": 0.3295090068139472
+        },
+        "cascade_rounds": {
+          "n": 30,
+          "mean": 2.1266666666666665,
+          "low": 2.0546511499328735,
+          "high": 2.1986821834004595
+        },
+        "top_3_rate": {
+          "n": 30,
+          "mean": 0.9668330666666667,
+          "low": 0.9589946559475296,
+          "high": 0.9746714773858037
+        },
+        "never_allotted_rate": {
+          "n": 30,
+          "mean": 0.0035555555555555557,
+          "low": 0.0020961830501835697,
+          "high": 0.005014928060927542
+        },
+        "top_decile_win_share": {
+          "n": 30,
+          "mean": 0.16951059103309696,
+          "low": 0.16766747846138638,
+          "high": 0.17135370360480753
+        },
+        "gaming_success": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "gaming_final_credit": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "allocation_rate": {
+          "n": 30,
+          "mean": 0.16169333333333333,
+          "low": 0.1549835644977942,
+          "high": 0.16840310216887244
+        },
+        "confirm_rate": {
+          "n": 30,
+          "mean": 0.68039,
+          "low": 0.6705001523968689,
+          "high": 0.6902798476031312
+        },
+        "jain_index": {
+          "n": 30,
+          "mean": 0.8711,
+          "low": 0.8662824270555958,
+          "high": 0.8759175729444042
+        },
+        "average_rank": {
+          "n": 30,
+          "mean": 1.46672,
+          "low": 1.4304620971721684,
+          "high": 1.5029779028278316
+        },
+        "top_1_rate": {
+          "n": 30,
+          "mean": 0.6848866666666666,
+          "low": 0.6725077789516533,
+          "high": 0.69726555438168
+        },
+        "max_losing_streak": {
+          "n": 30,
+          "mean": 19.366666666666667,
+          "low": 18.980806736150175,
+          "high": 19.75252659718316
+        },
+        "band_0_2": {
+          "n": 30,
+          "mean": 0.22051666666666667,
+          "low": 0.2158643231750706,
+          "high": 0.22516901015826274
+        },
+        "band_3_5": {
+          "n": 30,
+          "mean": 0.25049,
+          "low": 0.24580430986879065,
+          "high": 0.25517569013120933
+        },
+        "band_6_10": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "solo_success": {
+          "n": 30,
+          "mean": 0.07880666666666666,
+          "low": 0.06976933936023766,
+          "high": 0.08784399397309567
+        },
+        "group_success": {
+          "n": 30,
+          "mean": 0.41322,
+          "low": 0.4055388711719881,
+          "high": 0.42090112882801184
+        }
+      }
+    },
+    {
+      "scenario": "S2",
+      "case": "share=0.5:max_credit",
+      "policy": "max_credit",
+      "metrics": {
+        "non_applicant_rate": {
+          "n": 30,
+          "mean": 0.04241743333333333,
+          "low": 0.010563619419996666,
+          "high": 0.07427124724667
+        },
+        "empty_room_rate": {
+          "n": 30,
+          "mean": 0.2113351,
+          "low": 0.19839089843897412,
+          "high": 0.22427930156102588
+        },
+        "bed_utilization": {
+          "n": 30,
+          "mean": 0.7295166666666667,
+          "low": 0.7166689128099302,
+          "high": 0.7423644205234032
+        },
+        "forfeit_rate": {
+          "n": 30,
+          "mean": 0.319261,
+          "low": 0.30936679624051844,
+          "high": 0.3291552037594816
+        },
+        "cascade_rounds": {
+          "n": 30,
+          "mean": 2.131666666666667,
+          "low": 2.048968502570408,
+          "high": 2.214364830762926
+        },
+        "top_3_rate": {
+          "n": 30,
+          "mean": 0.9668815666666667,
+          "low": 0.9586303163599776,
+          "high": 0.9751328169733557
+        },
+        "never_allotted_rate": {
+          "n": 30,
+          "mean": 0.004,
+          "low": 0.002082852990225744,
+          "high": 0.005917147009774256
+        },
+        "top_decile_win_share": {
+          "n": 30,
+          "mean": 0.1712720775366468,
+          "low": 0.16923125612947965,
+          "high": 0.17331289894381396
+        },
+        "gaming_success": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "gaming_final_credit": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "allocation_rate": {
+          "n": 30,
+          "mean": 0.16188333333333332,
+          "low": 0.15505390307954398,
+          "high": 0.16871276358712267
+        },
+        "confirm_rate": {
+          "n": 30,
+          "mean": 0.6807433333333334,
+          "low": 0.6708512091634362,
+          "high": 0.6906354575032305
+        },
+        "jain_index": {
+          "n": 30,
+          "mean": 0.86857,
+          "low": 0.8631393436694799,
+          "high": 0.87400065633052
+        },
+        "average_rank": {
+          "n": 30,
+          "mean": 1.4661933333333332,
+          "low": 1.4278184821015922,
+          "high": 1.5045681845650742
+        },
+        "top_1_rate": {
+          "n": 30,
+          "mean": 0.6860366666666666,
+          "low": 0.672015438171525,
+          "high": 0.7000578951618083
+        },
+        "max_losing_streak": {
+          "n": 30,
+          "mean": 19.133333333333333,
+          "low": 18.708904401686553,
+          "high": 19.557762264980113
+        },
+        "band_0_2": {
+          "n": 30,
+          "mean": 0.22633999999999999,
+          "low": 0.22165588776921868,
+          "high": 0.2310241122307813
+        },
+        "band_3_5": {
+          "n": 30,
+          "mean": 0.24878,
+          "low": 0.24383001972684884,
+          "high": 0.25372998027315113
+        },
+        "band_6_10": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "solo_success": {
+          "n": 30,
+          "mean": 0.07880666666666666,
+          "low": 0.06976933936023766,
+          "high": 0.08784399397309567
+        },
+        "group_success": {
+          "n": 30,
+          "mean": 0.41356333333333334,
+          "low": 0.40572865947105047,
+          "high": 0.4213980071956162
+        }
+      }
+    },
+    {
+      "scenario": "S2",
+      "case": "share=0.8:credit_weighted",
+      "policy": "credit_weighted",
+      "metrics": {
+        "non_applicant_rate": {
+          "n": 30,
+          "mean": 0.0432541,
+          "low": 0.02325713486364361,
+          "high": 0.06325106513635638
+        },
+        "empty_room_rate": {
+          "n": 30,
+          "mean": 0.08423736666666667,
+          "low": 0.07593497728508769,
+          "high": 0.09253975604824566
+        },
+        "bed_utilization": {
+          "n": 30,
+          "mean": 0.8916666666666666,
+          "low": 0.8833820380268111,
+          "high": 0.8999512953065221
+        },
+        "forfeit_rate": {
+          "n": 30,
+          "mean": 0.3299994333333333,
+          "low": 0.3204554209703854,
+          "high": 0.33954344569628125
+        },
+        "cascade_rounds": {
+          "n": 30,
+          "mean": 2.87,
+          "low": 2.762400390940199,
+          "high": 2.9775996090598014
+        },
+        "top_3_rate": {
+          "n": 30,
+          "mean": 0.9634661,
+          "low": 0.9568862170643443,
+          "high": 0.9700459829356557
+        },
+        "never_allotted_rate": {
+          "n": 30,
+          "mean": 0.0008888888888888889,
+          "low": 0.0002406179226451396,
+          "high": 0.0015371598551326383
+        },
+        "top_decile_win_share": {
+          "n": 30,
+          "mean": 0.16006560477706286,
+          "low": 0.15879630855214416,
+          "high": 0.16133490100198156
+        },
+        "gaming_success": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "gaming_final_credit": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "allocation_rate": {
+          "n": 30,
+          "mean": 0.2664033333333333,
+          "low": 0.25711622581246846,
+          "high": 0.2756904408541982
+        },
+        "confirm_rate": {
+          "n": 30,
+          "mean": 0.6699966666666667,
+          "low": 0.660456080112531,
+          "high": 0.6795372532208024
+        },
+        "jain_index": {
+          "n": 30,
+          "mean": 0.8990266666666666,
+          "low": 0.8956720839375455,
+          "high": 0.9023812493957878
+        },
+        "average_rank": {
+          "n": 30,
+          "mean": 1.5075133333333333,
+          "low": 1.4771277834496028,
+          "high": 1.5378988832170637
+        },
+        "top_1_rate": {
+          "n": 30,
+          "mean": 0.6613233333333334,
+          "low": 0.6514609511469496,
+          "high": 0.6711857155197172
+        },
+        "max_losing_streak": {
+          "n": 30,
+          "mean": 17.433333333333334,
+          "low": 16.650786490540252,
+          "high": 18.215880176126415
+        },
+        "band_0_2": {
+          "n": 30,
+          "mean": 0.2753566666666667,
+          "low": 0.2714129252685918,
+          "high": 0.2793004080647416
+        },
+        "band_3_5": {
+          "n": 30,
+          "mean": 0.30945333333333336,
+          "low": 0.305873026600749,
+          "high": 0.3130336400659177
+        },
+        "band_6_10": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "solo_success": {
+          "n": 30,
+          "mean": 0.19108333333333333,
+          "low": 0.16910766354855886,
+          "high": 0.2130590031181078
+        },
+        "group_success": {
+          "n": 30,
+          "mean": 0.32543666666666665,
+          "low": 0.3204741132709141,
+          "high": 0.33039922006241923
+        }
+      }
+    },
+    {
+      "scenario": "S2",
+      "case": "share=0.8:min_credit",
+      "policy": "min_credit",
+      "metrics": {
+        "non_applicant_rate": {
+          "n": 30,
+          "mean": 0.0432541,
+          "low": 0.02325713486364361,
+          "high": 0.06325106513635638
+        },
+        "empty_room_rate": {
+          "n": 30,
+          "mean": 0.0835145,
+          "low": 0.07596873301200256,
+          "high": 0.09106026698799745
+        },
+        "bed_utilization": {
+          "n": 30,
+          "mean": 0.8924333333333333,
+          "low": 0.8849641269410762,
+          "high": 0.8999025397255904
+        },
+        "forfeit_rate": {
+          "n": 30,
+          "mean": 0.32991903333333333,
+          "low": 0.32037731836661115,
+          "high": 0.3394607483000555
+        },
+        "cascade_rounds": {
+          "n": 30,
+          "mean": 2.901666666666667,
+          "low": 2.7874680996716075,
+          "high": 3.015865233661726
+        },
+        "top_3_rate": {
+          "n": 30,
+          "mean": 0.9637214333333334,
+          "low": 0.9567149308947029,
+          "high": 0.9707279357719638
+        },
+        "never_allotted_rate": {
+          "n": 30,
+          "mean": 0.0006666666666666668,
+          "low": 0.0001602805199721058,
+          "high": 0.0011730528133612277
+        },
+        "top_decile_win_share": {
+          "n": 30,
+          "mean": 0.15969307326967233,
+          "low": 0.15838453436456357,
+          "high": 0.1610016121747811
+        },
+        "gaming_success": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "gaming_final_credit": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "allocation_rate": {
+          "n": 30,
+          "mean": 0.26657,
+          "low": 0.25751734650820873,
+          "high": 0.2756226534917912
+        },
+        "confirm_rate": {
+          "n": 30,
+          "mean": 0.6700933333333333,
+          "low": 0.6605535710295423,
+          "high": 0.6796330956371244
+        },
+        "jain_index": {
+          "n": 30,
+          "mean": 0.90117,
+          "low": 0.8980410291306075,
+          "high": 0.9042989708693926
+        },
+        "average_rank": {
+          "n": 30,
+          "mean": 1.5088666666666666,
+          "low": 1.4782512762512734,
+          "high": 1.5394820570820598
+        },
+        "top_1_rate": {
+          "n": 30,
+          "mean": 0.6601033333333334,
+          "low": 0.6507357859252576,
+          "high": 0.6694708807414091
+        },
+        "max_losing_streak": {
+          "n": 30,
+          "mean": 17.333333333333332,
+          "low": 16.60389116369571,
+          "high": 18.062775502970954
+        },
+        "band_0_2": {
+          "n": 30,
+          "mean": 0.27133666666666667,
+          "low": 0.26753360282476385,
+          "high": 0.2751397305085695
+        },
+        "band_3_5": {
+          "n": 30,
+          "mean": 0.3121466666666667,
+          "low": 0.3089153476631899,
+          "high": 0.31537798567014347
+        },
+        "band_6_10": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "solo_success": {
+          "n": 30,
+          "mean": 0.19108333333333333,
+          "low": 0.16910766354855886,
+          "high": 0.2130590031181078
+        },
+        "group_success": {
+          "n": 30,
+          "mean": 0.32576333333333335,
+          "low": 0.32035218668805626,
+          "high": 0.33117447997861044
+        }
+      }
+    },
+    {
+      "scenario": "S2",
+      "case": "share=0.8:max_credit",
+      "policy": "max_credit",
+      "metrics": {
+        "non_applicant_rate": {
+          "n": 30,
+          "mean": 0.0432541,
+          "low": 0.02325713486364361,
+          "high": 0.06325106513635638
+        },
+        "empty_room_rate": {
+          "n": 30,
+          "mean": 0.0833494,
+          "low": 0.07553719202874379,
+          "high": 0.09116160797125622
+        },
+        "bed_utilization": {
+          "n": 30,
+          "mean": 0.8929833333333334,
+          "low": 0.8851296301832002,
+          "high": 0.9008370364834665
+        },
+        "forfeit_rate": {
+          "n": 30,
+          "mean": 0.32953903333333334,
+          "low": 0.3203346482375491,
+          "high": 0.3387434184291176
+        },
+        "cascade_rounds": {
+          "n": 30,
+          "mean": 2.888333333333333,
+          "low": 2.7926691461162845,
+          "high": 2.983997520550382
+        },
+        "top_3_rate": {
+          "n": 30,
+          "mean": 0.9642082666666667,
+          "low": 0.9579957297136145,
+          "high": 0.9704208036197189
+        },
+        "never_allotted_rate": {
+          "n": 30,
+          "mean": 0.001,
+          "low": 0.00033411344882327285,
+          "high": 0.0016658865511767272
+        },
+        "top_decile_win_share": {
+          "n": 30,
+          "mean": 0.15963306888778897,
+          "low": 0.1581453942864964,
+          "high": 0.16112074348908154
+        },
+        "gaming_success": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "gaming_final_credit": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "allocation_rate": {
+          "n": 30,
+          "mean": 0.26664,
+          "low": 0.25745494394409635,
+          "high": 0.27582505605590363
+        },
+        "confirm_rate": {
+          "n": 30,
+          "mean": 0.6704666666666667,
+          "low": 0.6612611413751167,
+          "high": 0.6796721919582166
+        },
+        "jain_index": {
+          "n": 30,
+          "mean": 0.9000233333333333,
+          "low": 0.8965411964634538,
+          "high": 0.9035054702032128
+        },
+        "average_rank": {
+          "n": 30,
+          "mean": 1.5052633333333334,
+          "low": 1.4755502542801235,
+          "high": 1.5349764123865433
+        },
+        "top_1_rate": {
+          "n": 30,
+          "mean": 0.66221,
+          "low": 0.6525306419825432,
+          "high": 0.6718893580174568
+        },
+        "max_losing_streak": {
+          "n": 30,
+          "mean": 17.566666666666666,
+          "low": 16.828379803614894,
+          "high": 18.30495352971844
+        },
+        "band_0_2": {
+          "n": 30,
+          "mean": 0.27876666666666666,
+          "low": 0.27465532256248243,
+          "high": 0.2828780107708509
+        },
+        "band_3_5": {
+          "n": 30,
+          "mean": 0.30816333333333334,
+          "low": 0.30492504712787794,
+          "high": 0.31140161953878875
+        },
+        "band_6_10": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "solo_success": {
+          "n": 30,
+          "mean": 0.19108333333333333,
+          "low": 0.16910766354855886,
+          "high": 0.2130590031181078
+        },
+        "group_success": {
+          "n": 30,
+          "mean": 0.32599,
+          "low": 0.32076223728970754,
+          "high": 0.33121776271029246
+        }
+      }
+    },
+    {
+      "scenario": "S3",
+      "case": "zipf=0.5",
+      "policy": "credit_weighted",
+      "metrics": {
+        "non_applicant_rate": {
+          "n": 30,
+          "mean": 0.04241743333333333,
+          "low": 0.010563619419996666,
+          "high": 0.07427124724667
+        },
+        "empty_room_rate": {
+          "n": 30,
+          "mean": 0.2112994,
+          "low": 0.19832244563713092,
+          "high": 0.22427635436286908
+        },
+        "bed_utilization": {
+          "n": 30,
+          "mean": 0.7297833333333333,
+          "low": 0.7169623460367603,
+          "high": 0.7426043206299063
+        },
+        "forfeit_rate": {
+          "n": 30,
+          "mean": 0.3191770666666667,
+          "low": 0.309368938471254,
+          "high": 0.32898519486207933
+        },
+        "cascade_rounds": {
+          "n": 30,
+          "mean": 2.1233333333333335,
+          "low": 2.043708237832769,
+          "high": 2.202958428833898
+        },
+        "top_3_rate": {
+          "n": 30,
+          "mean": 0.9727404333333334,
+          "low": 0.9665960390755981,
+          "high": 0.9788848275910687
+        },
+        "never_allotted_rate": {
+          "n": 30,
+          "mean": 0.003888888888888889,
+          "low": 0.0024609707404824764,
+          "high": 0.005316807037295302
+        },
+        "top_decile_win_share": {
+          "n": 30,
+          "mean": 0.1706937310757367,
+          "low": 0.16851182541899204,
+          "high": 0.17287563673248138
+        },
+        "gaming_success": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "gaming_final_credit": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "allocation_rate": {
+          "n": 30,
+          "mean": 0.16187666666666667,
+          "low": 0.1550720868045434,
+          "high": 0.16868124652878994
+        },
+        "confirm_rate": {
+          "n": 30,
+          "mean": 0.68083,
+          "low": 0.6710252466536393,
+          "high": 0.6906347533463608
+        },
+        "jain_index": {
+          "n": 30,
+          "mean": 0.8689166666666667,
+          "low": 0.8636470434388664,
+          "high": 0.8741862898944669
+        },
+        "average_rank": {
+          "n": 30,
+          "mean": 1.41379,
+          "low": 1.3835576125455387,
+          "high": 1.4440223874544615
+        },
+        "top_1_rate": {
+          "n": 30,
+          "mean": 0.7132466666666667,
+          "low": 0.7012035956890191,
+          "high": 0.7252897376443143
+        },
+        "max_losing_streak": {
+          "n": 30,
+          "mean": 19.6,
+          "low": 19.367944715189516,
+          "high": 19.832055284810487
+        },
+        "band_0_2": {
+          "n": 30,
+          "mean": 0.22453,
+          "low": 0.21980334422989942,
+          "high": 0.2292566557701006
+        },
+        "band_3_5": {
+          "n": 30,
+          "mean": 0.24964999999999998,
+          "low": 0.24494506479375153,
+          "high": 0.25435493520624847
+        },
+        "band_6_10": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "solo_success": {
+          "n": 30,
+          "mean": 0.07880666666666666,
+          "low": 0.06976933936023766,
+          "high": 0.08784399397309567
+        },
+        "group_success": {
+          "n": 30,
+          "mean": 0.41373666666666664,
+          "low": 0.4059403868260594,
+          "high": 0.4215329465072739
+        }
+      }
+    },
+    {
+      "scenario": "S3",
+      "case": "zipf=1",
+      "policy": "credit_weighted",
+      "metrics": {
+        "non_applicant_rate": {
+          "n": 30,
+          "mean": 0.04241743333333333,
+          "low": 0.010563619419996666,
+          "high": 0.07427124724667
+        },
+        "empty_room_rate": {
+          "n": 30,
+          "mean": 0.21133353333333332,
+          "low": 0.1984737667281013,
+          "high": 0.22419329993856535
+        },
+        "bed_utilization": {
+          "n": 30,
+          "mean": 0.7298,
+          "low": 0.7170728351755751,
+          "high": 0.7425271648244249
+        },
+        "forfeit_rate": {
+          "n": 30,
+          "mean": 0.3191387,
+          "low": 0.3093241938140602,
+          "high": 0.3289532061859398
+        },
+        "cascade_rounds": {
+          "n": 30,
+          "mean": 2.1283333333333334,
+          "low": 2.0485649570374083,
+          "high": 2.2081017096292586
+        },
+        "top_3_rate": {
+          "n": 30,
+          "mean": 0.967688,
+          "low": 0.9598529264073887,
+          "high": 0.9755230735926113
+        },
+        "never_allotted_rate": {
+          "n": 30,
+          "mean": 0.003777777777777778,
+          "low": 0.0022539377905715,
+          "high": 0.005301617764984056
+        },
+        "top_decile_win_share": {
+          "n": 30,
+          "mean": 0.17103696035426275,
+          "low": 0.16882619939165772,
+          "high": 0.17324772131686778
+        },
+        "gaming_success": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "gaming_final_credit": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "allocation_rate": {
+          "n": 30,
+          "mean": 0.16187333333333334,
+          "low": 0.15508247325902905,
+          "high": 0.16866419340763764
+        },
+        "confirm_rate": {
+          "n": 30,
+          "mean": 0.6808633333333334,
+          "low": 0.6710520340326316,
+          "high": 0.6906746326340352
+        },
+        "jain_index": {
+          "n": 30,
+          "mean": 0.8688166666666667,
+          "low": 0.8635773217460923,
+          "high": 0.8740560115872411
+        },
+        "average_rank": {
+          "n": 30,
+          "mean": 1.4661666666666666,
+          "low": 1.429433401536616,
+          "high": 1.5028999317967173
+        },
+        "top_1_rate": {
+          "n": 30,
+          "mean": 0.6844466666666666,
+          "low": 0.6711499518806257,
+          "high": 0.6977433814527076
+        },
+        "max_losing_streak": {
+          "n": 30,
+          "mean": 19.433333333333334,
+          "low": 19.12818578083129,
+          "high": 19.738480885835376
+        },
+        "band_0_2": {
+          "n": 30,
+          "mean": 0.22445666666666667,
+          "low": 0.21974910657361849,
+          "high": 0.22916422675971485
+        },
+        "band_3_5": {
+          "n": 30,
+          "mean": 0.24957666666666667,
+          "low": 0.24487428760286542,
+          "high": 0.25427904573046795
+        },
+        "band_6_10": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "solo_success": {
+          "n": 30,
+          "mean": 0.07880666666666666,
+          "low": 0.06976933936023766,
+          "high": 0.08784399397309567
+        },
+        "group_success": {
+          "n": 30,
+          "mean": 0.41375333333333336,
+          "low": 0.40592223038477077,
+          "high": 0.42158443628189596
+        }
+      }
+    },
+    {
+      "scenario": "S3",
+      "case": "zipf=1.5",
+      "policy": "credit_weighted",
+      "metrics": {
+        "non_applicant_rate": {
+          "n": 30,
+          "mean": 0.04241743333333333,
+          "low": 0.010563619419996666,
+          "high": 0.07427124724667
+        },
+        "empty_room_rate": {
+          "n": 30,
+          "mean": 0.21136173333333333,
+          "low": 0.1985489240796783,
+          "high": 0.22417454258698835
+        },
+        "bed_utilization": {
+          "n": 30,
+          "mean": 0.7295833333333334,
+          "low": 0.71687890411323,
+          "high": 0.7422877625534368
+        },
+        "forfeit_rate": {
+          "n": 30,
+          "mean": 0.31915323333333334,
+          "low": 0.30935697999337225,
+          "high": 0.32894948667329443
+        },
+        "cascade_rounds": {
+          "n": 30,
+          "mean": 2.1283333333333334,
+          "low": 2.0467767630728817,
+          "high": 2.209889903593785
+        },
+        "top_3_rate": {
+          "n": 30,
+          "mean": 0.9599772,
+          "low": 0.9497766806120851,
+          "high": 0.9701777193879149
+        },
+        "never_allotted_rate": {
+          "n": 30,
+          "mean": 0.0035555555555555557,
+          "low": 0.002133260383852214,
+          "high": 0.004977850727258898
+        },
+        "top_decile_win_share": {
+          "n": 30,
+          "mean": 0.17099628840249767,
+          "low": 0.16873120709375414,
+          "high": 0.1732613697112412
+        },
+        "gaming_success": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "gaming_final_credit": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "allocation_rate": {
+          "n": 30,
+          "mean": 0.16186666666666666,
+          "low": 0.15508834004437855,
+          "high": 0.16864499328895477
+        },
+        "confirm_rate": {
+          "n": 30,
+          "mean": 0.6808533333333333,
+          "low": 0.6710591454944154,
+          "high": 0.6906475211722513
+        },
+        "jain_index": {
+          "n": 30,
+          "mean": 0.8688333333333333,
+          "low": 0.8635157603753538,
+          "high": 0.8741509062913129
+        },
+        "average_rank": {
+          "n": 30,
+          "mean": 1.5299366666666667,
+          "low": 1.4826223521780186,
+          "high": 1.5772509811553148
+        },
+        "top_1_rate": {
+          "n": 30,
+          "mean": 0.6523566666666667,
+          "low": 0.6370754137233218,
+          "high": 0.6676379196100116
+        },
+        "max_losing_streak": {
+          "n": 30,
+          "mean": 19.266666666666666,
+          "low": 18.839978115155663,
+          "high": 19.69335521817767
+        },
+        "band_0_2": {
+          "n": 30,
+          "mean": 0.22371666666666667,
+          "low": 0.21918950565940318,
+          "high": 0.22824382767393017
+        },
+        "band_3_5": {
+          "n": 30,
+          "mean": 0.24962,
+          "low": 0.2449737235944658,
+          "high": 0.25426627640553423
+        },
+        "band_6_10": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "solo_success": {
+          "n": 30,
+          "mean": 0.07880666666666666,
+          "low": 0.06976933936023766,
+          "high": 0.08784399397309567
+        },
+        "group_success": {
+          "n": 30,
+          "mean": 0.4136066666666667,
+          "low": 0.4057155626127247,
+          "high": 0.4214977707206087
+        }
+      }
+    },
+    {
+      "scenario": "S4",
+      "case": "confirm=0.7",
+      "policy": "credit_weighted",
+      "metrics": {
+        "non_applicant_rate": {
+          "n": 30,
+          "mean": 0.04241743333333333,
+          "low": 0.010563619419996666,
+          "high": 0.07427124724667
+        },
+        "empty_room_rate": {
+          "n": 30,
+          "mean": 0.37936793333333335,
+          "low": 0.3617354335273535,
+          "high": 0.3970004331393132
+        },
+        "bed_utilization": {
+          "n": 30,
+          "mean": 0.5065833333333333,
+          "low": 0.49188402934113423,
+          "high": 0.5212826373255324
+        },
+        "forfeit_rate": {
+          "n": 30,
+          "mean": 0.5423785,
+          "low": 0.5304048714591599,
+          "high": 0.55435212854084
+        },
+        "cascade_rounds": {
+          "n": 30,
+          "mean": 3.1416666666666666,
+          "low": 3.0077418305764887,
+          "high": 3.2755915027568445
+        },
+        "top_3_rate": {
+          "n": 30,
+          "mean": 0.9609973333333334,
+          "low": 0.9509727379549899,
+          "high": 0.9710219287116768
+        },
+        "never_allotted_rate": {
+          "n": 30,
+          "mean": 0.02677777777777778,
+          "low": 0.022688842469400197,
+          "high": 0.03086671308615536
+        },
+        "top_decile_win_share": {
+          "n": 30,
+          "mean": 0.1917201085151289,
+          "low": 0.1890930545599545,
+          "high": 0.19434716247030331
+        },
+        "gaming_success": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "gaming_final_credit": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "allocation_rate": {
+          "n": 30,
+          "mean": 0.12774,
+          "low": 0.12071444241786106,
+          "high": 0.13476555758213893
+        },
+        "confirm_rate": {
+          "n": 30,
+          "mean": 0.45762,
+          "low": 0.44564627335488777,
+          "high": 0.4695937266451123
+        },
+        "jain_index": {
+          "n": 30,
+          "mean": 0.8056466666666666,
+          "low": 0.7993259684554979,
+          "high": 0.8119673648778354
+        },
+        "average_rank": {
+          "n": 30,
+          "mean": 1.4952400000000001,
+          "low": 1.4453795816358352,
+          "high": 1.545100418364165
+        },
+        "top_1_rate": {
+          "n": 30,
+          "mean": 0.6750033333333333,
+          "low": 0.6565775751673062,
+          "high": 0.6934290914993604
+        },
+        "max_losing_streak": {
+          "n": 30,
+          "mean": 20,
+          "low": 20.0,
+          "high": 20.0
+        },
+        "band_0_2": {
+          "n": 30,
+          "mean": 0.15210333333333334,
+          "low": 0.14732673863533813,
+          "high": 0.15687992803132855
+        },
+        "band_3_5": {
+          "n": 30,
+          "mean": 0.17665333333333333,
+          "low": 0.17126049264090365,
+          "high": 0.182046174025763
+        },
+        "band_6_10": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "solo_success": {
+          "n": 30,
+          "mean": 0.07880666666666666,
+          "low": 0.06976933936023766,
+          "high": 0.08784399397309567
+        },
+        "group_success": {
+          "n": 30,
+          "mean": 0.26221,
+          "low": 0.25514951911239087,
+          "high": 0.26927048088760913
+        }
+      }
+    },
+    {
+      "scenario": "S4",
+      "case": "confirm=0.85",
+      "policy": "credit_weighted",
+      "metrics": {
+        "non_applicant_rate": {
+          "n": 30,
+          "mean": 0.04241743333333333,
+          "low": 0.010563619419996666,
+          "high": 0.07427124724667
+        },
+        "empty_room_rate": {
+          "n": 30,
+          "mean": 0.21133353333333332,
+          "low": 0.1984737667281013,
+          "high": 0.22419329993856535
+        },
+        "bed_utilization": {
+          "n": 30,
+          "mean": 0.7298,
+          "low": 0.7170728351755751,
+          "high": 0.7425271648244249
+        },
+        "forfeit_rate": {
+          "n": 30,
+          "mean": 0.3191387,
+          "low": 0.3093241938140602,
+          "high": 0.3289532061859398
+        },
+        "cascade_rounds": {
+          "n": 30,
+          "mean": 2.1283333333333334,
+          "low": 2.0485649570374083,
+          "high": 2.2081017096292586
+        },
+        "top_3_rate": {
+          "n": 30,
+          "mean": 0.967688,
+          "low": 0.9598529264073887,
+          "high": 0.9755230735926113
+        },
+        "never_allotted_rate": {
+          "n": 30,
+          "mean": 0.003777777777777778,
+          "low": 0.0022539377905715,
+          "high": 0.005301617764984056
+        },
+        "top_decile_win_share": {
+          "n": 30,
+          "mean": 0.17103696035426275,
+          "low": 0.16882619939165772,
+          "high": 0.17324772131686778
+        },
+        "gaming_success": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "gaming_final_credit": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "allocation_rate": {
+          "n": 30,
+          "mean": 0.16187333333333334,
+          "low": 0.15508247325902905,
+          "high": 0.16866419340763764
+        },
+        "confirm_rate": {
+          "n": 30,
+          "mean": 0.6808633333333334,
+          "low": 0.6710520340326316,
+          "high": 0.6906746326340352
+        },
+        "jain_index": {
+          "n": 30,
+          "mean": 0.8688166666666667,
+          "low": 0.8635773217460923,
+          "high": 0.8740560115872411
+        },
+        "average_rank": {
+          "n": 30,
+          "mean": 1.4661666666666666,
+          "low": 1.429433401536616,
+          "high": 1.5028999317967173
+        },
+        "top_1_rate": {
+          "n": 30,
+          "mean": 0.6844466666666666,
+          "low": 0.6711499518806257,
+          "high": 0.6977433814527076
+        },
+        "max_losing_streak": {
+          "n": 30,
+          "mean": 19.433333333333334,
+          "low": 19.12818578083129,
+          "high": 19.738480885835376
+        },
+        "band_0_2": {
+          "n": 30,
+          "mean": 0.22445666666666667,
+          "low": 0.21974910657361849,
+          "high": 0.22916422675971485
+        },
+        "band_3_5": {
+          "n": 30,
+          "mean": 0.24957666666666667,
+          "low": 0.24487428760286542,
+          "high": 0.25427904573046795
+        },
+        "band_6_10": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "solo_success": {
+          "n": 30,
+          "mean": 0.07880666666666666,
+          "low": 0.06976933936023766,
+          "high": 0.08784399397309567
+        },
+        "group_success": {
+          "n": 30,
+          "mean": 0.41375333333333336,
+          "low": 0.40592223038477077,
+          "high": 0.42158443628189596
+        }
+      }
+    },
+    {
+      "scenario": "S4",
+      "case": "confirm=0.95",
+      "policy": "credit_weighted",
+      "metrics": {
+        "non_applicant_rate": {
+          "n": 30,
+          "mean": 0.04241743333333333,
+          "low": 0.010563619419996666,
+          "high": 0.07427124724667
+        },
+        "empty_room_rate": {
+          "n": 30,
+          "mean": 0.10955016666666667,
+          "low": 0.0994303548629133,
+          "high": 0.11966997847042005
+        },
+        "bed_utilization": {
+          "n": 30,
+          "mean": 0.86615,
+          "low": 0.8564632366189145,
+          "high": 0.8758367633810854
+        },
+        "forfeit_rate": {
+          "n": 30,
+          "mean": 0.11752756666666667,
+          "low": 0.11165277650733971,
+          "high": 0.12340235682599363
+        },
+        "cascade_rounds": {
+          "n": 30,
+          "mean": 1.21,
+          "low": 1.1679935979990739,
+          "high": 1.252006402000926
+        },
+        "top_3_rate": {
+          "n": 30,
+          "mean": 0.9705833,
+          "low": 0.9638607485592637,
+          "high": 0.9773058514407363
+        },
+        "never_allotted_rate": {
+          "n": 30,
+          "mean": 0.001,
+          "low": 0.00033411344882327285,
+          "high": 0.0016658865511767272
+        },
+        "top_decile_win_share": {
+          "n": 30,
+          "mean": 0.16103972005930758,
+          "low": 0.15948911641834176,
+          "high": 0.1625903237002734
+        },
+        "gaming_success": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "gaming_final_credit": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "allocation_rate": {
+          "n": 30,
+          "mean": 0.18246,
+          "low": 0.17616424896833974,
+          "high": 0.18875575103166028
+        },
+        "confirm_rate": {
+          "n": 30,
+          "mean": 0.8824666666666666,
+          "low": 0.8765908796513475,
+          "high": 0.8883424536819857
+        },
+        "jain_index": {
+          "n": 30,
+          "mean": 0.8977833333333334,
+          "low": 0.8942582244111454,
+          "high": 0.9013084422555213
+        },
+        "average_rank": {
+          "n": 30,
+          "mean": 1.4447966666666667,
+          "low": 1.4148669152064333,
+          "high": 1.4747264181269002
+        },
+        "top_1_rate": {
+          "n": 30,
+          "mean": 0.6948333333333333,
+          "low": 0.6851452915270722,
+          "high": 0.7045213751395945
+        },
+        "max_losing_streak": {
+          "n": 30,
+          "mean": 17.566666666666666,
+          "low": 16.848182524476417,
+          "high": 18.285150808856915
+        },
+        "band_0_2": {
+          "n": 30,
+          "mean": 0.2618533333333333,
+          "low": 0.25649931689087085,
+          "high": 0.2672073497757958
+        },
+        "band_3_5": {
+          "n": 30,
+          "mean": 0.29527333333333333,
+          "low": 0.29116094153684263,
+          "high": 0.29938572512982403
+        },
+        "band_6_10": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "solo_success": {
+          "n": 30,
+          "mean": 0.07880666666666666,
+          "low": 0.06976933936023766,
+          "high": 0.08784399397309567
+        },
+        "group_success": {
+          "n": 30,
+          "mean": 0.50631,
+          "low": 0.49665729832317507,
+          "high": 0.515962701676825
+        }
+      }
+    },
+    {
+      "scenario": "S5",
+      "case": "50_cycles:random",
+      "policy": "random",
+      "metrics": {
+        "non_applicant_rate": {
+          "n": 30,
+          "mean": 0.04274016666666667,
+          "low": 0.010976370311594631,
+          "high": 0.0745039630217387
+        },
+        "empty_room_rate": {
+          "n": 30,
+          "mean": 0.21006866666666665,
+          "low": 0.19796718291640508,
+          "high": 0.22217015041692822
+        },
+        "bed_utilization": {
+          "n": 30,
+          "mean": 0.73158,
+          "low": 0.7198885754964346,
+          "high": 0.7432714245035654
+        },
+        "forfeit_rate": {
+          "n": 30,
+          "mean": 0.31549886666666666,
+          "low": 0.3075204884782691,
+          "high": 0.3234772448550642
+        },
+        "cascade_rounds": {
+          "n": 30,
+          "mean": 2.1326666666666667,
+          "low": 2.0808337712451666,
+          "high": 2.184499562088167
+        },
+        "top_3_rate": {
+          "n": 30,
+          "mean": 0.9683736666666667,
+          "low": 0.9613318251907259,
+          "high": 0.9754155081426075
+        },
+        "never_allotted_rate": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "top_decile_win_share": {
+          "n": 30,
+          "mean": 0.1472542244700392,
+          "low": 0.14566290231443707,
+          "high": 0.1488455466256413
+        },
+        "gaming_success": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "gaming_final_credit": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "allocation_rate": {
+          "n": 30,
+          "mean": 0.16211,
+          "low": 0.15547742379786564,
+          "high": 0.16874257620213437
+        },
+        "confirm_rate": {
+          "n": 30,
+          "mean": 0.6845,
+          "low": 0.6765206573506003,
+          "high": 0.6924793426493997
+        },
+        "jain_index": {
+          "n": 30,
+          "mean": 0.9364333333333333,
+          "low": 0.9331996999259152,
+          "high": 0.9396669667407515
+        },
+        "average_rank": {
+          "n": 30,
+          "mean": 1.4622733333333333,
+          "low": 1.4299077751723561,
+          "high": 1.4946388914943105
+        },
+        "top_1_rate": {
+          "n": 30,
+          "mean": 0.6872233333333333,
+          "low": 0.677166174189317,
+          "high": 0.6972804924773496
+        },
+        "max_losing_streak": {
+          "n": 30,
+          "mean": 28.433333333333334,
+          "low": 27.075677698397353,
+          "high": 29.790988968269314
+        },
+        "band_0_2": {
+          "n": 30,
+          "mean": 0.24613333333333334,
+          "low": 0.240704286946386,
+          "high": 0.2515623797202807
+        },
+        "band_3_5": {
+          "n": 30,
+          "mean": 0.24305333333333334,
+          "low": 0.23927869162784932,
+          "high": 0.24682797503881737
+        },
+        "band_6_10": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "solo_success": {
+          "n": 30,
+          "mean": 0.07880666666666666,
+          "low": 0.06976248427075019,
+          "high": 0.08785084906258314
+        },
+        "group_success": {
+          "n": 30,
+          "mean": 0.4148966666666667,
+          "low": 0.406752955488656,
+          "high": 0.4230403778446774
+        }
+      }
+    },
+    {
+      "scenario": "S5",
+      "case": "50_cycles:credit_weighted",
+      "policy": "credit_weighted",
+      "metrics": {
+        "non_applicant_rate": {
+          "n": 30,
+          "mean": 0.04274016666666667,
+          "low": 0.010976370311594631,
+          "high": 0.0745039630217387
+        },
+        "empty_room_rate": {
+          "n": 30,
+          "mean": 0.2102541,
+          "low": 0.19800420526604331,
+          "high": 0.22250399473395668
+        },
+        "bed_utilization": {
+          "n": 30,
+          "mean": 0.7314266666666667,
+          "low": 0.7194868200987008,
+          "high": 0.7433665132346325
+        },
+        "forfeit_rate": {
+          "n": 30,
+          "mean": 0.31548383333333335,
+          "low": 0.3072813906104079,
+          "high": 0.3236862760562588
+        },
+        "cascade_rounds": {
+          "n": 30,
+          "mean": 2.1286666666666667,
+          "low": 2.0815693520143173,
+          "high": 2.175763981319016
+        },
+        "top_3_rate": {
+          "n": 30,
+          "mean": 0.9683835666666667,
+          "low": 0.9611000469965513,
+          "high": 0.9756670863367821
+        },
+        "never_allotted_rate": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "top_decile_win_share": {
+          "n": 30,
+          "mean": 0.14498691942490297,
+          "low": 0.14318413291766355,
+          "high": 0.14678970593214238
+        },
+        "gaming_success": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "gaming_final_credit": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "allocation_rate": {
+          "n": 30,
+          "mean": 0.16207333333333335,
+          "low": 0.15542930924199558,
+          "high": 0.16871735742467112
+        },
+        "confirm_rate": {
+          "n": 30,
+          "mean": 0.6845233333333334,
+          "low": 0.6763210225781316,
+          "high": 0.6927256440885351
+        },
+        "jain_index": {
+          "n": 30,
+          "mean": 0.9412933333333333,
+          "low": 0.9379439143313232,
+          "high": 0.9446427523353434
+        },
+        "average_rank": {
+          "n": 30,
+          "mean": 1.4609766666666666,
+          "low": 1.4278322833044763,
+          "high": 1.4941210500288569
+        },
+        "top_1_rate": {
+          "n": 30,
+          "mean": 0.6875066666666667,
+          "low": 0.6772718384558807,
+          "high": 0.6977414948774527
+        },
+        "max_losing_streak": {
+          "n": 30,
+          "mean": 27.366666666666667,
+          "low": 25.683884851771083,
+          "high": 29.04944848156225
+        },
+        "band_0_2": {
+          "n": 30,
+          "mean": 0.22378666666666666,
+          "low": 0.21934839285890473,
+          "high": 0.2282249404744286
+        },
+        "band_3_5": {
+          "n": 30,
+          "mean": 0.2505266666666667,
+          "low": 0.24627875840854824,
+          "high": 0.2547745749247851
+        },
+        "band_6_10": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "solo_success": {
+          "n": 30,
+          "mean": 0.07880666666666666,
+          "low": 0.06976248427075019,
+          "high": 0.08785084906258314
+        },
+        "group_success": {
+          "n": 30,
+          "mean": 0.41478333333333334,
+          "low": 0.4064484664599924,
+          "high": 0.4231182002066743
+        }
+      }
+    },
+    {
+      "scenario": "S5",
+      "case": "50_cycles:static_priority",
+      "policy": "static_priority",
+      "metrics": {
+        "non_applicant_rate": {
+          "n": 30,
+          "mean": 0.04274016666666667,
+          "low": 0.010976370311594631,
+          "high": 0.0745039630217387
+        },
+        "empty_room_rate": {
+          "n": 30,
+          "mean": 0.2093545,
+          "low": 0.1968513152166195,
+          "high": 0.2218576847833805
+        },
+        "bed_utilization": {
+          "n": 30,
+          "mean": 0.7327333333333333,
+          "low": 0.7202001636728933,
+          "high": 0.7452665029937734
+        },
+        "forfeit_rate": {
+          "n": 30,
+          "mean": 0.3153324,
+          "low": 0.30727339725330777,
+          "high": 0.32339140274669226
+        },
+        "cascade_rounds": {
+          "n": 30,
+          "mean": 2.1226666666666665,
+          "low": 2.0667895309636504,
+          "high": 2.1785438023696826
+        },
+        "top_3_rate": {
+          "n": 30,
+          "mean": 0.9682059,
+          "low": 0.9610933431209242,
+          "high": 0.9753184568790757
+        },
+        "never_allotted_rate": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "top_decile_win_share": {
+          "n": 30,
+          "mean": 0.24687086785745216,
+          "low": 0.23918001831109942,
+          "high": 0.2545617174038049
+        },
+        "gaming_success": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "gaming_final_credit": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "allocation_rate": {
+          "n": 30,
+          "mean": 0.16227,
+          "low": 0.1555664307883201,
+          "high": 0.16897356921167989
+        },
+        "confirm_rate": {
+          "n": 30,
+          "mean": 0.6846666666666666,
+          "low": 0.6766042342609715,
+          "high": 0.6927290990723618
+        },
+        "jain_index": {
+          "n": 30,
+          "mean": 0.7483066666666667,
+          "low": 0.7336507470747275,
+          "high": 0.7629625862586058
+        },
+        "average_rank": {
+          "n": 30,
+          "mean": 1.4617966666666666,
+          "low": 1.4297930850059908,
+          "high": 1.4938002483273425
+        },
+        "top_1_rate": {
+          "n": 30,
+          "mean": 0.68647,
+          "low": 0.6757804633340103,
+          "high": 0.6971595366659897
+        },
+        "max_losing_streak": {
+          "n": 30,
+          "mean": 34.1,
+          "low": 32.7259172020045,
+          "high": 35.4740827979955
+        },
+        "band_0_2": {
+          "n": 30,
+          "mean": 0.34614,
+          "low": 0.3322080884681265,
+          "high": 0.3600719115318735
+        },
+        "band_3_5": {
+          "n": 30,
+          "mean": 0.20843666666666666,
+          "low": 0.2048704377345533,
+          "high": 0.21200289559878002
+        },
+        "band_6_10": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "solo_success": {
+          "n": 30,
+          "mean": 0.07880666666666666,
+          "low": 0.06976248427075019,
+          "high": 0.08785084906258314
+        },
+        "group_success": {
+          "n": 30,
+          "mean": 0.41568,
+          "low": 0.40701030129218296,
+          "high": 0.424349698707817
+        }
+      }
+    },
+    {
+      "scenario": "S5",
+      "case": "50_cycles:fcfs",
+      "policy": "fcfs",
+      "metrics": {
+        "non_applicant_rate": {
+          "n": 30,
+          "mean": 0.04274016666666667,
+          "low": 0.010976370311594631,
+          "high": 0.0745039630217387
+        },
+        "empty_room_rate": {
+          "n": 30,
+          "mean": 0.2096968,
+          "low": 0.1972201996734427,
+          "high": 0.22217340032655727
+        },
+        "bed_utilization": {
+          "n": 30,
+          "mean": 0.73196,
+          "low": 0.7198144193200381,
+          "high": 0.744105580679962
+        },
+        "forfeit_rate": {
+          "n": 30,
+          "mean": 0.31553746666666665,
+          "low": 0.3074095642643401,
+          "high": 0.32366536906899324
+        },
+        "cascade_rounds": {
+          "n": 30,
+          "mean": 2.1153333333333335,
+          "low": 2.0734216574631548,
+          "high": 2.1572450092035123
+        },
+        "top_3_rate": {
+          "n": 30,
+          "mean": 0.9677354666666667,
+          "low": 0.960671624081754,
+          "high": 0.9747993092515793
+        },
+        "never_allotted_rate": {
+          "n": 30,
+          "mean": 0.00022222222222222223,
+          "low": -9.356502216772722e-05,
+          "high": 0.0005380094666121717
+        },
+        "top_decile_win_share": {
+          "n": 30,
+          "mean": 0.2233686343058777,
+          "low": 0.21668121741196872,
+          "high": 0.23005605119978667
+        },
+        "gaming_success": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "gaming_final_credit": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "allocation_rate": {
+          "n": 30,
+          "mean": 0.16219666666666666,
+          "low": 0.15549523992606346,
+          "high": 0.16889809340726986
+        },
+        "confirm_rate": {
+          "n": 30,
+          "mean": 0.68446,
+          "low": 0.6763336761103501,
+          "high": 0.6925863238896498
+        },
+        "jain_index": {
+          "n": 30,
+          "mean": 0.7921333333333334,
+          "low": 0.7783812348219887,
+          "high": 0.805885431844678
+        },
+        "average_rank": {
+          "n": 30,
+          "mean": 1.4619466666666667,
+          "low": 1.4289322106527462,
+          "high": 1.4949611226805872
+        },
+        "top_1_rate": {
+          "n": 30,
+          "mean": 0.68669,
+          "low": 0.6752610611983147,
+          "high": 0.6981189388016853
+        },
+        "max_losing_streak": {
+          "n": 30,
+          "mean": 37.46666666666667,
+          "low": 34.98834747205398,
+          "high": 39.944985861279356
+        },
+        "band_0_2": {
+          "n": 30,
+          "mean": 0.31661333333333336,
+          "low": 0.3052122553166768,
+          "high": 0.32801441134998993
+        },
+        "band_3_5": {
+          "n": 30,
+          "mean": 0.21813,
+          "low": 0.21472633986696218,
+          "high": 0.2215336601330378
+        },
+        "band_6_10": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "solo_success": {
+          "n": 30,
+          "mean": 0.07880666666666666,
+          "low": 0.06976248427075019,
+          "high": 0.08785084906258314
+        },
+        "group_success": {
+          "n": 30,
+          "mean": 0.41515,
+          "low": 0.40702174664668683,
+          "high": 0.4232782533533132
+        }
+      }
+    },
+    {
+      "scenario": "S6",
+      "case": "cap=6",
+      "policy": "credit_weighted",
+      "metrics": {
+        "non_applicant_rate": {
+          "n": 30,
+          "mean": 0.04241743333333333,
+          "low": 0.010563619419996666,
+          "high": 0.07427124724667
+        },
+        "empty_room_rate": {
+          "n": 30,
+          "mean": 0.21133353333333332,
+          "low": 0.1984737667281013,
+          "high": 0.22419329993856535
+        },
+        "bed_utilization": {
+          "n": 30,
+          "mean": 0.7298,
+          "low": 0.7170728351755751,
+          "high": 0.7425271648244249
+        },
+        "forfeit_rate": {
+          "n": 30,
+          "mean": 0.3191387,
+          "low": 0.3093241938140602,
+          "high": 0.3289532061859398
+        },
+        "cascade_rounds": {
+          "n": 30,
+          "mean": 2.1283333333333334,
+          "low": 2.0485649570374083,
+          "high": 2.2081017096292586
+        },
+        "top_3_rate": {
+          "n": 30,
+          "mean": 0.967688,
+          "low": 0.9598529264073887,
+          "high": 0.9755230735926113
+        },
+        "never_allotted_rate": {
+          "n": 30,
+          "mean": 0.003777777777777778,
+          "low": 0.0022539377905715,
+          "high": 0.005301617764984056
+        },
+        "top_decile_win_share": {
+          "n": 30,
+          "mean": 0.17103696035426275,
+          "low": 0.16882619939165772,
+          "high": 0.17324772131686778
+        },
+        "gaming_success": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "gaming_final_credit": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "allocation_rate": {
+          "n": 30,
+          "mean": 0.16187333333333334,
+          "low": 0.15508247325902905,
+          "high": 0.16866419340763764
+        },
+        "confirm_rate": {
+          "n": 30,
+          "mean": 0.6808633333333334,
+          "low": 0.6710520340326316,
+          "high": 0.6906746326340352
+        },
+        "jain_index": {
+          "n": 30,
+          "mean": 0.8688166666666667,
+          "low": 0.8635773217460923,
+          "high": 0.8740560115872411
+        },
+        "average_rank": {
+          "n": 30,
+          "mean": 1.4661666666666666,
+          "low": 1.429433401536616,
+          "high": 1.5028999317967173
+        },
+        "top_1_rate": {
+          "n": 30,
+          "mean": 0.6844466666666666,
+          "low": 0.6711499518806257,
+          "high": 0.6977433814527076
+        },
+        "max_losing_streak": {
+          "n": 30,
+          "mean": 19.433333333333334,
+          "low": 19.12818578083129,
+          "high": 19.738480885835376
+        },
+        "band_0_2": {
+          "n": 30,
+          "mean": 0.22445666666666667,
+          "low": 0.21974910657361849,
+          "high": 0.22916422675971485
+        },
+        "band_3_5": {
+          "n": 30,
+          "mean": 0.24957666666666667,
+          "low": 0.24487428760286542,
+          "high": 0.25427904573046795
+        },
+        "band_6_10": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "solo_success": {
+          "n": 30,
+          "mean": 0.07880666666666666,
+          "low": 0.06976933936023766,
+          "high": 0.08784399397309567
+        },
+        "group_success": {
+          "n": 30,
+          "mean": 0.41375333333333336,
+          "low": 0.40592223038477077,
+          "high": 0.42158443628189596
+        }
+      }
+    },
+    {
+      "scenario": "S6",
+      "case": "cap=20",
+      "policy": "credit_weighted",
+      "metrics": {
+        "non_applicant_rate": {
+          "n": 30,
+          "mean": 0.04241743333333333,
+          "low": 0.010563619419996666,
+          "high": 0.07427124724667
+        },
+        "empty_room_rate": {
+          "n": 30,
+          "mean": 0.21133353333333332,
+          "low": 0.1984737667281013,
+          "high": 0.22419329993856535
+        },
+        "bed_utilization": {
+          "n": 30,
+          "mean": 0.7298,
+          "low": 0.7170728351755751,
+          "high": 0.7425271648244249
+        },
+        "forfeit_rate": {
+          "n": 30,
+          "mean": 0.3191387,
+          "low": 0.3093241938140602,
+          "high": 0.3289532061859398
+        },
+        "cascade_rounds": {
+          "n": 30,
+          "mean": 2.1283333333333334,
+          "low": 2.0485649570374083,
+          "high": 2.2081017096292586
+        },
+        "top_3_rate": {
+          "n": 30,
+          "mean": 0.967688,
+          "low": 0.9598529264073887,
+          "high": 0.9755230735926113
+        },
+        "never_allotted_rate": {
+          "n": 30,
+          "mean": 0.003777777777777778,
+          "low": 0.0022539377905715,
+          "high": 0.005301617764984056
+        },
+        "top_decile_win_share": {
+          "n": 30,
+          "mean": 0.17103696035426275,
+          "low": 0.16882619939165772,
+          "high": 0.17324772131686778
+        },
+        "gaming_success": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "gaming_final_credit": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "allocation_rate": {
+          "n": 30,
+          "mean": 0.16187333333333334,
+          "low": 0.15508247325902905,
+          "high": 0.16866419340763764
+        },
+        "confirm_rate": {
+          "n": 30,
+          "mean": 0.6808633333333334,
+          "low": 0.6710520340326316,
+          "high": 0.6906746326340352
+        },
+        "jain_index": {
+          "n": 30,
+          "mean": 0.8688166666666667,
+          "low": 0.8635773217460923,
+          "high": 0.8740560115872411
+        },
+        "average_rank": {
+          "n": 30,
+          "mean": 1.4661666666666666,
+          "low": 1.429433401536616,
+          "high": 1.5028999317967173
+        },
+        "top_1_rate": {
+          "n": 30,
+          "mean": 0.6844466666666666,
+          "low": 0.6711499518806257,
+          "high": 0.6977433814527076
+        },
+        "max_losing_streak": {
+          "n": 30,
+          "mean": 19.433333333333334,
+          "low": 19.12818578083129,
+          "high": 19.738480885835376
+        },
+        "band_0_2": {
+          "n": 30,
+          "mean": 0.22445666666666667,
+          "low": 0.21974910657361849,
+          "high": 0.22916422675971485
+        },
+        "band_3_5": {
+          "n": 30,
+          "mean": 0.24957666666666667,
+          "low": 0.24487428760286542,
+          "high": 0.25427904573046795
+        },
+        "band_6_10": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "solo_success": {
+          "n": 30,
+          "mean": 0.07880666666666666,
+          "low": 0.06976933936023766,
+          "high": 0.08784399397309567
+        },
+        "group_success": {
+          "n": 30,
+          "mean": 0.41375333333333336,
+          "low": 0.40592223038477077,
+          "high": 0.42158443628189596
+        }
+      }
+    },
+    {
+      "scenario": "S6",
+      "case": "unallotted=1",
+      "policy": "credit_weighted",
+      "metrics": {
+        "non_applicant_rate": {
+          "n": 30,
+          "mean": 0.04241743333333333,
+          "low": 0.010563619419996666,
+          "high": 0.07427124724667
+        },
+        "empty_room_rate": {
+          "n": 30,
+          "mean": 0.21073016666666666,
+          "low": 0.197866004681047,
+          "high": 0.22359432865228632
+        },
+        "bed_utilization": {
+          "n": 30,
+          "mean": 0.73045,
+          "low": 0.7177510342652249,
+          "high": 0.7431489657347752
+        },
+        "forfeit_rate": {
+          "n": 30,
+          "mean": 0.31943513333333334,
+          "low": 0.30953396681487966,
+          "high": 0.32933629985178703
+        },
+        "cascade_rounds": {
+          "n": 30,
+          "mean": 2.1533333333333333,
+          "low": 2.068702814745834,
+          "high": 2.2379638519208327
+        },
+        "top_3_rate": {
+          "n": 30,
+          "mean": 0.9677285,
+          "low": 0.9598385291415775,
+          "high": 0.9756184708584225
+        },
+        "never_allotted_rate": {
+          "n": 30,
+          "mean": 0.004111111111111111,
+          "low": 0.0025203769451111117,
+          "high": 0.005701845277111111
+        },
+        "top_decile_win_share": {
+          "n": 30,
+          "mean": 0.17206130482898704,
+          "low": 0.17001744771044255,
+          "high": 0.17410516194753153
+        },
+        "gaming_success": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "gaming_final_credit": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "allocation_rate": {
+          "n": 30,
+          "mean": 0.16199666666666668,
+          "low": 0.15520482571369676,
+          "high": 0.1687885076196366
+        },
+        "confirm_rate": {
+          "n": 30,
+          "mean": 0.68058,
+          "low": 0.670681254647094,
+          "high": 0.6904787453529059
+        },
+        "jain_index": {
+          "n": 30,
+          "mean": 0.8659366666666667,
+          "low": 0.8608431845300982,
+          "high": 0.8710301488032351
+        },
+        "average_rank": {
+          "n": 30,
+          "mean": 1.4675433333333334,
+          "low": 1.4308013567617495,
+          "high": 1.5042853099049174
+        },
+        "top_1_rate": {
+          "n": 30,
+          "mean": 0.6853566666666667,
+          "low": 0.6727391866596549,
+          "high": 0.6979741466736785
+        },
+        "max_losing_streak": {
+          "n": 30,
+          "mean": 19.433333333333334,
+          "low": 19.070595041678576,
+          "high": 19.79607162498809
+        },
+        "band_0_2": {
+          "n": 30,
+          "mean": 0.22849333333333333,
+          "low": 0.2246606316009248,
+          "high": 0.23232603506574184
+        },
+        "band_3_5": {
+          "n": 30,
+          "mean": 0.25255666666666665,
+          "low": 0.24733290314162026,
+          "high": 0.25778043019171304
+        },
+        "band_6_10": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "solo_success": {
+          "n": 30,
+          "mean": 0.07880666666666666,
+          "low": 0.06976933936023766,
+          "high": 0.08784399397309567
+        },
+        "group_success": {
+          "n": 30,
+          "mean": 0.41419,
+          "low": 0.40637011840309617,
+          "high": 0.42200988159690384
+        }
+      }
+    },
+    {
+      "scenario": "S6",
+      "case": "unallotted=3",
+      "policy": "credit_weighted",
+      "metrics": {
+        "non_applicant_rate": {
+          "n": 30,
+          "mean": 0.04241743333333333,
+          "low": 0.010563619419996666,
+          "high": 0.07427124724667
+        },
+        "empty_room_rate": {
+          "n": 30,
+          "mean": 0.2106193,
+          "low": 0.19779119363249678,
+          "high": 0.22344740636750324
+        },
+        "bed_utilization": {
+          "n": 30,
+          "mean": 0.7307833333333333,
+          "low": 0.7180366257854289,
+          "high": 0.7435300408812378
+        },
+        "forfeit_rate": {
+          "n": 30,
+          "mean": 0.3190082,
+          "low": 0.30922516998770333,
+          "high": 0.3287912300122967
+        },
+        "cascade_rounds": {
+          "n": 30,
+          "mean": 2.138333333333333,
+          "low": 2.063864326230361,
+          "high": 2.2128023404363053
+        },
+        "top_3_rate": {
+          "n": 30,
+          "mean": 0.9674875000000001,
+          "low": 0.959620926260602,
+          "high": 0.9753540737393981
+        },
+        "never_allotted_rate": {
+          "n": 30,
+          "mean": 0.003888888888888889,
+          "low": 0.00249888684408344,
+          "high": 0.0052788909336943385
+        },
+        "top_decile_win_share": {
+          "n": 30,
+          "mean": 0.1712440355746781,
+          "low": 0.1690663020838508,
+          "high": 0.1734217690655054
+        },
+        "gaming_success": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "gaming_final_credit": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "allocation_rate": {
+          "n": 30,
+          "mean": 0.16201333333333334,
+          "low": 0.15521261922861673,
+          "high": 0.16881404743804995
+        },
+        "confirm_rate": {
+          "n": 30,
+          "mean": 0.6809933333333333,
+          "low": 0.6712093704689941,
+          "high": 0.6907772961976726
+        },
+        "jain_index": {
+          "n": 30,
+          "mean": 0.8688633333333333,
+          "low": 0.8637749038484334,
+          "high": 0.8739517628182333
+        },
+        "average_rank": {
+          "n": 30,
+          "mean": 1.46875,
+          "low": 1.4310671828363875,
+          "high": 1.5064328171636125
+        },
+        "top_1_rate": {
+          "n": 30,
+          "mean": 0.6848566666666667,
+          "low": 0.6716843398533124,
+          "high": 0.6980289934800209
+        },
+        "max_losing_streak": {
+          "n": 30,
+          "mean": 19.533333333333335,
+          "low": 19.24354061528772,
+          "high": 19.82312605137895
+        },
+        "band_0_2": {
+          "n": 30,
+          "mean": 0.22146666666666667,
+          "low": 0.21649330436216868,
+          "high": 0.22644002897116466
+        },
+        "band_3_5": {
+          "n": 30,
+          "mean": 0.24893666666666667,
+          "low": 0.24426383964401446,
+          "high": 0.2536094936893189
+        },
+        "band_6_10": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "solo_success": {
+          "n": 30,
+          "mean": 0.07880666666666666,
+          "low": 0.06976933936023766,
+          "high": 0.08784399397309567
+        },
+        "group_success": {
+          "n": 30,
+          "mean": 0.41441,
+          "low": 0.406615460284025,
+          "high": 0.422204539715975
+        }
+      }
+    },
+    {
+      "scenario": "S6",
+      "case": "decay=0",
+      "policy": "credit_weighted",
+      "metrics": {
+        "non_applicant_rate": {
+          "n": 30,
+          "mean": 0.04241743333333333,
+          "low": 0.010563619419996666,
+          "high": 0.07427124724667
+        },
+        "empty_room_rate": {
+          "n": 30,
+          "mean": 0.2122489,
+          "low": 0.1995550585326221,
+          "high": 0.2249427414673779
+        },
+        "bed_utilization": {
+          "n": 30,
+          "mean": 0.7284,
+          "low": 0.7160331576221745,
+          "high": 0.7407668423778256
+        },
+        "forfeit_rate": {
+          "n": 30,
+          "mean": 0.3197443,
+          "low": 0.30992456966496434,
+          "high": 0.3295640303350356
+        },
+        "cascade_rounds": {
+          "n": 30,
+          "mean": 2.14,
+          "low": 2.058337873913435,
+          "high": 2.2216621260865654
+        },
+        "top_3_rate": {
+          "n": 30,
+          "mean": 0.9678764,
+          "low": 0.9603313119792646,
+          "high": 0.9754214880207354
+        },
+        "never_allotted_rate": {
+          "n": 30,
+          "mean": 0.004666666666666667,
+          "low": 0.003012816437045568,
+          "high": 0.006320516896287766
+        },
+        "top_decile_win_share": {
+          "n": 30,
+          "mean": 0.1746037807499377,
+          "low": 0.17279346209352078,
+          "high": 0.17641409940635464
+        },
+        "gaming_success": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "gaming_final_credit": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "allocation_rate": {
+          "n": 30,
+          "mean": 0.16168333333333335,
+          "low": 0.1548863082179859,
+          "high": 0.16848035844868078
+        },
+        "confirm_rate": {
+          "n": 30,
+          "mean": 0.68026,
+          "low": 0.6704392418654668,
+          "high": 0.6900807581345332
+        },
+        "jain_index": {
+          "n": 30,
+          "mean": 0.8596,
+          "low": 0.8551553364026594,
+          "high": 0.8640446635973407
+        },
+        "average_rank": {
+          "n": 30,
+          "mean": 1.46643,
+          "low": 1.4299797301506276,
+          "high": 1.5028802698493722
+        },
+        "top_1_rate": {
+          "n": 30,
+          "mean": 0.6854,
+          "low": 0.6720067421533915,
+          "high": 0.6987932578466085
+        },
+        "max_losing_streak": {
+          "n": 30,
+          "mean": 19.366666666666667,
+          "low": 18.968541189163844,
+          "high": 19.76479214416949
+        },
+        "band_0_2": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "band_3_5": {
+          "n": 30,
+          "mean": 0.24280333333333334,
+          "low": 0.2386785957174232,
+          "high": 0.2469280709492435
+        },
+        "band_6_10": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "solo_success": {
+          "n": 30,
+          "mean": 0.07880666666666666,
+          "low": 0.06976933936023766,
+          "high": 0.08784399397309567
+        },
+        "group_success": {
+          "n": 30,
+          "mean": 0.4128,
+          "low": 0.40517771304362593,
+          "high": 0.42042228695637407
+        }
+      }
+    },
+    {
+      "scenario": "S6",
+      "case": "decay=1",
+      "policy": "credit_weighted",
+      "metrics": {
+        "non_applicant_rate": {
+          "n": 30,
+          "mean": 0.04241743333333333,
+          "low": 0.010563619419996666,
+          "high": 0.07427124724667
+        },
+        "empty_room_rate": {
+          "n": 30,
+          "mean": 0.2104981,
+          "low": 0.19807262196901923,
+          "high": 0.22292357803098076
+        },
+        "bed_utilization": {
+          "n": 30,
+          "mean": 0.7307333333333333,
+          "low": 0.7186125760321898,
+          "high": 0.7428540906344769
+        },
+        "forfeit_rate": {
+          "n": 30,
+          "mean": 0.31958176666666666,
+          "low": 0.30969324966631456,
+          "high": 0.32947028366701875
+        },
+        "cascade_rounds": {
+          "n": 30,
+          "mean": 2.1433333333333335,
+          "low": 2.0640107275757016,
+          "high": 2.2226559390909655
+        },
+        "top_3_rate": {
+          "n": 30,
+          "mean": 0.9673882,
+          "low": 0.9592718225263182,
+          "high": 0.9755045774736819
+        },
+        "never_allotted_rate": {
+          "n": 30,
+          "mean": 0.002888888888888889,
+          "low": 0.0015124042029339181,
+          "high": 0.00426537357484386
+        },
+        "top_decile_win_share": {
+          "n": 30,
+          "mean": 0.1664753235804997,
+          "low": 0.1643243186539459,
+          "high": 0.16862632850705353
+        },
+        "gaming_success": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "gaming_final_credit": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "allocation_rate": {
+          "n": 30,
+          "mean": 0.16203333333333333,
+          "low": 0.15529388255009852,
+          "high": 0.16877278411656815
+        },
+        "confirm_rate": {
+          "n": 30,
+          "mean": 0.6804233333333334,
+          "low": 0.6705346023306288,
+          "high": 0.690312064336038
+        },
+        "jain_index": {
+          "n": 30,
+          "mean": 0.8805533333333333,
+          "low": 0.8749954074083723,
+          "high": 0.8861112592582943
+        },
+        "average_rank": {
+          "n": 30,
+          "mean": 1.4632633333333334,
+          "low": 1.4252943956898425,
+          "high": 1.5012322709768242
+        },
+        "top_1_rate": {
+          "n": 30,
+          "mean": 0.68596,
+          "low": 0.6726268544403575,
+          "high": 0.6992931455596425
+        },
+        "max_losing_streak": {
+          "n": 30,
+          "mean": 19.266666666666666,
+          "low": 18.863143308887658,
+          "high": 19.670190024445674
+        },
+        "band_0_2": {
+          "n": 30,
+          "mean": 0.21529666666666666,
+          "low": 0.2117515727945454,
+          "high": 0.21884176053878793
+        },
+        "band_3_5": {
+          "n": 30,
+          "mean": 0.24136666666666667,
+          "low": 0.23557604919089628,
+          "high": 0.24715728414243707
+        },
+        "band_6_10": {
+          "n": 30,
+          "mean": 0.26117666666666667,
+          "low": 0.25475144143835105,
+          "high": 0.2676018918949823
+        },
+        "solo_success": {
+          "n": 30,
+          "mean": 0.07880666666666666,
+          "low": 0.06976933936023766,
+          "high": 0.08784399397309567
+        },
+        "group_success": {
+          "n": 30,
+          "mean": 0.41439333333333334,
+          "low": 0.40651793423638094,
+          "high": 0.42226873243028573
+        }
+      }
+    },
+    {
+      "scenario": "S6",
+      "case": "rank1=-1",
+      "policy": "credit_weighted",
+      "metrics": {
+        "non_applicant_rate": {
+          "n": 30,
+          "mean": 0.04241743333333333,
+          "low": 0.010563619419996666,
+          "high": 0.07427124724667
+        },
+        "empty_room_rate": {
+          "n": 30,
+          "mean": 0.210675,
+          "low": 0.19767251065399224,
+          "high": 0.22367748934600776
+        },
+        "bed_utilization": {
+          "n": 30,
+          "mean": 0.7306333333333334,
+          "low": 0.7178196373767696,
+          "high": 0.7434470292898971
+        },
+        "forfeit_rate": {
+          "n": 30,
+          "mean": 0.3194279,
+          "low": 0.3095575836173587,
+          "high": 0.3292982163826413
+        },
+        "cascade_rounds": {
+          "n": 30,
+          "mean": 2.1433333333333335,
+          "low": 2.0569039575872012,
+          "high": 2.229762709079466
+        },
+        "top_3_rate": {
+          "n": 30,
+          "mean": 0.9676684333333333,
+          "low": 0.9601179504375341,
+          "high": 0.9752189162291325
+        },
+        "never_allotted_rate": {
+          "n": 30,
+          "mean": 0.004111111111111111,
+          "low": 0.002422629885620309,
+          "high": 0.005799592336601914
+        },
+        "top_decile_win_share": {
+          "n": 30,
+          "mean": 0.17296048636787878,
+          "low": 0.17065287176717397,
+          "high": 0.17526810096858358
+        },
+        "gaming_success": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "gaming_final_credit": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "allocation_rate": {
+          "n": 30,
+          "mean": 0.16201,
+          "low": 0.15518821772796865,
+          "high": 0.16883178227203133
+        },
+        "confirm_rate": {
+          "n": 30,
+          "mean": 0.68057,
+          "low": 0.6707015186807521,
+          "high": 0.6904384813192479
+        },
+        "jain_index": {
+          "n": 30,
+          "mean": 0.86374,
+          "low": 0.8584114322143649,
+          "high": 0.869068567785635
+        },
+        "average_rank": {
+          "n": 30,
+          "mean": 1.46809,
+          "low": 1.4309914902460437,
+          "high": 1.5051885097539561
+        },
+        "top_1_rate": {
+          "n": 30,
+          "mean": 0.68431,
+          "low": 0.671485622056774,
+          "high": 0.697134377943226
+        },
+        "max_losing_streak": {
+          "n": 30,
+          "mean": 19.266666666666666,
+          "low": 18.807416027509216,
+          "high": 19.725917305824115
+        },
+        "band_0_2": {
+          "n": 30,
+          "mean": 0.22812,
+          "low": 0.22098656160929542,
+          "high": 0.23525343839070456
+        },
+        "band_3_5": {
+          "n": 30,
+          "mean": 0.24584,
+          "low": 0.2416754018540169,
+          "high": 0.2500045981459831
+        },
+        "band_6_10": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "solo_success": {
+          "n": 30,
+          "mean": 0.07880666666666666,
+          "low": 0.06976933936023766,
+          "high": 0.08784399397309567
+        },
+        "group_success": {
+          "n": 30,
+          "mean": 0.4143133333333333,
+          "low": 0.4065784150625309,
+          "high": 0.4220482516041357
+        }
+      }
+    },
+    {
+      "scenario": "S6",
+      "case": "forfeit=0",
+      "policy": "credit_weighted",
+      "metrics": {
+        "non_applicant_rate": {
+          "n": 30,
+          "mean": 0.04241743333333333,
+          "low": 0.010563619419996666,
+          "high": 0.07427124724667
+        },
+        "empty_room_rate": {
+          "n": 30,
+          "mean": 0.2107224,
+          "low": 0.1980712482652449,
+          "high": 0.22337355173475512
+        },
+        "bed_utilization": {
+          "n": 30,
+          "mean": 0.7305666666666667,
+          "low": 0.7180404463349451,
+          "high": 0.7430928869983883
+        },
+        "forfeit_rate": {
+          "n": 30,
+          "mean": 0.3197682666666667,
+          "low": 0.30980416105948955,
+          "high": 0.32973237227384383
+        },
+        "cascade_rounds": {
+          "n": 30,
+          "mean": 2.15,
+          "low": 2.0695837912486152,
+          "high": 2.2304162087513846
+        },
+        "top_3_rate": {
+          "n": 30,
+          "mean": 0.9669111333333333,
+          "low": 0.9589771160595781,
+          "high": 0.9748451506070885
+        },
+        "never_allotted_rate": {
+          "n": 30,
+          "mean": 0.0035555555555555557,
+          "low": 0.002210477696292197,
+          "high": 0.004900633414818915
+        },
+        "top_decile_win_share": {
+          "n": 30,
+          "mean": 0.170333759804632,
+          "low": 0.16803943231872556,
+          "high": 0.17262808729053844
+        },
+        "gaming_success": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "gaming_final_credit": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "allocation_rate": {
+          "n": 30,
+          "mean": 0.16198,
+          "low": 0.1552310670323793,
+          "high": 0.16872893296762073
+        },
+        "confirm_rate": {
+          "n": 30,
+          "mean": 0.6802366666666667,
+          "low": 0.6702704369126719,
+          "high": 0.6902028964206616
+        },
+        "jain_index": {
+          "n": 30,
+          "mean": 0.8705033333333333,
+          "low": 0.8654347948599992,
+          "high": 0.8755718718066674
+        },
+        "average_rank": {
+          "n": 30,
+          "mean": 1.46906,
+          "low": 1.432095636234091,
+          "high": 1.506024363765909
+        },
+        "top_1_rate": {
+          "n": 30,
+          "mean": 0.6837966666666667,
+          "low": 0.6705064811494007,
+          "high": 0.6970868521839327
+        },
+        "max_losing_streak": {
+          "n": 30,
+          "mean": 19.233333333333334,
+          "low": 18.787361207250093,
+          "high": 19.679305459416575
+        },
+        "band_0_2": {
+          "n": 30,
+          "mean": 0.22058333333333333,
+          "low": 0.21588495993767076,
+          "high": 0.2252817067289959
+        },
+        "band_3_5": {
+          "n": 30,
+          "mean": 0.24792333333333333,
+          "low": 0.24321554855152472,
+          "high": 0.25263111811514194
+        },
+        "band_6_10": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "solo_success": {
+          "n": 30,
+          "mean": 0.07880666666666666,
+          "low": 0.06976933936023766,
+          "high": 0.08784399397309567
+        },
+        "group_success": {
+          "n": 30,
+          "mean": 0.4142733333333333,
+          "low": 0.4063145406227478,
+          "high": 0.42223212604391885
+        }
+      }
+    },
+    {
+      "scenario": "S6",
+      "case": "forfeit=-4",
+      "policy": "credit_weighted",
+      "metrics": {
+        "non_applicant_rate": {
+          "n": 30,
+          "mean": 0.04241743333333333,
+          "low": 0.010563619419996666,
+          "high": 0.07427124724667
+        },
+        "empty_room_rate": {
+          "n": 30,
+          "mean": 0.21007453333333334,
+          "low": 0.1971718363747977,
+          "high": 0.22297723029186897
+        },
+        "bed_utilization": {
+          "n": 30,
+          "mean": 0.7314166666666667,
+          "low": 0.7188319186475125,
+          "high": 0.7440014146858209
+        },
+        "forfeit_rate": {
+          "n": 30,
+          "mean": 0.31932296666666665,
+          "low": 0.3094236473200462,
+          "high": 0.3292222860132871
+        },
+        "cascade_rounds": {
+          "n": 30,
+          "mean": 2.151666666666667,
+          "low": 2.0696984641631437,
+          "high": 2.23363486917019
+        },
+        "top_3_rate": {
+          "n": 30,
+          "mean": 0.9671964333333334,
+          "low": 0.9596094482207368,
+          "high": 0.97478341844593
+        },
+        "never_allotted_rate": {
+          "n": 30,
+          "mean": 0.0032222222222222222,
+          "low": 0.0019360224538339092,
+          "high": 0.004508421990610535
+        },
+        "top_decile_win_share": {
+          "n": 30,
+          "mean": 0.17167125442625553,
+          "low": 0.16942916957327508,
+          "high": 0.17391333927923597
+        },
+        "gaming_success": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "gaming_final_credit": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "allocation_rate": {
+          "n": 30,
+          "mean": 0.16212,
+          "low": 0.1553375530060035,
+          "high": 0.16890244699399648
+        },
+        "confirm_rate": {
+          "n": 30,
+          "mean": 0.6806833333333333,
+          "low": 0.6707837104067355,
+          "high": 0.6905829562599312
+        },
+        "jain_index": {
+          "n": 30,
+          "mean": 0.86725,
+          "low": 0.8619896214119289,
+          "high": 0.872510378588071
+        },
+        "average_rank": {
+          "n": 30,
+          "mean": 1.4680733333333333,
+          "low": 1.4311688309177972,
+          "high": 1.5049778357488695
+        },
+        "top_1_rate": {
+          "n": 30,
+          "mean": 0.6842966666666667,
+          "low": 0.6710738290660344,
+          "high": 0.6975195042672989
+        },
+        "max_losing_streak": {
+          "n": 30,
+          "mean": 19.2,
+          "low": 18.746367317121834,
+          "high": 19.653632682878165
+        },
+        "band_0_2": {
+          "n": 30,
+          "mean": 0.22447,
+          "low": 0.21994012029060392,
+          "high": 0.2289998797093961
+        },
+        "band_3_5": {
+          "n": 30,
+          "mean": 0.25299666666666665,
+          "low": 0.24813002690198788,
+          "high": 0.2578633064313454
+        },
+        "band_6_10": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "solo_success": {
+          "n": 30,
+          "mean": 0.07880666666666666,
+          "low": 0.06976933936023766,
+          "high": 0.08784399397309567
+        },
+        "group_success": {
+          "n": 30,
+          "mean": 0.41484666666666664,
+          "low": 0.40708802112038156,
+          "high": 0.4226053122129517
+        }
+      }
+    },
+    {
+      "scenario": "S7",
+      "case": "gaming=0:penalty=0",
+      "policy": "credit_weighted",
+      "metrics": {
+        "non_applicant_rate": {
+          "n": 30,
+          "mean": 0.04241743333333333,
+          "low": 0.010563619419996666,
+          "high": 0.07427124724667
+        },
+        "empty_room_rate": {
+          "n": 30,
+          "mean": 0.2107224,
+          "low": 0.1980712482652449,
+          "high": 0.22337355173475512
+        },
+        "bed_utilization": {
+          "n": 30,
+          "mean": 0.7305666666666667,
+          "low": 0.7180404463349451,
+          "high": 0.7430928869983883
+        },
+        "forfeit_rate": {
+          "n": 30,
+          "mean": 0.3197682666666667,
+          "low": 0.30980416105948955,
+          "high": 0.32973237227384383
+        },
+        "cascade_rounds": {
+          "n": 30,
+          "mean": 2.15,
+          "low": 2.0695837912486152,
+          "high": 2.2304162087513846
+        },
+        "top_3_rate": {
+          "n": 30,
+          "mean": 0.9669111333333333,
+          "low": 0.9589771160595781,
+          "high": 0.9748451506070885
+        },
+        "never_allotted_rate": {
+          "n": 30,
+          "mean": 0.0035555555555555557,
+          "low": 0.002210477696292197,
+          "high": 0.004900633414818915
+        },
+        "top_decile_win_share": {
+          "n": 30,
+          "mean": 0.170333759804632,
+          "low": 0.16803943231872556,
+          "high": 0.17262808729053844
+        },
+        "gaming_success": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "gaming_final_credit": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "allocation_rate": {
+          "n": 30,
+          "mean": 0.16198,
+          "low": 0.1552310670323793,
+          "high": 0.16872893296762073
+        },
+        "confirm_rate": {
+          "n": 30,
+          "mean": 0.6802366666666667,
+          "low": 0.6702704369126719,
+          "high": 0.6902028964206616
+        },
+        "jain_index": {
+          "n": 30,
+          "mean": 0.8705033333333333,
+          "low": 0.8654347948599992,
+          "high": 0.8755718718066674
+        },
+        "average_rank": {
+          "n": 30,
+          "mean": 1.46906,
+          "low": 1.432095636234091,
+          "high": 1.506024363765909
+        },
+        "top_1_rate": {
+          "n": 30,
+          "mean": 0.6837966666666667,
+          "low": 0.6705064811494007,
+          "high": 0.6970868521839327
+        },
+        "max_losing_streak": {
+          "n": 30,
+          "mean": 19.233333333333334,
+          "low": 18.787361207250093,
+          "high": 19.679305459416575
+        },
+        "band_0_2": {
+          "n": 30,
+          "mean": 0.22058333333333333,
+          "low": 0.21588495993767076,
+          "high": 0.2252817067289959
+        },
+        "band_3_5": {
+          "n": 30,
+          "mean": 0.24792333333333333,
+          "low": 0.24321554855152472,
+          "high": 0.25263111811514194
+        },
+        "band_6_10": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "solo_success": {
+          "n": 30,
+          "mean": 0.07880666666666666,
+          "low": 0.06976933936023766,
+          "high": 0.08784399397309567
+        },
+        "group_success": {
+          "n": 30,
+          "mean": 0.4142733333333333,
+          "low": 0.4063145406227478,
+          "high": 0.42223212604391885
+        }
+      }
+    },
+    {
+      "scenario": "S7",
+      "case": "gaming=0:penalty=-2",
+      "policy": "credit_weighted",
+      "metrics": {
+        "non_applicant_rate": {
+          "n": 30,
+          "mean": 0.04241743333333333,
+          "low": 0.010563619419996666,
+          "high": 0.07427124724667
+        },
+        "empty_room_rate": {
+          "n": 30,
+          "mean": 0.21133353333333332,
+          "low": 0.1984737667281013,
+          "high": 0.22419329993856535
+        },
+        "bed_utilization": {
+          "n": 30,
+          "mean": 0.7298,
+          "low": 0.7170728351755751,
+          "high": 0.7425271648244249
+        },
+        "forfeit_rate": {
+          "n": 30,
+          "mean": 0.3191387,
+          "low": 0.3093241938140602,
+          "high": 0.3289532061859398
+        },
+        "cascade_rounds": {
+          "n": 30,
+          "mean": 2.1283333333333334,
+          "low": 2.0485649570374083,
+          "high": 2.2081017096292586
+        },
+        "top_3_rate": {
+          "n": 30,
+          "mean": 0.967688,
+          "low": 0.9598529264073887,
+          "high": 0.9755230735926113
+        },
+        "never_allotted_rate": {
+          "n": 30,
+          "mean": 0.003777777777777778,
+          "low": 0.0022539377905715,
+          "high": 0.005301617764984056
+        },
+        "top_decile_win_share": {
+          "n": 30,
+          "mean": 0.17103696035426275,
+          "low": 0.16882619939165772,
+          "high": 0.17324772131686778
+        },
+        "gaming_success": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "gaming_final_credit": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "allocation_rate": {
+          "n": 30,
+          "mean": 0.16187333333333334,
+          "low": 0.15508247325902905,
+          "high": 0.16866419340763764
+        },
+        "confirm_rate": {
+          "n": 30,
+          "mean": 0.6808633333333334,
+          "low": 0.6710520340326316,
+          "high": 0.6906746326340352
+        },
+        "jain_index": {
+          "n": 30,
+          "mean": 0.8688166666666667,
+          "low": 0.8635773217460923,
+          "high": 0.8740560115872411
+        },
+        "average_rank": {
+          "n": 30,
+          "mean": 1.4661666666666666,
+          "low": 1.429433401536616,
+          "high": 1.5028999317967173
+        },
+        "top_1_rate": {
+          "n": 30,
+          "mean": 0.6844466666666666,
+          "low": 0.6711499518806257,
+          "high": 0.6977433814527076
+        },
+        "max_losing_streak": {
+          "n": 30,
+          "mean": 19.433333333333334,
+          "low": 19.12818578083129,
+          "high": 19.738480885835376
+        },
+        "band_0_2": {
+          "n": 30,
+          "mean": 0.22445666666666667,
+          "low": 0.21974910657361849,
+          "high": 0.22916422675971485
+        },
+        "band_3_5": {
+          "n": 30,
+          "mean": 0.24957666666666667,
+          "low": 0.24487428760286542,
+          "high": 0.25427904573046795
+        },
+        "band_6_10": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "solo_success": {
+          "n": 30,
+          "mean": 0.07880666666666666,
+          "low": 0.06976933936023766,
+          "high": 0.08784399397309567
+        },
+        "group_success": {
+          "n": 30,
+          "mean": 0.41375333333333336,
+          "low": 0.40592223038477077,
+          "high": 0.42158443628189596
+        }
+      }
+    },
+    {
+      "scenario": "S7",
+      "case": "gaming=0.1:penalty=0",
+      "policy": "credit_weighted",
+      "metrics": {
+        "non_applicant_rate": {
+          "n": 30,
+          "mean": 0.04241743333333333,
+          "low": 0.010563619419996666,
+          "high": 0.07427124724667
+        },
+        "empty_room_rate": {
+          "n": 30,
+          "mean": 0.30806226666666664,
+          "low": 0.2922998370475561,
+          "high": 0.3238246962857772
+        },
+        "bed_utilization": {
+          "n": 30,
+          "mean": 0.6013000000000001,
+          "low": 0.5867831579723277,
+          "high": 0.6158168420276724
+        },
+        "forfeit_rate": {
+          "n": 30,
+          "mean": 0.4613597,
+          "low": 0.45034024579432985,
+          "high": 0.4723791542056701
+        },
+        "cascade_rounds": {
+          "n": 30,
+          "mean": 2.7483333333333335,
+          "low": 2.6656351692370746,
+          "high": 2.8310314974295925
+        },
+        "top_3_rate": {
+          "n": 30,
+          "mean": 0.9631613666666666,
+          "low": 0.9539686604441051,
+          "high": 0.9723540728892281
+        },
+        "never_allotted_rate": {
+          "n": 30,
+          "mean": 0.10633333333333334,
+          "low": 0.10468757835657601,
+          "high": 0.10797908831009066
+        },
+        "top_decile_win_share": {
+          "n": 30,
+          "mean": 0.19280459137541403,
+          "low": 0.18971661035903947,
+          "high": 0.1958925723917886
+        },
+        "gaming_success": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "gaming_final_credit": {
+          "n": 30,
+          "mean": 5.125555555555556,
+          "low": 5.010050138445107,
+          "high": 5.241060972666005
+        },
+        "allocation_rate": {
+          "n": 30,
+          "mean": 0.1422,
+          "low": 0.13527415350605157,
+          "high": 0.14912584649394842
+        },
+        "confirm_rate": {
+          "n": 30,
+          "mean": 0.5386433333333334,
+          "low": 0.5276249449458379,
+          "high": 0.5496617217208288
+        },
+        "jain_index": {
+          "n": 30,
+          "mean": 0.7684366666666667,
+          "low": 0.7624073627012704,
+          "high": 0.7744659706320629
+        },
+        "average_rank": {
+          "n": 30,
+          "mean": 1.4858966666666666,
+          "low": 1.441180009946902,
+          "high": 1.5306133233864312
+        },
+        "top_1_rate": {
+          "n": 30,
+          "mean": 0.6786733333333334,
+          "low": 0.6629416978646796,
+          "high": 0.6944049688019871
+        },
+        "max_losing_streak": {
+          "n": 30,
+          "mean": 20,
+          "low": 20.0,
+          "high": 20.0
+        },
+        "band_0_2": {
+          "n": 30,
+          "mean": 0.20288,
+          "low": 0.19702308760924148,
+          "high": 0.20873691239075853
+        },
+        "band_3_5": {
+          "n": 30,
+          "mean": 0.19972,
+          "low": 0.1943699213193065,
+          "high": 0.20507007868069352
+        },
+        "band_6_10": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "solo_success": {
+          "n": 30,
+          "mean": 0.07880666666666666,
+          "low": 0.06976933936023766,
+          "high": 0.08784399397309567
+        },
+        "group_success": {
+          "n": 30,
+          "mean": 0.32649666666666666,
+          "low": 0.3190936556937706,
+          "high": 0.33389967763956274
+        }
+      }
+    },
+    {
+      "scenario": "S7",
+      "case": "gaming=0.1:penalty=-2",
+      "policy": "credit_weighted",
+      "metrics": {
+        "non_applicant_rate": {
+          "n": 30,
+          "mean": 0.04241743333333333,
+          "low": 0.010563619419996666,
+          "high": 0.07427124724667
+        },
+        "empty_room_rate": {
+          "n": 30,
+          "mean": 0.3091386,
+          "low": 0.2928858799561612,
+          "high": 0.32539132004383875
+        },
+        "bed_utilization": {
+          "n": 30,
+          "mean": 0.6002,
+          "low": 0.5852428776911917,
+          "high": 0.6151571223088083
+        },
+        "forfeit_rate": {
+          "n": 30,
+          "mean": 0.4603966,
+          "low": 0.4490685907548442,
+          "high": 0.4717246092451558
+        },
+        "cascade_rounds": {
+          "n": 30,
+          "mean": 2.763333333333333,
+          "low": 2.667512214853601,
+          "high": 2.8591544518130654
+        },
+        "top_3_rate": {
+          "n": 30,
+          "mean": 0.9624348666666667,
+          "low": 0.9531175513274448,
+          "high": 0.9717521820058885
+        },
+        "never_allotted_rate": {
+          "n": 30,
+          "mean": 0.107,
+          "low": 0.10497577455669399,
+          "high": 0.109024225443306
+        },
+        "top_decile_win_share": {
+          "n": 30,
+          "mean": 0.1936240559290027,
+          "low": 0.19107565758642805,
+          "high": 0.19617245427157734
+        },
+        "gaming_success": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "gaming_final_credit": {
+          "n": 30,
+          "mean": 3.3955555555555557,
+          "low": 3.2309238023670965,
+          "high": 3.560187308744015
+        },
+        "allocation_rate": {
+          "n": 30,
+          "mean": 0.14201,
+          "low": 0.134995265340431,
+          "high": 0.149024734659569
+        },
+        "confirm_rate": {
+          "n": 30,
+          "mean": 0.5396033333333333,
+          "low": 0.5282726385540366,
+          "high": 0.55093402811263
+        },
+        "jain_index": {
+          "n": 30,
+          "mean": 0.76563,
+          "low": 0.7598590876069902,
+          "high": 0.7714009123930099
+        },
+        "average_rank": {
+          "n": 30,
+          "mean": 1.48231,
+          "low": 1.4365340769918677,
+          "high": 1.5280859230081323
+        },
+        "top_1_rate": {
+          "n": 30,
+          "mean": 0.6810166666666667,
+          "low": 0.6652248244432774,
+          "high": 0.6968085088900561
+        },
+        "max_losing_streak": {
+          "n": 30,
+          "mean": 20,
+          "low": 20.0,
+          "high": 20.0
+        },
+        "band_0_2": {
+          "n": 30,
+          "mean": 0.18642666666666666,
+          "low": 0.18133724089304595,
+          "high": 0.19151609244028736
+        },
+        "band_3_5": {
+          "n": 30,
+          "mean": 0.20553333333333335,
+          "low": 0.2000914607866288,
+          "high": 0.2109752058800379
+        },
+        "band_6_10": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "solo_success": {
+          "n": 30,
+          "mean": 0.07880666666666666,
+          "low": 0.06976933936023766,
+          "high": 0.08784399397309567
+        },
+        "group_success": {
+          "n": 30,
+          "mean": 0.3257566666666667,
+          "low": 0.3186187456118427,
+          "high": 0.33289458772149066
+        }
+      }
+    },
+    {
+      "scenario": "S7",
+      "case": "gaming=0.3:penalty=0",
+      "policy": "credit_weighted",
+      "metrics": {
+        "non_applicant_rate": {
+          "n": 30,
+          "mean": 0.04241743333333333,
+          "low": 0.010563619419996666,
+          "high": 0.07427124724667
+        },
+        "empty_room_rate": {
+          "n": 30,
+          "mean": 0.4858997,
+          "low": 0.4642740660599761,
+          "high": 0.5075253339400239
+        },
+        "bed_utilization": {
+          "n": 30,
+          "mean": 0.37378333333333336,
+          "low": 0.3577499669279605,
+          "high": 0.3898166997387062
+        },
+        "forfeit_rate": {
+          "n": 30,
+          "mean": 0.6610277,
+          "low": 0.6496185351869163,
+          "high": 0.6724368648130837
+        },
+        "cascade_rounds": {
+          "n": 30,
+          "mean": 4.02,
+          "low": 3.8681158084232714,
+          "high": 4.171884191576727
+        },
+        "top_3_rate": {
+          "n": 30,
+          "mean": 0.9516463000000001,
+          "low": 0.9384320018833955,
+          "high": 0.9648605981166046
+        },
+        "never_allotted_rate": {
+          "n": 30,
+          "mean": 0.31722222222222224,
+          "low": 0.3138239703858776,
+          "high": 0.32062047405856686
+        },
+        "top_decile_win_share": {
+          "n": 30,
+          "mean": 0.25797688721340106,
+          "low": 0.25262954219838907,
+          "high": 0.26332423222841306
+        },
+        "gaming_success": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "gaming_final_credit": {
+          "n": 30,
+          "mean": 4.828888888888889,
+          "low": 4.74230683913298,
+          "high": 4.9154709386447974
+        },
+        "allocation_rate": {
+          "n": 30,
+          "mean": 0.10601333333333333,
+          "low": 0.09890764170744273,
+          "high": 0.11311902495922393
+        },
+        "confirm_rate": {
+          "n": 30,
+          "mean": 0.33896666666666664,
+          "low": 0.32756052244890616,
+          "high": 0.3503728108844271
+        },
+        "jain_index": {
+          "n": 30,
+          "mean": 0.5653766666666666,
+          "low": 0.5575054644136099,
+          "high": 0.5732478689197233
+        },
+        "average_rank": {
+          "n": 30,
+          "mean": 1.5385166666666668,
+          "low": 1.4734645309967547,
+          "high": 1.6035688023365788
+        },
+        "top_1_rate": {
+          "n": 30,
+          "mean": 0.6629433333333333,
+          "low": 0.641696960488343,
+          "high": 0.6841897061783236
+        },
+        "max_losing_streak": {
+          "n": 30,
+          "mean": 20,
+          "low": 20.0,
+          "high": 20.0
+        },
+        "band_0_2": {
+          "n": 30,
+          "mean": 0.15751666666666667,
+          "low": 0.14927258345910263,
+          "high": 0.1657607498742307
+        },
+        "band_3_5": {
+          "n": 30,
+          "mean": 0.1209,
+          "low": 0.11572526377738951,
+          "high": 0.12607473622261048
+        },
+        "band_6_10": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "solo_success": {
+          "n": 30,
+          "mean": 0.07880666666666666,
+          "low": 0.06976933936023766,
+          "high": 0.08784399397309567
+        },
+        "group_success": {
+          "n": 30,
+          "mean": 0.17206333333333335,
+          "low": 0.16598384008716466,
+          "high": 0.17814282657950203
+        }
+      }
+    },
+    {
+      "scenario": "S7",
+      "case": "gaming=0.3:penalty=-2",
+      "policy": "credit_weighted",
+      "metrics": {
+        "non_applicant_rate": {
+          "n": 30,
+          "mean": 0.04241743333333333,
+          "low": 0.010563619419996666,
+          "high": 0.07427124724667
+        },
+        "empty_room_rate": {
+          "n": 30,
+          "mean": 0.48579833333333333,
+          "low": 0.4638918202762374,
+          "high": 0.5077048463904293
+        },
+        "bed_utilization": {
+          "n": 30,
+          "mean": 0.3735833333333333,
+          "low": 0.35738421319159697,
+          "high": 0.3897824534750697
+        },
+        "forfeit_rate": {
+          "n": 30,
+          "mean": 0.6582314,
+          "low": 0.6463737602097087,
+          "high": 0.6700890397902913
+        },
+        "cascade_rounds": {
+          "n": 30,
+          "mean": 3.9133333333333336,
+          "low": 3.7488114044490435,
+          "high": 4.077855262217624
+        },
+        "top_3_rate": {
+          "n": 30,
+          "mean": 0.9535930666666667,
+          "low": 0.9415766481782892,
+          "high": 0.9656094851550441
+        },
+        "never_allotted_rate": {
+          "n": 30,
+          "mean": 0.3191111111111111,
+          "low": 0.3153995313270019,
+          "high": 0.32282269089522037
+        },
+        "top_decile_win_share": {
+          "n": 30,
+          "mean": 0.25881328593374536,
+          "low": 0.253503215596845,
+          "high": 0.2641233562706457
+        },
+        "gaming_success": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "gaming_final_credit": {
+          "n": 30,
+          "mean": 2.9155555555555557,
+          "low": 2.79004395832423,
+          "high": 3.0410671527868813
+        },
+        "allocation_rate": {
+          "n": 30,
+          "mean": 0.10603333333333333,
+          "low": 0.09889503070214123,
+          "high": 0.11317163596452542
+        },
+        "confirm_rate": {
+          "n": 30,
+          "mean": 0.34176666666666666,
+          "low": 0.329912328937185,
+          "high": 0.35362100439614835
+        },
+        "jain_index": {
+          "n": 30,
+          "mean": 0.56397,
+          "low": 0.555989541795186,
+          "high": 0.5719504582048139
+        },
+        "average_rank": {
+          "n": 30,
+          "mean": 1.53321,
+          "low": 1.4720600031832005,
+          "high": 1.5943599968167994
+        },
+        "top_1_rate": {
+          "n": 30,
+          "mean": 0.6636866666666666,
+          "low": 0.6434294309611793,
+          "high": 0.683943902372154
+        },
+        "max_losing_streak": {
+          "n": 30,
+          "mean": 20,
+          "low": 20.0,
+          "high": 20.0
+        },
+        "band_0_2": {
+          "n": 30,
+          "mean": 0.11433333333333333,
+          "low": 0.10845266325006488,
+          "high": 0.12021400341660178
+        },
+        "band_3_5": {
+          "n": 30,
+          "mean": 0.13061333333333333,
+          "low": 0.12490150522969097,
+          "high": 0.13632516143697568
+        },
+        "band_6_10": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "solo_success": {
+          "n": 30,
+          "mean": 0.07880666666666666,
+          "low": 0.06976933936023766,
+          "high": 0.08784399397309567
+        },
+        "group_success": {
+          "n": 30,
+          "mean": 0.17193333333333333,
+          "low": 0.16588037705593234,
+          "high": 0.17798628961073432
+        }
+      }
+    },
+    {
+      "scenario": "S8",
+      "case": "EXACT:balanced",
+      "policy": "credit_weighted",
+      "metrics": {
+        "non_applicant_rate": {
+          "n": 30,
+          "mean": 0.04241743333333333,
+          "low": 0.010563619419996666,
+          "high": 0.07427124724667
+        },
+        "empty_room_rate": {
+          "n": 30,
+          "mean": 0.21133353333333332,
+          "low": 0.1984737667281013,
+          "high": 0.22419329993856535
+        },
+        "bed_utilization": {
+          "n": 30,
+          "mean": 0.7298,
+          "low": 0.7170728351755751,
+          "high": 0.7425271648244249
+        },
+        "forfeit_rate": {
+          "n": 30,
+          "mean": 0.3191387,
+          "low": 0.3093241938140602,
+          "high": 0.3289532061859398
+        },
+        "cascade_rounds": {
+          "n": 30,
+          "mean": 2.1283333333333334,
+          "low": 2.0485649570374083,
+          "high": 2.2081017096292586
+        },
+        "top_3_rate": {
+          "n": 30,
+          "mean": 0.967688,
+          "low": 0.9598529264073887,
+          "high": 0.9755230735926113
+        },
+        "never_allotted_rate": {
+          "n": 30,
+          "mean": 0.003777777777777778,
+          "low": 0.0022539377905715,
+          "high": 0.005301617764984056
+        },
+        "top_decile_win_share": {
+          "n": 30,
+          "mean": 0.17103696035426275,
+          "low": 0.16882619939165772,
+          "high": 0.17324772131686778
+        },
+        "gaming_success": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "gaming_final_credit": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "allocation_rate": {
+          "n": 30,
+          "mean": 0.16187333333333334,
+          "low": 0.15508247325902905,
+          "high": 0.16866419340763764
+        },
+        "confirm_rate": {
+          "n": 30,
+          "mean": 0.6808633333333334,
+          "low": 0.6710520340326316,
+          "high": 0.6906746326340352
+        },
+        "jain_index": {
+          "n": 30,
+          "mean": 0.8688166666666667,
+          "low": 0.8635773217460923,
+          "high": 0.8740560115872411
+        },
+        "average_rank": {
+          "n": 30,
+          "mean": 1.4661666666666666,
+          "low": 1.429433401536616,
+          "high": 1.5028999317967173
+        },
+        "top_1_rate": {
+          "n": 30,
+          "mean": 0.6844466666666666,
+          "low": 0.6711499518806257,
+          "high": 0.6977433814527076
+        },
+        "max_losing_streak": {
+          "n": 30,
+          "mean": 19.433333333333334,
+          "low": 19.12818578083129,
+          "high": 19.738480885835376
+        },
+        "band_0_2": {
+          "n": 30,
+          "mean": 0.22445666666666667,
+          "low": 0.21974910657361849,
+          "high": 0.22916422675971485
+        },
+        "band_3_5": {
+          "n": 30,
+          "mean": 0.24957666666666667,
+          "low": 0.24487428760286542,
+          "high": 0.25427904573046795
+        },
+        "band_6_10": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "solo_success": {
+          "n": 30,
+          "mean": 0.07880666666666666,
+          "low": 0.06976933936023766,
+          "high": 0.08784399397309567
+        },
+        "group_success": {
+          "n": 30,
+          "mean": 0.41375333333333336,
+          "low": 0.40592223038477077,
+          "high": 0.42158443628189596
+        }
+      }
+    },
+    {
+      "scenario": "S8",
+      "case": "EXACT:singles",
+      "policy": "credit_weighted",
+      "metrics": {
+        "non_applicant_rate": {
+          "n": 30,
+          "mean": 0.041768966666666664,
+          "low": 0.031572829666701885,
+          "high": 0.05196510366663144
+        },
+        "empty_room_rate": {
+          "n": 30,
+          "mean": 0.0567895,
+          "low": 0.04841057918110341,
+          "high": 0.0651684208188966
+        },
+        "bed_utilization": {
+          "n": 30,
+          "mean": 0.88885,
+          "low": 0.8752566486089028,
+          "high": 0.9024433513910972
+        },
+        "forfeit_rate": {
+          "n": 30,
+          "mean": 0.2250425,
+          "low": 0.2180925846023734,
+          "high": 0.2319924153976266
+        },
+        "cascade_rounds": {
+          "n": 30,
+          "mean": 2.4216666666666664,
+          "low": 2.338649352815191,
+          "high": 2.504683980518142
+        },
+        "top_3_rate": {
+          "n": 30,
+          "mean": 0.8191146666666667,
+          "low": 0.807182288874238,
+          "high": 0.8310470444590953
+        },
+        "never_allotted_rate": {
+          "n": 30,
+          "mean": 0.0011111111111111111,
+          "low": 0.0005143293140666947,
+          "high": 0.0017078929081555275
+        },
+        "top_decile_win_share": {
+          "n": 30,
+          "mean": 0.15852878787610347,
+          "low": 0.1563967305644164,
+          "high": 0.16066084518779056
+        },
+        "gaming_success": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "gaming_final_credit": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "allocation_rate": {
+          "n": 30,
+          "mean": 0.2986533333333333,
+          "low": 0.2868232894010941,
+          "high": 0.31048337726557257
+        },
+        "confirm_rate": {
+          "n": 30,
+          "mean": 0.7749633333333333,
+          "low": 0.7680137335755793,
+          "high": 0.7819129330910873
+        },
+        "jain_index": {
+          "n": 30,
+          "mean": 0.9015766666666667,
+          "low": 0.8963643102740593,
+          "high": 0.9067890230592741
+        },
+        "average_rank": {
+          "n": 30,
+          "mean": 2.19721,
+          "low": 2.1355703074840453,
+          "high": 2.258849692515955
+        },
+        "top_1_rate": {
+          "n": 30,
+          "mean": 0.52636,
+          "low": 0.5140063459171088,
+          "high": 0.5387136540828913
+        },
+        "max_losing_streak": {
+          "n": 30,
+          "mean": 17.9,
+          "low": 17.157384241081612,
+          "high": 18.642615758918385
+        },
+        "band_0_2": {
+          "n": 30,
+          "mean": 0.24626666666666666,
+          "low": 0.24182330857002826,
+          "high": 0.25071002476330506
+        },
+        "band_3_5": {
+          "n": 30,
+          "mean": 0.31546,
+          "low": 0.30980516694498994,
+          "high": 0.3211148330550101
+        },
+        "band_6_10": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "solo_success": {
+          "n": 30,
+          "mean": 0.30127,
+          "low": 0.2814978106374566,
+          "high": 0.32104218936254336
+        },
+        "group_success": {
+          "n": 30,
+          "mean": 0.2911033333333333,
+          "low": 0.27623936073816,
+          "high": 0.3059673059285066
+        }
+      }
+    },
+    {
+      "scenario": "S8",
+      "case": "EXACT:large",
+      "policy": "credit_weighted",
+      "metrics": {
+        "non_applicant_rate": {
+          "n": 30,
+          "mean": 0.2787291,
+          "low": 0.20466150778067135,
+          "high": 0.35279669221932863
+        },
+        "empty_room_rate": {
+          "n": 30,
+          "mean": 0.3149,
+          "low": 0.29760270339351874,
+          "high": 0.3321972966064813
+        },
+        "bed_utilization": {
+          "n": 30,
+          "mean": 0.62895,
+          "low": 0.6120686224030147,
+          "high": 0.6458313775969853
+        },
+        "forfeit_rate": {
+          "n": 30,
+          "mean": 0.3759785,
+          "low": 0.3663250088685292,
+          "high": 0.3856319911314708
+        },
+        "cascade_rounds": {
+          "n": 30,
+          "mean": 1.8516666666666666,
+          "low": 1.7419778720312704,
+          "high": 1.9613554613020627
+        },
+        "top_3_rate": {
+          "n": 30,
+          "mean": 0.9890575333333333,
+          "low": 0.9867900890625138,
+          "high": 0.991324977604153
+        },
+        "never_allotted_rate": {
+          "n": 30,
+          "mean": 0.009333333333333334,
+          "low": 0.005672963533746462,
+          "high": 0.012993703132920207
+        },
+        "top_decile_win_share": {
+          "n": 30,
+          "mean": 0.18133900784073886,
+          "low": 0.1781037255955229,
+          "high": 0.18457429008595483
+        },
+        "gaming_success": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "gaming_final_credit": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "allocation_rate": {
+          "n": 30,
+          "mean": 0.11193,
+          "low": 0.10691299841843341,
+          "high": 0.1169470015815666
+        },
+        "confirm_rate": {
+          "n": 30,
+          "mean": 0.62402,
+          "low": 0.6143632991643653,
+          "high": 0.6336767008356348
+        },
+        "jain_index": {
+          "n": 30,
+          "mean": 0.83689,
+          "low": 0.8275676111196804,
+          "high": 0.8462123888803197
+        },
+        "average_rank": {
+          "n": 30,
+          "mean": 1.33432,
+          "low": 1.315881744686335,
+          "high": 1.352758255313665
+        },
+        "top_1_rate": {
+          "n": 30,
+          "mean": 0.74232,
+          "low": 0.7304144734538026,
+          "high": 0.7542255265461973
+        },
+        "max_losing_streak": {
+          "n": 30,
+          "mean": 19.833333333333332,
+          "low": 19.661143427325875,
+          "high": 20.00552323934079
+        },
+        "band_0_2": {
+          "n": 30,
+          "mean": 0.20254666666666665,
+          "low": 0.19697969080803632,
+          "high": 0.208113642525297
+        },
+        "band_3_5": {
+          "n": 30,
+          "mean": 0.21306666666666668,
+          "low": 0.20672870490307743,
+          "high": 0.21940462843025593
+        },
+        "band_6_10": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "solo_success": {
+          "n": 30,
+          "mean": 0.028573333333333333,
+          "low": 0.022764721118639572,
+          "high": 0.03438194554802709
+        },
+        "group_success": {
+          "n": 30,
+          "mean": 0.39728,
+          "low": 0.3864035107324514,
+          "high": 0.40815648926754866
+        }
+      }
+    },
+    {
+      "scenario": "S8",
+      "case": "AT_MOST:balanced",
+      "policy": "credit_weighted",
+      "metrics": {
+        "non_applicant_rate": {
+          "n": 30,
+          "mean": 0.003099133333333333,
+          "low": 0.0004450761601946249,
+          "high": 0.005753190506472041
+        },
+        "empty_room_rate": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "bed_utilization": {
+          "n": 30,
+          "mean": 0.5360333333333334,
+          "low": 0.5217489237576295,
+          "high": 0.5503177429090372
+        },
+        "forfeit_rate": {
+          "n": 30,
+          "mean": 0.19681363333333332,
+          "low": 0.192348028421702,
+          "high": 0.20127923824496463
+        },
+        "cascade_rounds": {
+          "n": 30,
+          "mean": 2.2283333333333335,
+          "low": 2.169357144076215,
+          "high": 2.287309522590452
+        },
+        "top_3_rate": {
+          "n": 30,
+          "mean": 0.8198373666666666,
+          "low": 0.8122836362253606,
+          "high": 0.8273910971079727
+        },
+        "never_allotted_rate": {
+          "n": 30,
+          "mean": 0.018111111111111113,
+          "low": 0.013840679678259762,
+          "high": 0.022381542543962463
+        },
+        "top_decile_win_share": {
+          "n": 30,
+          "mean": 0.1850654235487668,
+          "low": 0.18212180172290135,
+          "high": 0.18800904537463223
+        },
+        "gaming_success": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "gaming_final_credit": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "allocation_rate": {
+          "n": 30,
+          "mean": 0.20483,
+          "low": 0.19857508188580866,
+          "high": 0.21108491811419136
+        },
+        "confirm_rate": {
+          "n": 30,
+          "mean": 0.80318,
+          "low": 0.7987153861511043,
+          "high": 0.8076446138488957
+        },
+        "jain_index": {
+          "n": 30,
+          "mean": 0.8232166666666667,
+          "low": 0.8159502939879609,
+          "high": 0.8304830393453725
+        },
+        "average_rank": {
+          "n": 30,
+          "mean": 2.212553333333333,
+          "low": 2.1772989580095468,
+          "high": 2.2478077086571195
+        },
+        "top_1_rate": {
+          "n": 30,
+          "mean": 0.48156666666666664,
+          "low": 0.47416106575113376,
+          "high": 0.4889722675821995
+        },
+        "max_losing_streak": {
+          "n": 30,
+          "mean": 19.966666666666665,
+          "low": 19.898492345266664,
+          "high": 20.034840988066666
+        },
+        "band_0_2": {
+          "n": 30,
+          "mean": 0.12320333333333333,
+          "low": 0.11613598384960788,
+          "high": 0.13027068281705878
+        },
+        "band_3_5": {
+          "n": 30,
+          "mean": 0.18281,
+          "low": 0.17776904719835418,
+          "high": 0.18785095280164582
+        },
+        "band_6_10": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "solo_success": {
+          "n": 30,
+          "mean": 0.22559333333333334,
+          "low": 0.21785861273302348,
+          "high": 0.2333280539336432
+        },
+        "group_success": {
+          "n": 30,
+          "mean": 0.13004333333333334,
+          "low": 0.12565315946555744,
+          "high": 0.13443350720110925
+        }
+      }
+    },
+    {
+      "scenario": "S8",
+      "case": "AT_MOST:singles",
+      "policy": "credit_weighted",
+      "metrics": {
+        "non_applicant_rate": {
+          "n": 30,
+          "mean": 0.013085366666666667,
+          "low": 0.007464168336533335,
+          "high": 0.0187065649968
+        },
+        "empty_room_rate": {
+          "n": 30,
+          "mean": 4.96e-05,
+          "low": -2.105404316498586e-05,
+          "high": 0.00012025404316498586
+        },
+        "bed_utilization": {
+          "n": 30,
+          "mean": 0.7752833333333333,
+          "low": 0.7550198768734373,
+          "high": 0.7955467897932293
+        },
+        "forfeit_rate": {
+          "n": 30,
+          "mean": 0.18513316666666665,
+          "low": 0.18134460919820364,
+          "high": 0.18892172413512967
+        },
+        "cascade_rounds": {
+          "n": 30,
+          "mean": 2.455,
+          "low": 2.368069097855415,
+          "high": 2.541930902144585
+        },
+        "top_3_rate": {
+          "n": 30,
+          "mean": 0.7488551666666666,
+          "low": 0.7432509976713905,
+          "high": 0.7544593356619428
+        },
+        "never_allotted_rate": {
+          "n": 30,
+          "mean": 0.003,
+          "low": 0.0014546923343339395,
+          "high": 0.004545307665666061
+        },
+        "top_decile_win_share": {
+          "n": 30,
+          "mean": 0.1669019991894533,
+          "low": 0.16353086621312998,
+          "high": 0.17027313216577664
+        },
+        "gaming_success": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "gaming_final_credit": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "allocation_rate": {
+          "n": 30,
+          "mean": 0.3161333333333333,
+          "low": 0.30588458875165153,
+          "high": 0.3263820779150151
+        },
+        "confirm_rate": {
+          "n": 30,
+          "mean": 0.81488,
+          "low": 0.8110917196860322,
+          "high": 0.8186682803139679
+        },
+        "jain_index": {
+          "n": 30,
+          "mean": 0.8779833333333333,
+          "low": 0.8694512653772968,
+          "high": 0.8865154012893699
+        },
+        "average_rank": {
+          "n": 30,
+          "mean": 2.5848066666666667,
+          "low": 2.5574281644051045,
+          "high": 2.612185168928229
+        },
+        "top_1_rate": {
+          "n": 30,
+          "mean": 0.433,
+          "low": 0.42706219055987343,
+          "high": 0.43893780944012656
+        },
+        "max_losing_streak": {
+          "n": 30,
+          "mean": 18.833333333333332,
+          "low": 18.220287071912157,
+          "high": 19.446379594754507
+        },
+        "band_0_2": {
+          "n": 30,
+          "mean": 0.19397,
+          "low": 0.18593695654548636,
+          "high": 0.20200304345451364
+        },
+        "band_3_5": {
+          "n": 30,
+          "mean": 0.26842333333333335,
+          "low": 0.26068604744966917,
+          "high": 0.2761606192169975
+        },
+        "band_6_10": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "solo_success": {
+          "n": 30,
+          "mean": 0.36585666666666666,
+          "low": 0.3519892667262794,
+          "high": 0.37972406660705393
+        },
+        "group_success": {
+          "n": 30,
+          "mean": 0.14710666666666666,
+          "low": 0.14223566754177722,
+          "high": 0.1519776657915561
+        }
+      }
+    },
+    {
+      "scenario": "S8",
+      "case": "AT_MOST:large",
+      "policy": "credit_weighted",
+      "metrics": {
+        "non_applicant_rate": {
+          "n": 30,
+          "mean": 0.0013775,
+          "low": -0.0005820572514305745,
+          "high": 0.0033370572514305743
+        },
+        "empty_room_rate": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "bed_utilization": {
+          "n": 30,
+          "mean": 0.43621666666666664,
+          "low": 0.4273595197692772,
+          "high": 0.44507381356405606
+        },
+        "forfeit_rate": {
+          "n": 30,
+          "mean": 0.1997685,
+          "low": 0.19496647392399968,
+          "high": 0.2045705260760003
+        },
+        "cascade_rounds": {
+          "n": 30,
+          "mean": 2.06,
+          "low": 1.9789287798390114,
+          "high": 2.1410712201609887
+        },
+        "top_3_rate": {
+          "n": 30,
+          "mean": 0.8449915,
+          "low": 0.8394742275465549,
+          "high": 0.8505087724534451
+        },
+        "never_allotted_rate": {
+          "n": 30,
+          "mean": 0.03944444444444445,
+          "low": 0.03393511081463116,
+          "high": 0.04495377807425774
+        },
+        "top_decile_win_share": {
+          "n": 30,
+          "mean": 0.196475086564523,
+          "low": 0.19345118374069672,
+          "high": 0.19949898938834928
+        },
+        "gaming_success": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "gaming_final_credit": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "allocation_rate": {
+          "n": 30,
+          "mean": 0.16285666666666668,
+          "low": 0.15925499163847107,
+          "high": 0.1664583416948623
+        },
+        "confirm_rate": {
+          "n": 30,
+          "mean": 0.80023,
+          "low": 0.7954320265001315,
+          "high": 0.8050279734998685
+        },
+        "jain_index": {
+          "n": 30,
+          "mean": 0.78494,
+          "low": 0.7771611423220677,
+          "high": 0.7927188576779323
+        },
+        "average_rank": {
+          "n": 30,
+          "mean": 2.0747033333333333,
+          "low": 2.0558197435499967,
+          "high": 2.09358692311667
+        },
+        "top_1_rate": {
+          "n": 30,
+          "mean": 0.49840333333333336,
+          "low": 0.4915286694105731,
+          "high": 0.5052779972560937
+        },
+        "max_losing_streak": {
+          "n": 30,
+          "mean": 20,
+          "low": 20.0,
+          "high": 20.0
+        },
+        "band_0_2": {
+          "n": 30,
+          "mean": 0.09512,
+          "low": 0.08964435747667629,
+          "high": 0.1005956425233237
+        },
+        "band_3_5": {
+          "n": 30,
+          "mean": 0.14800666666666668,
+          "low": 0.1448044158422466,
+          "high": 0.15120891749108675
+        },
+        "band_6_10": {
+          "n": 30,
+          "mean": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "solo_success": {
+          "n": 30,
+          "mean": 0.17672,
+          "low": 0.17237525112610946,
+          "high": 0.1810647488738905
+        },
+        "group_success": {
+          "n": 30,
+          "mean": 0.11293,
+          "low": 0.10955139268232776,
+          "high": 0.11630860731767224
+        }
+      }
+    }
+  ],
+  "paired_jain_vs_random": {
+    "credit_weighted": {
+      "n": 30,
+      "mean": 0.009216666666666666,
+      "low": 0.006597988923253961,
+      "high": 0.011835344410079371
+    },
+    "min_credit": {
+      "n": 30,
+      "mean": 0.011500000000000007,
+      "low": 0.00871373130527781,
+      "high": 0.014286268694722203
+    },
+    "max_credit": {
+      "n": 30,
+      "mean": 0.008969999999999988,
+      "low": 0.006384990167350683,
+      "high": 0.011555009832649295
+    },
+    "static_priority": {
+      "n": 30,
+      "mean": -0.15688333333333335,
+      "low": -0.17029441767759712,
+      "high": -0.14347224898906957
+    },
+    "fcfs": {
+      "n": 30,
+      "mean": -0.11748333333333334,
+      "low": -0.12925002241913908,
+      "high": -0.10571664424752761
+    }
+  }
+}

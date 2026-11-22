@@ -16,7 +16,7 @@ from app.allocator.core import (
     assign_in_order,
     clamp_credits,
 )
-from app.fairness.engine import DEFAULT_POLICY, delta_for_outcome
+from app.fairness.engine import delta_for_outcome
 from .behaviour import simulate_confirmations
 from .generators import (
     SimCycleInput,
@@ -51,7 +51,17 @@ def _build_core_inputs(
 
     rng = random.Random(seed)
     arrival_ids = [g.group_id for g in cycle_input.groups]
-    rng.shuffle(arrival_ids)
+    group_map = {g.group_id: g for g in cycle_input.groups}
+    if policy_name == "fcfs":
+        arrival_ids.sort(
+            key=lambda gid: max(student_map[s].arrival_latency for s in group_map[gid].member_ids)
+            + rng.uniform(0, 0.2)
+        )
+    elif policy_name == "static_priority":
+        group_map = {g.group_id: g for g in cycle_input.groups}
+        arrival_ids.sort(key=lambda gid: min(group_map[gid].member_ids))
+    else:
+        rng.shuffle(arrival_ids)
     arrival_order = {gid: idx for idx, gid in enumerate(arrival_ids)}
 
     rooms_dict: Dict[str, RoomIn] = {
@@ -67,17 +77,29 @@ def _build_core_inputs(
 
     apps_in: List[AppIn] = []
     for g in cycle_input.groups:
+        if not cycle_input.applications.get(g.group_id):
+            continue  # Production rejects submissions with no ranked choices.
         w = policy_fn(g, student_map, arrival_order)
         apps_in.append(
             AppIn(
                 id=g.group_id,
-                tier=0 if policy_name in ("credit_weighted", "min_credit", "max_credit") and g.tier == 0 else (g.tier if policy_name != "random" else 1),
+                eligible_hostel_ids=[g.hostel_id],
+                tier=(
+                    0
+                    if policy_name in ("credit_weighted", "min_credit", "max_credit")
+                    and g.tier == 0
+                    else (g.tier if policy_name != "random" else 1)
+                ),
                 group_size=len(g.member_ids),
                 choices=cycle_input.applications.get(g.group_id, []),
                 fallback=cycle_input.fallbacks.get(g.group_id, "NONE"),
                 weight=max(1e-6, float(w)),
                 reinsert=False,
-                order_index=arrival_order[g.group_id] if policy_name == "fcfs" else None,
+                order_index=(
+                    arrival_order[g.group_id]
+                    if policy_name in ("fcfs", "static_priority")
+                    else None
+                ),
             )
         )
 
@@ -96,7 +118,7 @@ def allocate_detailed(
     apps_in, rooms_dict, free_room_ids, policy_obj, seed_bytes = _build_core_inputs(
         cycle_input, policy_name, seed, fill_rule=fill_rule
     )
-    if policy_name == "fcfs":
+    if policy_name in ("fcfs", "static_priority"):
         result = assign_in_order(apps_in, rooms_dict, free_room_ids, policy_obj)
     else:
         result = core_allocate(apps_in, rooms_dict, free_room_ids, seed_bytes, policy_obj)
@@ -129,7 +151,9 @@ def run_simulation(
       Round-1 allocate -> HELD accept/decline (NO payment) -> Cascade rounds via assign_in_order
       -> Credit settlement via canonical engine.delta_for_outcome (clamped to [C_MIN, C_MAX]).
     """
-    cfg = {**DEFAULT_POLICY, **(policy_cfg or {})}
+    from app.fairness.engine import get_policy
+
+    cfg = get_policy(policy_cfg or {})
     fill_rule = cfg.get("fill_rule", "EXACT")
     c_min = int(cfg.get("c_min", 0))
     c_max = int(cfg.get("c_max", 10))
@@ -146,6 +170,7 @@ def run_simulation(
     forfeited: Set[str] = set()
     n_round1_held = len(result.allotments)
     n_declined = 0
+    n_offers = 0
     n_cascade_confirmed = 0
 
     # Track Round-1 order_index onto apps so cascade preserves Round-1 order strictly
@@ -161,8 +186,15 @@ def run_simulation(
 
     round_no = 1
     while current_holds:
+        n_offers += len(current_holds)
         held_map = {a.app_id: a.room_id for a in current_holds}
-        outcomes = simulate_confirmations(held_map, cycle_input.groups, p_confirm, seed + round_no * 101)
+        outcomes = simulate_confirmations(
+            held_map, cycle_input.groups, p_confirm, seed + round_no * 101
+        )
+        gamers = set(cfg.get("gaming_student_ids", []))
+        for group in cycle_input.groups:
+            if group.group_id in outcomes and gamers.intersection(group.member_ids):
+                outcomes[group.group_id] = "DECLINED"
         for a_out in current_holds:
             if outcomes.get(a_out.app_id) == "CONFIRMED":
                 confirmed[a_out.app_id] = {
@@ -220,17 +252,34 @@ def run_simulation(
 
         group_outcomes.append({"group_size": len(g.member_ids), "got_room": got_room})
         delta, _ = delta_for_outcome(cfg, outcome, rank_obtained, n_choices)
+        if gid not in app_lookup:
+            delta = 0
 
         for idx, sid in enumerate(g.member_ids):
             st = student_map[sid]
-            student_cycle_records.append({
-                "student_id": sid,
-                "credits": initial_credits[idx],
-                "got_room": got_room,
-                "group_size": len(g.member_ids),
-            })
+            student_cycle_records.append(
+                {
+                    "student_id": sid,
+                    "credits": initial_credits[idx],
+                    "got_room": got_room,
+                    "group_size": len(g.member_ids),
+                    "applied": gid in app_lookup,
+                }
+            )
             st.credit_balance = clamp_credits(st.credit_balance + delta, c_min, c_max)
 
+    used = [info["room_id"] for info in confirmed.values()]
+    assert len(used) == len(set(used)), "Duplicate room allocation"
+    group_map = {g.group_id: g for g in cycle_input.groups}
+    for gid, info in confirmed.items():
+        group, room = group_map[gid], rooms_dict[info["room_id"]]
+        assert room.hostel_id == group.hostel_id, "Hostel scope violation"
+        assert (
+            len(group.member_ids) == room.capacity
+            if fill_rule == "EXACT"
+            else len(group.member_ids) <= room.capacity
+        )
+    assert all(c_min <= s.credit_balance <= c_max for s in cycle_input.students)
     n_confirmed = len(confirmed)
     gvs = group_vs_solo_success(group_outcomes)
 
@@ -239,13 +288,21 @@ def run_simulation(
         "policy": policy_name,
         "seed": seed,
         "n_groups": len(cycle_input.groups),
+        "n_applications": len(app_lookup),
+        "non_applicant_rate": 1 - len(app_lookup) / max(len(cycle_input.groups), 1),
+        "empty_room_rate": len(free_rooms) / max(len(rooms_dict), 1),
+        "bed_utilization": sum(len(group_map[gid].member_ids) for gid in confirmed)
+        / max(sum(r.capacity for r in rooms_dict.values()), 1),
+        "forfeit_rate": n_declined / max(n_offers, 1),
+        "cascade_rounds": round_no - 1,
+        "top_3_rate": top_k_rate(confirmed_list, k=3),
         "n_round1_held": n_round1_held,
         "n_allocated": n_confirmed,
         "n_confirmed": n_confirmed,
         "n_cascade_confirmed": n_cascade_confirmed,
         "n_declined": n_declined,
         "allocation_rate": round(n_confirmed / max(len(cycle_input.groups), 1), 4),
-        "confirm_rate": round(n_confirmed / max(n_round1_held + n_cascade_confirmed, 1), 4),
+        "confirm_rate": round(n_confirmed / max(n_offers, 1), 4),
         "average_rank": round(average_rank(confirmed_list), 4),
         "top_1_rate": round(top_k_rate(confirmed_list, k=1), 4),
         "solo_success": round(gvs["solo"], 4),
@@ -260,7 +317,7 @@ def simulate_multi_cycle(
     seed: int,
 ) -> dict:
     """Run multiple sequential cycles for one seed with persistent cohorts and credit carry-over."""
-    n_students = int(cfg.get("n_students", 200))
+    n_students = int(cfg.get("n_students", 300))
     n_beds = int(cfg.get("n_beds", 100))
     n_cycles = int(cfg.get("cycles", 20))
     c_init = int(cfg.get("c_init", 3))
@@ -278,7 +335,24 @@ def simulate_multi_cycle(
         p_tier0=float(cfg.get("p_tier0", 0.03)),
         skew_credits=bool(cfg.get("skew_credits", False)),
     )
-    rooms = generate_rooms(n_beds, seed=seed)
+    rooms = generate_rooms(n_beds, seed=seed, room_mix=cfg.get("room_mix"))
+    cfg = dict(cfg)
+    gaming_rng = random.Random(seed + 991)
+    cfg["gaming_student_ids"] = gaming_rng.sample(
+        [s.student_id for s in students],
+        int(n_students * cfg.get("gaming_fraction", 0)),
+    )
+    extra_metrics = {
+        key: []
+        for key in [
+            "non_applicant_rate",
+            "empty_room_rate",
+            "bed_utilization",
+            "forfeit_rate",
+            "cascade_rounds",
+            "top_3_rate",
+        ]
+    }
 
     per_student_got: Dict[str, List[bool]] = {s.student_id: [] for s in students}
     all_student_records = []
@@ -294,6 +368,7 @@ def simulate_multi_cycle(
             p_group=float(cfg.get("p_group", 0.4)),
             max_group_size=int(cfg.get("max_group_size", 4)),
             seed=cycle_seed,
+            target_group_share=cfg.get("group_share"),
         )
         ci = generate_cycle_input(
             students,
@@ -302,6 +377,7 @@ def simulate_multi_cycle(
             cycle_id=f"c{c_idx:02d}",
             seed=cycle_seed,
             fill_rule=str(cfg.get("fill_rule", "EXACT")),
+            zipf_s=float(cfg.get("zipf_s", 1.0)),
         )
         res = run_simulation(
             ci,
@@ -310,6 +386,8 @@ def simulate_multi_cycle(
             p_confirm=float(cfg.get("p_confirm", 0.85)),
             policy_cfg=cfg,
         )
+        for key in extra_metrics:
+            extra_metrics[key].append(res[key])
         cycle_alloc_rates.append(res["allocation_rate"])
         cycle_confirm_rates.append(res["confirm_rate"])
         if res["average_rank"] > 0:
@@ -321,7 +399,10 @@ def simulate_multi_cycle(
             all_student_records.append(rec)
 
         if do_carry_over and c_idx < n_cycles - 1:
+            applied = {r["student_id"] for r in res["student_records"] if r["applied"]}
             for s in students:
+                if s.student_id not in applied:
+                    continue
                 s.credit_balance = clamp_credits(
                     apply_carry_over(s.credit_balance, c_init, carry_factor),
                     c_min,
@@ -329,15 +410,28 @@ def simulate_multi_cycle(
                 )
 
     per_student_rates = [
-        sum(1.0 for v in hist if v) / len(hist)
-        for hist in per_student_got.values()
-        if hist
+        sum(1.0 for v in hist if v) / len(hist) for hist in per_student_got.values() if hist
     ]
     bands = success_by_credit_band(all_student_records)
     gvs = group_vs_solo_success(all_student_records)
     max_streak = max((longest_losing_streak(h) for h in per_student_got.values()), default=0)
 
     return {
+        **{k: round(sum(v) / len(v), 6) for k, v in extra_metrics.items()},
+        "never_allotted_rate": sum(not any(h) for h in per_student_got.values())
+        / max(n_students, 1),
+        "top_decile_win_share": sum(
+            sorted([sum(h) for h in per_student_got.values()], reverse=True)[
+                : max(1, n_students // 10)
+            ]
+        )
+        / max(sum(sum(h) for h in per_student_got.values()), 1),
+        "gaming_success": sum(sum(per_student_got[s]) for s in cfg["gaming_student_ids"])
+        / max(len(cfg["gaming_student_ids"]) * n_cycles, 1),
+        "gaming_final_credit": sum(
+            s.credit_balance for s in students if s.student_id in cfg["gaming_student_ids"]
+        )
+        / max(len(cfg["gaming_student_ids"]), 1),
         "policy": policy_name,
         "seed": seed,
         "cycles": n_cycles,
