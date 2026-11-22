@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-from typing import Optional
 
 from fastapi import APIRouter, Depends, Header
 from fastapi.responses import JSONResponse
@@ -65,7 +64,7 @@ async def invite_member(
 @router.post("/invites/{membership_id}/accept")
 async def accept_invite(
     membership_id: str,
-    idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
+    idempotency_key: str | None = Header(None, alias="Idempotency-Key"),
     user=Depends(get_current_user),
     db=Depends(get_db),
 ):
@@ -77,14 +76,21 @@ async def accept_invite(
             return JSONResponse(content=cached["response"], status_code=cached["status_code"])
     result = _serialize(await group_service.accept_invite(db, membership_id, uid))
     if idempotency_key:
-        await store_idempotency(db, uid, idempotency_key, req_hash, json.loads(json.dumps(result, default=str)), 200)
+        await store_idempotency(
+            db,
+            uid,
+            idempotency_key,
+            req_hash,
+            json.loads(json.dumps(result, default=str)),
+            200,
+        )
     return result
 
 
 @router.post("/invites/{membership_id}/decline")
 async def decline_invite(
     membership_id: str,
-    idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
+    idempotency_key: str | None = Header(None, alias="Idempotency-Key"),
     user=Depends(get_current_user),
     db=Depends(get_db),
 ):
@@ -122,7 +128,7 @@ async def disband_group(group_id: str, user=Depends(get_current_user), db=Depend
 async def save_application(
     group_id: str,
     body: dict,
-    if_match: Optional[str] = Header(None, alias="If-Match"),
+    if_match: str | None = Header(None, alias="If-Match"),
     user=Depends(get_current_user),
     db=Depends(get_db),
 ):
@@ -143,7 +149,7 @@ async def save_application(
 async def submit_application(
     group_id: str,
     body: dict | None = None,
-    idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
+    idempotency_key: str | None = Header(None, alias="Idempotency-Key"),
     user=Depends(get_current_user),
     db=Depends(get_db),
 ):
@@ -153,22 +159,33 @@ async def submit_application(
         grp = await group_service._get_group_or_404(db, group_id)
         cycle_id = grp["cycle_id"]
     uid = str(user["_id"])
-    req_hash = _hash_body({"op": "submit_app", "group_id": group_id, "cycle_id": cycle_id, "body": body})
+    req_hash = _hash_body(
+        {"op": "submit_app", "group_id": group_id, "cycle_id": cycle_id, "body": body}
+    )
     if idempotency_key:
         cached = await check_idempotency(db, uid, idempotency_key, req_hash)
         if cached:
             return JSONResponse(content=cached["response"], status_code=cached["status_code"])
 
-    app = _serialize(await group_service.submit_application(
-        db,
-        group_id,
-        cycle_id,
-        uid,
-        ranked_choices=body.get("ranked_choices"),
-        fallback=body.get("fallback"),
-    ))
+    app = _serialize(
+        await group_service.submit_application(
+            db,
+            group_id,
+            cycle_id,
+            uid,
+            ranked_choices=body.get("ranked_choices"),
+            fallback=body.get("fallback"),
+        )
+    )
     if idempotency_key:
-        await store_idempotency(db, uid, idempotency_key, req_hash, json.loads(json.dumps(app, default=str)), 200)
+        await store_idempotency(
+            db,
+            uid,
+            idempotency_key,
+            req_hash,
+            json.loads(json.dumps(app, default=str)),
+            200,
+        )
     return app
 
 
@@ -176,7 +193,7 @@ async def submit_application(
 async def withdraw_application(
     group_id: str,
     body: dict | None = None,
-    idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
+    idempotency_key: str | None = Header(None, alias="Idempotency-Key"),
     user=Depends(get_current_user),
     db=Depends(get_db),
 ):
@@ -206,12 +223,23 @@ async def get_application(
     user=Depends(get_current_user),
     db=Depends(get_db),
 ):
-    from app.repositories.core_repos import get_application_by_group, find_membership_by_user_group
+    from app.repositories.core_repos import (
+        find_membership_by_user_group,
+        get_application_by_group,
+    )
+
     grp = await group_service._get_group_or_404(db, group_id)
     ms = await find_membership_by_user_group(db, group_id, str(user["_id"]))
     if user.get("role") == "STUDENT" and (not ms or ms["status"] != "ACCEPTED"):
         raise NotFoundError("Application not found")
-    cid = cycle_id or grp["cycle_id"]
+    if user.get("role") != "STUDENT":
+        from app.core.scope import assert_staff_scope
+
+        cycle = await group_service._get_cycle(db, grp["cycle_id"])
+        assert_staff_scope(user, cycle["hostel_id"])
+    if cycle_id and cycle_id != grp["cycle_id"]:
+        raise NotFoundError("Application not found")
+    cid = grp["cycle_id"]
     app = await get_application_by_group(db, cid, group_id)
     if not app:
         raise NotFoundError("Application not found")

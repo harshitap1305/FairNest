@@ -4,10 +4,11 @@ from __future__ import annotations
 
 from bson import ObjectId
 from fastapi import APIRouter, Depends, Query
+from fastapi.responses import ORJSONResponse
 from pymongo.errors import DuplicateKeyError
 
 from app.allocator.core import _room_sort_key
-from app.api.deps import get_client, get_current_user, get_db, current_warden
+from app.api.deps import current_warden, get_client, get_current_user, get_db
 from app.core.errors import ConflictError, NotFoundError, ValidationError
 from app.core.scope import (
     assert_staff_scope,
@@ -93,13 +94,15 @@ async def list_cycle_floors(
         invs = by_floor.get(fno, [])
         capacities = sorted({i["capacity"] for i in invs if i.get("status") != "BLOCKED"})
         available_count = sum(1 for i in invs if i.get("status") == "AVAILABLE")
-        result.append({
-            **f,
-            "_id": str(f["_id"]),
-            "total_rooms": len(invs),
-            "available_rooms": available_count,
-            "capacities": capacities,
-        })
+        result.append(
+            {
+                **f,
+                "_id": str(f["_id"]),
+                "total_rooms": len(invs),
+                "available_rooms": available_count,
+                "capacities": capacities,
+            }
+        )
     return result
 
 
@@ -129,7 +132,9 @@ async def list_cycle_rooms(
         filters["status"] = status
 
     inventory = await cat_repo.list_inventory(db, cycle_id, **filters)
-    room_obj_ids = [ObjectId(inv["room_id"]) for inv in inventory if ObjectId.is_valid(inv["room_id"])]
+    room_obj_ids = [
+        ObjectId(inv["room_id"]) for inv in inventory if ObjectId.is_valid(inv["room_id"])
+    ]
     room_docs = {}
     if room_obj_ids:
         cursor = db["rooms"].find({"_id": {"$in": room_obj_ids}})
@@ -139,17 +144,19 @@ async def list_cycle_rooms(
     result = []
     for inv in inventory:
         room = room_docs.get(inv["room_id"])
-        result.append({
-            "room_id": inv["room_id"],
-            "room_no": room.get("room_no", "") if room else "",
-            "floor_no": inv["floor_no"],
-            "hostel_id": inv["hostel_id"],
-            "capacity": inv["capacity"],
-            "status": inv["status"],
-            "features": room.get("features", []) if room else [],
-        })
+        result.append(
+            {
+                "room_id": inv["room_id"],
+                "room_no": room.get("room_no", "") if room else "",
+                "floor_no": inv["floor_no"],
+                "hostel_id": inv["hostel_id"],
+                "capacity": inv["capacity"],
+                "status": inv["status"],
+                "features": room.get("features", []) if room else [],
+            }
+        )
     result.sort(key=lambda r: (r.get("floor_no", 0), _room_sort_key(r.get("room_no", ""))))
-    return result
+    return ORJSONResponse(result)
 
 
 @router.get("/cycles/{cycle_id}/availability-summary")
@@ -163,38 +170,48 @@ async def availability_summary(cycle_id: str, user=Depends(get_current_user), db
 
 # ── Admin / Warden room management ────────────────────────────────────────────
 
+
 @router.post("/admin/hostels")
 async def create_hostel(body: dict, user=Depends(current_warden), db=Depends(get_db)):
     if user.get("role") not in ("ADMIN", "SUPER_ADMIN"):
         from app.core.errors import ForbiddenError
+
         raise ForbiddenError("Only ADMIN or SUPER_ADMIN can create hostels")
     try:
-        hostel_id = await cat_repo.create_hostel(db, {
-            "name": body["name"],
-            "code": body["code"].upper(),
-            "allowed_gender": body.get("allowed_gender", "ANY"),
-            "allowed_years": body.get("allowed_years", []),
-            "active": True,
-        })
+        hostel_id = await cat_repo.create_hostel(
+            db,
+            {
+                "name": body["name"],
+                "code": body["code"].upper(),
+                "allowed_gender": body.get("allowed_gender", "ANY"),
+                "allowed_years": body.get("allowed_years", []),
+                "active": True,
+            },
+        )
     except DuplicateKeyError:
         raise ConflictError("Hostel code already exists", code="HOSTEL_CODE_EXISTS")
     return {"id": hostel_id, "_id": hostel_id}
 
 
 @router.post("/admin/hostels/{hostel_id}/floors")
-async def create_floor(hostel_id: str, body: dict, user=Depends(current_warden), db=Depends(get_db)):
+async def create_floor(
+    hostel_id: str, body: dict, user=Depends(current_warden), db=Depends(get_db)
+):
     assert_staff_scope(user, hostel_id)
     hostel = await cat_repo.get_hostel(db, hostel_id)
     if not hostel:
         raise NotFoundError("Hostel not found")
     try:
         floor_no = int(body["floor_no"])
-        floor_id = await cat_repo.create_floor(db, {
-            "hostel_id": hostel_id,
-            "floor_no": floor_no,
-            "label": body.get("label") or f"Floor {floor_no}",
-            "active": True,
-        })
+        floor_id = await cat_repo.create_floor(
+            db,
+            {
+                "hostel_id": hostel_id,
+                "floor_no": floor_no,
+                "label": body.get("label") or f"Floor {floor_no}",
+                "active": True,
+            },
+        )
     except DuplicateKeyError:
         raise ConflictError("Floor already exists in this hostel", code="FLOOR_ALREADY_EXISTS")
     return {"id": floor_id, "_id": floor_id}
@@ -254,33 +271,45 @@ async def create_rooms_from_list(
 
     created_ids: list[str] = []
     if to_create:
+
         async def _tx(session):
             ids: list[str] = []
             try:
                 for room in to_create:
-                    rid = await cat_repo.create_room(db, {
-                        "hostel_id": floor["hostel_id"],
-                        "floor_id": floor_id,
-                        "floor_no": floor["floor_no"],
-                        "room_no": room["room_no"],
-                        "capacity": room["capacity"],
-                        "features": features,
-                        "status": "ACTIVE",
-                    }, session=session)
+                    rid = await cat_repo.create_room(
+                        db,
+                        {
+                            "hostel_id": floor["hostel_id"],
+                            "floor_id": floor_id,
+                            "floor_no": floor["floor_no"],
+                            "room_no": room["room_no"],
+                            "capacity": room["capacity"],
+                            "features": features,
+                            "status": "ACTIVE",
+                        },
+                        session=session,
+                    )
                     ids.append(rid)
             except DuplicateKeyError:
                 raise ConflictError("Duplicate room number in hostel", code="ROOMS_ALREADY_EXIST")
-            await repo.create_audit_log(db, {
-                "actor_id": str(user["_id"]),
-                "role": user["role"],
-                "action": "CREATE_ROOMS_FROM_LIST",
-                "target_type": "floor",
-                "target_id": floor_id,
-                "before": None,
-                "after": {"count": len(ids), "rooms": [r["room_no"] for r in to_create]},
-                "request_id": "",
-                "ip": "",
-            }, session=session)
+            await repo.create_audit_log(
+                db,
+                {
+                    "actor_id": str(user["_id"]),
+                    "role": user["role"],
+                    "action": "CREATE_ROOMS_FROM_LIST",
+                    "target_type": "floor",
+                    "target_id": floor_id,
+                    "before": None,
+                    "after": {
+                        "count": len(ids),
+                        "rooms": [r["room_no"] for r in to_create],
+                    },
+                    "request_id": "",
+                    "ip": "",
+                },
+                session=session,
+            )
             return ids
 
         async with client.start_session() as session:
@@ -296,7 +325,9 @@ async def create_rooms_from_list(
 
 
 @router.post("/admin/floors/{floor_id}/rooms/bulk")
-async def bulk_create_rooms(floor_id: str, body: dict, user=Depends(current_warden), db=Depends(get_db)):
+async def bulk_create_rooms(
+    floor_id: str, body: dict, user=Depends(current_warden), db=Depends(get_db)
+):
     floor = await cat_repo.get_floor(db, floor_id)
     if not floor:
         raise NotFoundError("Floor not found")
@@ -313,15 +344,18 @@ async def bulk_create_rooms(floor_id: str, body: dict, user=Depends(current_ward
         room_no = str(n)
         existing = await cat_repo.get_room_by_hostel_no(db, floor["hostel_id"], room_no)
         if not existing:
-            rid = await cat_repo.create_room(db, {
-                "hostel_id": floor["hostel_id"],
-                "floor_id": floor_id,
-                "floor_no": floor["floor_no"],
-                "room_no": room_no,
-                "capacity": capacity,
-                "features": features,
-                "status": "ACTIVE",
-            })
+            rid = await cat_repo.create_room(
+                db,
+                {
+                    "hostel_id": floor["hostel_id"],
+                    "floor_id": floor_id,
+                    "floor_no": floor["floor_no"],
+                    "room_no": room_no,
+                    "capacity": capacity,
+                    "features": features,
+                    "status": "ACTIVE",
+                },
+            )
             created.append(rid)
     return {"created": len(created)}
 
@@ -348,11 +382,13 @@ async def update_room(room_id: str, body: dict, user=Depends(current_warden), db
 
     # Guard against altering rooms with active HELD/CONFIRMED allotments
     if update.get("status") == "MAINTENANCE":
-        live_busy = await db["room_inventory"].find_one({
-            "room_id": room_id,
-            "is_live": True,
-            "status": {"$in": ["HELD", "CONFIRMED"]},
-        })
+        live_busy = await db["room_inventory"].find_one(
+            {
+                "room_id": room_id,
+                "is_live": True,
+                "status": {"$in": ["HELD", "CONFIRMED"]},
+            }
+        )
         if live_busy:
             raise ConflictError(
                 "Room has an active HELD or CONFIRMED allotment; revoke allotment before setting maintenance",
@@ -369,15 +405,18 @@ async def update_room(room_id: str, body: dict, user=Depends(current_warden), db
         )
 
     await cat_repo.update_room(db, room_id, update)
-    await repo.create_audit_log(db, {
-        "actor_id": str(user["_id"]),
-        "role": user["role"],
-        "action": "UPDATE_ROOM",
-        "target_type": "room",
-        "target_id": room_id,
-        "before": {"status": room.get("status"), "capacity": room.get("capacity")},
-        "after": update,
-        "request_id": "",
-        "ip": "",
-    })
+    await repo.create_audit_log(
+        db,
+        {
+            "actor_id": str(user["_id"]),
+            "role": user["role"],
+            "action": "UPDATE_ROOM",
+            "target_type": "room",
+            "target_id": room_id,
+            "before": {"status": room.get("status"), "capacity": room.get("capacity")},
+            "after": update,
+            "request_id": "",
+            "ip": "",
+        },
+    )
     return {"message": "Room updated"}

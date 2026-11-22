@@ -4,10 +4,20 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends
 
-from app.api.deps import get_db, get_current_user, current_admin, current_auditor, get_client
+from app.api.deps import (
+    current_admin,
+    current_auditor,
+    get_client,
+    get_current_user,
+    get_db,
+)
 from app.core.config import get_settings
-from app.core.errors import ConflictError, NotFoundError, ValidationError
-from app.core.scope import assert_staff_scope, assert_student_scope, filter_hostel_ids_for_user
+from app.core.errors import NotFoundError, ValidationError
+from app.core.scope import (
+    assert_staff_scope,
+    assert_student_scope,
+    filter_hostel_ids_for_user,
+)
 from app.repositories import catalogue as cat_repo
 from app.repositories import core_repos as repo
 from app.services import allocation_service, allotment_service, cycle_service
@@ -35,11 +45,13 @@ async def list_cycles(
     for c in cycles:
         counts = await cat_repo.count_inventory_by_status(db, str(c["_id"]))
         stats = await cycle_service.get_cycle_stats(db, str(c["_id"]))
-        result.append({
-            **cycle_service.serialize_cycle(c),
-            "room_counts": counts,
-            "stats": stats,
-        })
+        result.append(
+            {
+                **cycle_service.serialize_cycle(c),
+                "room_counts": counts,
+                "stats": stats,
+            }
+        )
     return result
 
 
@@ -72,35 +84,44 @@ async def create_cycle(body: dict, user=Depends(current_admin), db=Depends(get_d
         raise NotFoundError("Hostel not found")
     assert_staff_scope(user, hostel_id)
 
+    from app.models.requests import validate_cycle
+
+    body = {**body, **validate_cycle(body)}
     apply_open_at = cycle_service._parse_dt(body.get("apply_open_at"))
     apply_close_at = cycle_service._parse_dt(body.get("apply_close_at"))
     final_deadline_at = cycle_service._parse_dt(body.get("final_deadline_at"))
 
-    cycle_id = await cat_repo.create_cycle(db, {
-        "name": body["name"],
-        "academic_year": body.get("academic_year", "2026-27"),
-        "hostel_id": hostel_id,
-        "status": "DRAFT",
-        "apply_open_at": apply_open_at,
-        "apply_close_at": apply_close_at,
-        "final_deadline_at": final_deadline_at,
-        "freeze_hours": int(body.get("freeze_hours", settings.FREEZE_HOURS_DEFAULT)),
-        "policy": body.get("policy", {}),
-        "room_ids": body.get("room_ids", []),
-        "schedule_history": [],
-        "created_by": str(user["_id"]),
-    })
-    await repo.create_audit_log(db, {
-        "actor_id": str(user["_id"]),
-        "role": user["role"],
-        "action": "CREATE_CYCLE",
-        "target_type": "cycle",
-        "target_id": cycle_id,
-        "before": None,
-        "after": {"name": body["name"], "hostel_id": hostel_id},
-        "request_id": "",
-        "ip": "",
-    })
+    cycle_id = await cat_repo.create_cycle(
+        db,
+        {
+            "name": body["name"],
+            "academic_year": body.get("academic_year", "2026-27"),
+            "hostel_id": hostel_id,
+            "status": "DRAFT",
+            "apply_open_at": apply_open_at,
+            "apply_close_at": apply_close_at,
+            "final_deadline_at": final_deadline_at,
+            "freeze_hours": int(body.get("freeze_hours", settings.FREEZE_HOURS_DEFAULT)),
+            "policy": body.get("policy", {}),
+            "room_ids": body.get("room_ids", []),
+            "schedule_history": [],
+            "created_by": str(user["_id"]),
+        },
+    )
+    await repo.create_audit_log(
+        db,
+        {
+            "actor_id": str(user["_id"]),
+            "role": user["role"],
+            "action": "CREATE_CYCLE",
+            "target_type": "cycle",
+            "target_id": cycle_id,
+            "before": None,
+            "after": {"name": body["name"], "hostel_id": hostel_id},
+            "request_id": "",
+            "ip": "",
+        },
+    )
     return {"id": cycle_id, "_id": cycle_id}
 
 
@@ -114,7 +135,9 @@ async def update_cycle(cycle_id: str, body: dict, user=Depends(current_admin), d
 
 
 @router.post("/admin/cycles/{cycle_id}/schedule")
-async def schedule_cycle(cycle_id: str, body: dict, user=Depends(current_admin), db=Depends(get_db)):
+async def schedule_cycle(
+    cycle_id: str, body: dict, user=Depends(current_admin), db=Depends(get_db)
+):
     c = await cat_repo.get_cycle(db, cycle_id)
     if not c:
         raise NotFoundError("Cycle not found")
@@ -191,28 +214,7 @@ async def cancel_cycle(cycle_id: str, body: dict, user=Depends(current_admin), d
     if not cycle:
         raise NotFoundError("Cycle not found")
     assert_staff_scope(user, cycle["hostel_id"])
-    if cycle["status"] in ("ALLOCATING", "ALLOTMENT_ACTIVE", "CLOSED", "SETTLED", "CANCELLED"):
-        raise ConflictError("Cannot cancel at this stage", code="VALIDATION_ERROR")
-    await db["room_inventory"].update_many(
-        {"cycle_id": cycle_id},
-        {"$set": {"is_live": False, "status": "BLOCKED"}},
-    )
-    await cat_repo.update_cycle(db, cycle_id, {
-        "status": "CANCELLED",
-        "cancel_reason": body.get("reason", ""),
-    })
-    await repo.create_audit_log(db, {
-        "actor_id": str(user["_id"]),
-        "role": user["role"],
-        "action": "CANCEL_CYCLE",
-        "target_type": "cycle",
-        "target_id": cycle_id,
-        "before": {"status": cycle["status"]},
-        "after": {"status": "CANCELLED", "reason": body.get("reason", "")},
-        "request_id": "",
-        "ip": "",
-    })
-    return {"message": "Cycle cancelled"}
+    return await cycle_service.cancel_cycle_impl(db, cycle_id, body.get("reason", ""), user)
 
 
 @router.post("/admin/cycles/{cycle_id}/preview-allocation")

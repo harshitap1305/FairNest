@@ -6,8 +6,8 @@ from bson import ObjectId
 
 from app.core import clock as _clock
 
-
 # ─────────────────────────── hostels ─────────────────────────────────────────
+
 
 async def create_hostel(db, doc: dict) -> str:
     doc = {
@@ -42,8 +42,14 @@ async def update_hostel(db, hostel_id: str, update: dict) -> bool:
 
 # ─────────────────────────── floors ──────────────────────────────────────────
 
+
 async def create_floor(db, doc: dict) -> str:
-    doc = {**doc, "_id": ObjectId(), "created_at": _clock.now(), "updated_at": _clock.now()}
+    doc = {
+        **doc,
+        "_id": ObjectId(),
+        "created_at": _clock.now(),
+        "updated_at": _clock.now(),
+    }
     r = await db["floors"].insert_one(doc)
     return str(r.inserted_id)
 
@@ -58,8 +64,14 @@ async def list_floors_by_hostel(db, hostel_id: str) -> list[dict]:
 
 # ─────────────────────────── rooms ───────────────────────────────────────────
 
+
 async def create_room(db, doc: dict, session=None) -> str:
-    doc = {**doc, "_id": ObjectId(), "created_at": _clock.now(), "updated_at": _clock.now()}
+    doc = {
+        **doc,
+        "_id": ObjectId(),
+        "created_at": _clock.now(),
+        "updated_at": _clock.now(),
+    }
     r = await db["rooms"].insert_one(doc, session=session)
     return str(r.inserted_id)
 
@@ -83,7 +95,7 @@ async def list_rooms_by_hostel(db, hostel_id: str, status: str | None = None) ->
     q: dict = {"hostel_id": hostel_id}
     if status:
         q["status"] = status
-    return await db["rooms"].find(q).sort([("floor_no", 1), ("room_no", 1)]).to_list(length=1000)
+    return await db["rooms"].find(q).sort([("floor_no", 1), ("room_no", 1)]).to_list(length=None)
 
 
 async def update_room(db, room_id: str, update: dict) -> bool:
@@ -94,8 +106,14 @@ async def update_room(db, room_id: str, update: dict) -> bool:
 
 # ─────────────────────────── cycles ──────────────────────────────────────────
 
+
 async def create_cycle(db, doc: dict) -> str:
-    doc = {**doc, "_id": ObjectId(), "created_at": _clock.now(), "updated_at": _clock.now()}
+    doc = {
+        **doc,
+        "_id": ObjectId(),
+        "created_at": _clock.now(),
+        "updated_at": _clock.now(),
+    }
     r = await db["cycles"].insert_one(doc)
     return str(r.inserted_id)
 
@@ -104,8 +122,9 @@ async def get_cycle(db, cycle_id: str) -> dict | None:
     return await db["cycles"].find_one({"_id": ObjectId(cycle_id)})
 
 
-async def list_cycles(db, hostel_ids: list[str] | None = None,
-                      status: str | None = None) -> list[dict]:
+async def list_cycles(
+    db, hostel_ids: list[str] | None = None, status: str | None = None
+) -> list[dict]:
     q: dict = {}
     if hostel_ids is not None:
         q["hostel_id"] = {"$in": hostel_ids}
@@ -124,9 +143,14 @@ async def update_cycle(db, cycle_id: str, update: dict, session=None) -> bool:
     return r.modified_count > 0
 
 
-async def transition_cycle_status(db, cycle_id: str, from_status: str,
-                                  to_status: str, extra: dict | None = None,
-                                  session=None) -> bool:
+async def transition_cycle_status(
+    db,
+    cycle_id: str,
+    from_status: str,
+    to_status: str,
+    extra: dict | None = None,
+    session=None,
+) -> bool:
     """Atomic status transition. Returns True if the update matched."""
     set_doc: dict = {"status": to_status, "updated_at": _clock.now()}
     if extra:
@@ -140,20 +164,33 @@ async def transition_cycle_status(db, cycle_id: str, from_status: str,
 
 
 async def get_scheduled_to_open(db, now) -> list[dict]:
-    return await db["cycles"].find({
-        "status": "SCHEDULED",
-        "apply_open_at": {"$lte": now},
-    }).to_list(length=100)
+    return (
+        await db["cycles"]
+        .find(
+            {
+                "status": "SCHEDULED",
+                "apply_open_at": {"$lte": now},
+            }
+        )
+        .to_list(length=100)
+    )
 
 
 async def get_open_to_close(db, now) -> list[dict]:
-    return await db["cycles"].find({
-        "status": "APPLICATIONS_OPEN",
-        "apply_close_at": {"$lte": now},
-    }).to_list(length=100)
+    return (
+        await db["cycles"]
+        .find(
+            {
+                "status": "APPLICATIONS_OPEN",
+                "apply_close_at": {"$lte": now},
+            }
+        )
+        .to_list(length=100)
+    )
 
 
 # ─────────────────────────── room inventory ───────────────────────────────────
+
 
 async def create_inventory_docs(db, docs: list[dict], session=None) -> list[str]:
     for d in docs:
@@ -171,42 +208,73 @@ async def get_inventory(db, cycle_id: str, room_id: str) -> dict | None:
 async def list_inventory(db, cycle_id: str, **filters) -> list[dict]:
     q: dict = {"cycle_id": cycle_id}
     q.update(filters)
-    return await db["room_inventory"].find(q).to_list(length=1000)
+    return await db["room_inventory"].find(q).to_list(length=None)
 
 
-async def hold_room(db, cycle_id: str, room_id: str, allotment_id: str,
-                    session=None) -> bool:
+async def hold_room(db, cycle_id: str, room_id: str, allotment_id: str, session=None) -> bool:
     """Atomic AVAILABLE → HELD. Returns False if the room is no longer AVAILABLE."""
     r = await db["room_inventory"].update_one(
-        {"cycle_id": cycle_id, "room_id": room_id, "status": "AVAILABLE"},
-        {"$set": {"status": "HELD", "allotment_id": allotment_id, "updated_at": _clock.now()},
-         "$inc": {"version": 1}},
+        {
+            "cycle_id": cycle_id,
+            "room_id": room_id,
+            "status": "AVAILABLE",
+            "is_live": True,
+        },
+        {
+            "$set": {
+                "status": "HELD",
+                "allotment_id": allotment_id,
+                "updated_at": _clock.now(),
+            },
+            "$inc": {"version": 1},
+        },
         session=session,
     )
     return r.modified_count == 1
 
 
-async def confirm_room(db, cycle_id: str, room_id: str, allotment_id: str,
-                       session=None) -> bool:
+async def confirm_room(db, cycle_id: str, room_id: str, allotment_id: str, session=None) -> bool:
     """HELD → CONFIRMED."""
     r = await db["room_inventory"].update_one(
-        {"cycle_id": cycle_id, "room_id": room_id,
-         "status": "HELD", "allotment_id": allotment_id},
-        {"$set": {"status": "CONFIRMED", "updated_at": _clock.now()},
-         "$inc": {"version": 1}},
+        {
+            "cycle_id": cycle_id,
+            "room_id": room_id,
+            "status": "HELD",
+            "allotment_id": allotment_id,
+        },
+        {
+            "$set": {"status": "CONFIRMED", "updated_at": _clock.now()},
+            "$inc": {"version": 1},
+        },
         session=session,
     )
     return r.modified_count == 1
 
 
-async def release_room(db, cycle_id: str, room_id: str, allotment_id: str,
-                       from_status: str = "HELD", session=None) -> bool:
+async def release_room(
+    db,
+    cycle_id: str,
+    room_id: str,
+    allotment_id: str,
+    from_status: str = "HELD",
+    session=None,
+) -> bool:
     """HELD or CONFIRMED → AVAILABLE."""
     r = await db["room_inventory"].update_one(
-        {"cycle_id": cycle_id, "room_id": room_id,
-         "status": from_status, "allotment_id": allotment_id},
-        {"$set": {"status": "AVAILABLE", "allotment_id": None, "updated_at": _clock.now()},
-         "$inc": {"version": 1}},
+        {
+            "cycle_id": cycle_id,
+            "room_id": room_id,
+            "status": from_status,
+            "allotment_id": allotment_id,
+        },
+        {
+            "$set": {
+                "status": "AVAILABLE",
+                "allotment_id": None,
+                "updated_at": _clock.now(),
+            },
+            "$inc": {"version": 1},
+        },
         session=session,
     )
     return r.modified_count == 1

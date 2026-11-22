@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import os
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from bson import ObjectId
 from pymongo.errors import DuplicateKeyError
@@ -12,24 +12,25 @@ from pymongo.errors import DuplicateKeyError
 from app.core import clock as _clock
 from app.core.config import get_settings
 from app.core.errors import ConflictError, NotFoundError, ValidationError
+from app.db.transactions import transactional
 from app.fairness.engine import get_policy, group_weight
+from app.models.requests import validate_cycle
 from app.repositories import catalogue as cat_repo
 from app.repositories import core_repos as repo
-
 
 # ─────────────────────────── state machine ───────────────────────────────────
 
 _VALID_TRANSITIONS: dict[str, set[str]] = {
-    "DRAFT":               {"SCHEDULED", "APPLICATIONS_OPEN", "OPEN", "CANCELLED"},
-    "SCHEDULED":           {"APPLICATIONS_OPEN", "OPEN", "CANCELLED"},
-    "OPEN":                {"APPLICATIONS_CLOSED", "CANCELLED"},
-    "APPLICATIONS_OPEN":   {"APPLICATIONS_CLOSED", "CANCELLED"},
+    "DRAFT": {"SCHEDULED", "APPLICATIONS_OPEN", "OPEN", "CANCELLED"},
+    "SCHEDULED": {"APPLICATIONS_OPEN", "OPEN", "CANCELLED"},
+    "OPEN": {"APPLICATIONS_CLOSED", "CANCELLED"},
+    "APPLICATIONS_OPEN": {"APPLICATIONS_CLOSED", "CANCELLED"},
     "APPLICATIONS_CLOSED": {"ALLOCATING", "APPLICATIONS_OPEN", "CANCELLED"},
-    "ALLOCATING":          {"ALLOTMENT_ACTIVE", "CANCELLED"},
-    "ALLOTMENT_ACTIVE":    {"CLOSED", "CANCELLED"},
-    "CLOSED":              {"SETTLED"},
-    "SETTLED":             set(),
-    "CANCELLED":           set(),
+    "ALLOCATING": {"ALLOTMENT_ACTIVE", "CANCELLED"},
+    "ALLOTMENT_ACTIVE": {"CLOSED", "CANCELLED"},
+    "CLOSED": {"SETTLED"},
+    "SETTLED": set(),
+    "CANCELLED": set(),
 }
 
 
@@ -42,9 +43,12 @@ def _parse_dt(val) -> datetime | None:
     if val is None or val == "":
         return None
     if isinstance(val, datetime):
-        return val if val.tzinfo else val.replace(tzinfo=timezone.utc)
-    dt = datetime.fromisoformat(str(val).replace("Z", "+00:00"))
-    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+        return val if val.tzinfo else val.replace(tzinfo=UTC)
+    try:
+        dt = datetime.fromisoformat(str(val).replace("Z", "+00:00"))
+    except (TypeError, ValueError) as exc:
+        raise ValidationError("Invalid date/time") from exc
+    return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
 
 
 def serialize_cycle(doc: dict) -> dict:
@@ -65,6 +69,7 @@ def serialize_cycle(doc: dict) -> dict:
 
 
 # ─────────────────────────── shared lifecycle ops ────────────────────────────
+
 
 async def open_cycle_impl(
     db,
@@ -91,6 +96,12 @@ async def open_cycle_impl(
             code="VALIDATION_ERROR",
         )
 
+    now = _clock.now()
+    cycle["apply_open_at"] = min(cycle.get("apply_open_at") or now, now)
+    cycle["apply_close_at"] = cycle.get("apply_close_at") or (now + timedelta(hours=24))
+    validate_cycle(cycle)
+    if cycle["apply_close_at"] <= now:
+        raise ValidationError("Application close must be in the future")
     hostel_id = cycle["hostel_id"]
     selected_room_ids: list[str] = cycle.get("room_ids") or []
     rooms = await cat_repo.list_rooms_by_hostel(db, hostel_id, status="ACTIVE")
@@ -121,6 +132,18 @@ async def open_cycle_impl(
     ]
 
     async def _do(session):
+        from app.db.transactions import SessionDatabase
+        from app.services.credit_service import carry_over_for_cycle
+
+        current = await db["cycles"].find_one({"_id": cycle["_id"]}, session=session)
+        if current.get("updated_at") != cycle.get("updated_at"):
+            raise ConflictError("Cycle configuration changed", code="CONCURRENT_CHANGE")
+        moved = await cat_repo.transition_cycle_status(
+            db, cycle_id, cycle["status"], "APPLICATIONS_OPEN", session=session
+        )
+        if not moved:
+            raise ConflictError("Cycle state changed", code="CONCURRENT_CHANGE")
+        await carry_over_for_cycle(SessionDatabase(db, session), cycle)
         # Double-check room availability in txn (inv_live_room_unique enforces atomicity too)
         room_ids = [d["room_id"] for d in inventory_docs]
         existing_live = await db["room_inventory"].find_one(
@@ -142,38 +165,54 @@ async def open_cycle_impl(
 
         update_fields = {
             "status": "APPLICATIONS_OPEN",
+            "apply_close_at": cycle["apply_close_at"],
+            "apply_open_at": cycle["apply_open_at"],
             "seed_secret": seed_secret,
             "seed_commitment": seed_commitment,
-            "schedule_history": cycle.get("schedule_history", []) + [{
-                "at": now,
-                "by": actor_id,
-                "action": "OPEN",
-            }],
+            "schedule_history": cycle.get("schedule_history", [])
+            + [
+                {
+                    "at": now,
+                    "by": actor_id,
+                    "action": "OPEN",
+                }
+            ],
         }
         if not cycle.get("apply_open_at"):
             update_fields["apply_open_at"] = now
         await cat_repo.update_cycle(db, cycle_id, update_fields, session=session)
 
-        await repo.create_audit_log(db, {
-            "actor_id": actor_id,
-            "role": "ADMIN" if actor_id != "system" else "SYSTEM",
-            "action": "OPEN_CYCLE",
-            "target_type": "cycle",
-            "target_id": cycle_id,
-            "before": {"status": cycle["status"]},
-            "after": {"status": "APPLICATIONS_OPEN", "rooms_snapshotted": len(inventory_docs)},
-            "request_id": "",
-            "ip": "",
-        }, session=session)
+        await repo.create_audit_log(
+            db,
+            {
+                "actor_id": actor_id,
+                "role": "ADMIN" if actor_id != "system" else "SYSTEM",
+                "action": "OPEN_CYCLE",
+                "target_type": "cycle",
+                "target_id": cycle_id,
+                "before": {"status": cycle["status"]},
+                "after": {
+                    "status": "APPLICATIONS_OPEN",
+                    "rooms_snapshotted": len(inventory_docs),
+                },
+                "request_id": "",
+                "ip": "",
+            },
+            session=session,
+        )
 
     async with client.start_session() as session:
         await session.with_transaction(_do)
 
     # Queue in-app notification for eligible hostel students (best-effort)
-    students = await db["users"].find(
-        {"role": "STUDENT", "status": "ACTIVE", "hostel_ids": hostel_id},
-        {"_id": 1},
-    ).to_list(length=5000)
+    students = (
+        await db["users"]
+        .find(
+            {"role": "STUDENT", "status": "ACTIVE", "hostel_ids": hostel_id},
+            {"_id": 1},
+        )
+        .to_list(length=5000)
+    )
     if students:
         notif_docs = [
             {
@@ -189,7 +228,10 @@ async def open_cycle_impl(
         ]
         await db["notifications"].insert_many(notif_docs)
 
-    return {"seed_commitment": seed_commitment, "rooms_snapshotted": len(inventory_docs)}
+    return {
+        "seed_commitment": seed_commitment,
+        "rooms_snapshotted": len(inventory_docs),
+    }
 
 
 async def close_window_impl(
@@ -222,17 +264,44 @@ async def close_window_impl(
 
         # Lock active groups for this cycle
         await db["groups"].update_many(
-            {"cycle_id": cycle_id, "status": {"$in": ["FORMING", "READY", "SUBMITTED"]}},
+            {
+                "cycle_id": cycle_id,
+                "status": {"$in": ["FORMING", "READY", "SUBMITTED"]},
+            },
             {"$set": {"status": "LOCKED", "updated_at": now}},
             session=session,
         )
 
         # Snapshot credits and tier onto all SUBMITTED applications
-        apps = await db["applications"].find(
-            {"cycle_id": cycle_id, "status": "SUBMITTED"}, session=session
-        ).to_list(length=5000)
+        apps = (
+            await db["applications"]
+            .find({"cycle_id": cycle_id, "status": "SUBMITTED"}, session=session)
+            .to_list(length=5000)
+        )
 
         for app in apps:
+            memberships = (
+                await db["memberships"]
+                .find(
+                    {
+                        "group_id": app["group_id"],
+                        "status": {"$in": ["ACCEPTED", "INVITED"]},
+                    },
+                    session=session,
+                )
+                .to_list(None)
+            )
+            accepted = {m["user_id"] for m in memberships if m["status"] == "ACCEPTED"}
+            if (
+                any(m["status"] == "INVITED" for m in memberships)
+                or accepted != set(app.get("member_ids", []))
+                or len(accepted) != app.get("group_size")
+                or not 1 <= len(accepted) <= 4
+            ):
+                await db["applications"].update_one(
+                    {"_id": app["_id"]}, {"$set": {"status": "DRAFT"}}, session=session
+                )
+                continue
             member_ids = app.get("member_ids", [])
             member_credits: list[int] = []
             member_rows: list[dict] = []
@@ -242,7 +311,11 @@ async def close_window_impl(
                 c = acct["credits"] if acct else c_init
                 member_credits.append(c)
                 member_rows.append({"user_id": uid, "credits": c})
-                u = await db["users"].find_one({"_id": ObjectId(uid)}, {"accessibility_verified": 1}, session=session)
+                u = await db["users"].find_one(
+                    {"_id": ObjectId(uid)},
+                    {"accessibility_verified": 1},
+                    session=session,
+                )
                 if u and u.get("accessibility_verified"):
                     has_accessibility = True
 
@@ -255,33 +328,46 @@ async def close_window_impl(
             }
             await db["applications"].update_one(
                 {"_id": app["_id"]},
-                {"$set": {
-                    "credit_snapshot": snapshot,
-                    "weight": w,
-                    "tier": tier,
-                    "updated_at": now,
-                }},
+                {
+                    "$set": {
+                        "credit_snapshot": snapshot,
+                        "weight": w,
+                        "tier": tier,
+                        "updated_at": now,
+                    }
+                },
                 session=session,
             )
 
-        await repo.create_audit_log(db, {
-            "actor_id": actor_id,
-            "role": "ADMIN" if actor_id != "system" else "SYSTEM",
-            "action": "CLOSE_WINDOW",
-            "target_type": "cycle",
-            "target_id": cycle_id,
-            "before": {"status": "APPLICATIONS_OPEN"},
-            "after": {"status": "APPLICATIONS_CLOSED", "snapshotted_apps": len(apps)},
-            "request_id": "",
-            "ip": "",
-        }, session=session)
+        await repo.create_audit_log(
+            db,
+            {
+                "actor_id": actor_id,
+                "role": "ADMIN" if actor_id != "system" else "SYSTEM",
+                "action": "CLOSE_WINDOW",
+                "target_type": "cycle",
+                "target_id": cycle_id,
+                "before": {"status": "APPLICATIONS_OPEN"},
+                "after": {
+                    "status": "APPLICATIONS_CLOSED",
+                    "snapshotted_apps": len(apps),
+                },
+                "request_id": "",
+                "ip": "",
+            },
+            session=session,
+        )
 
-        return {"message": "Application window closed", "applications_locked": len(apps)}
+        return {
+            "message": "Application window closed",
+            "applications_locked": len(apps),
+        }
 
     async with client.start_session() as session:
         return await session.with_transaction(_do)
 
 
+@transactional
 async def schedule_cycle_impl(
     db,
     cycle_id: str,
@@ -294,7 +380,9 @@ async def schedule_cycle_impl(
     if not cycle:
         raise NotFoundError("Cycle not found")
     if cycle["status"] not in ("DRAFT", "SCHEDULED"):
-        raise ConflictError("Only DRAFT or SCHEDULED cycles can be scheduled", code="VALIDATION_ERROR")
+        raise ConflictError(
+            "Only DRAFT or SCHEDULED cycles can be scheduled", code="VALIDATION_ERROR"
+        )
 
     open_dt = _parse_dt(apply_open_at_raw)
     close_dt = _parse_dt(apply_close_at_raw)
@@ -311,25 +399,35 @@ async def schedule_cycle_impl(
             f"Application window must be at least {settings.MIN_WINDOW_MINUTES} minutes"
         )
 
-    await cat_repo.update_cycle(db, cycle_id, {
-        "status": "SCHEDULED",
-        "apply_open_at": open_dt,
-        "apply_close_at": close_dt,
-        "schedule_history": cycle.get("schedule_history", []) + [{
-            "at": now,
-            "by": actor_id,
-            "action": "SCHEDULE",
+    await cat_repo.update_cycle(
+        db,
+        cycle_id,
+        {
+            "status": "SCHEDULED",
             "apply_open_at": open_dt,
             "apply_close_at": close_dt,
-        }],
-    })
+            "schedule_history": cycle.get("schedule_history", [])
+            + [
+                {
+                    "at": now,
+                    "by": actor_id,
+                    "action": "SCHEDULE",
+                    "apply_open_at": open_dt,
+                    "apply_close_at": close_dt,
+                }
+            ],
+        },
+    )
     return serialize_cycle(await cat_repo.get_cycle(db, cycle_id))
 
 
+@transactional
 async def extend_window_impl(db, cycle_id: str, new_close_raw, reason: str, actor_id: str) -> dict:
     cycle = await cat_repo.get_cycle(db, cycle_id)
     if not cycle or cycle["status"] != "APPLICATIONS_OPEN":
-        raise ConflictError("Cycle must be APPLICATIONS_OPEN to extend", code="WINDOW_EXTEND_INVALID")
+        raise ConflictError(
+            "Cycle must be APPLICATIONS_OPEN to extend", code="WINDOW_EXTEND_INVALID"
+        )
     new_close = _parse_dt(new_close_raw)
     if not new_close:
         raise ValidationError("new_close_at required")
@@ -340,33 +438,42 @@ async def extend_window_impl(db, cycle_id: str, new_close_raw, reason: str, acto
             "New close time must be later than current close time and in the future",
             code="WINDOW_EXTEND_INVALID",
         )
-    await cat_repo.update_cycle(db, cycle_id, {
-        "apply_close_at": new_close,
-        "schedule_history": cycle.get("schedule_history", []) + [{
-            "at": now,
-            "by": actor_id,
-            "action": "EXTEND",
+    await cat_repo.update_cycle(
+        db,
+        cycle_id,
+        {
             "apply_close_at": new_close,
-            "reason": reason,
-        }],
-    })
-    await repo.create_audit_log(db, {
-        "actor_id": actor_id,
-        "role": "ADMIN",
-        "action": "EXTEND_WINDOW",
-        "target_type": "cycle",
-        "target_id": cycle_id,
-        "before": {"apply_close_at": str(current_close)},
-        "after": {"apply_close_at": str(new_close), "reason": reason},
-        "request_id": "",
-        "ip": "",
-    })
+            "schedule_history": cycle.get("schedule_history", [])
+            + [
+                {
+                    "at": now,
+                    "by": actor_id,
+                    "action": "EXTEND",
+                    "apply_close_at": new_close,
+                    "reason": reason,
+                }
+            ],
+        },
+    )
+    await repo.create_audit_log(
+        db,
+        {
+            "actor_id": actor_id,
+            "role": "ADMIN",
+            "action": "EXTEND_WINDOW",
+            "target_type": "cycle",
+            "target_id": cycle_id,
+            "before": {"apply_close_at": str(current_close)},
+            "after": {"apply_close_at": str(new_close), "reason": reason},
+            "request_id": "",
+            "ip": "",
+        },
+    )
     return serialize_cycle(await cat_repo.get_cycle(db, cycle_id))
 
 
-async def reopen_cycle_impl(
-    db, cycle_id: str, new_close_raw, reason: str, actor_id: str
-) -> dict:
+@transactional
+async def reopen_cycle_impl(db, cycle_id: str, new_close_raw, reason: str, actor_id: str) -> dict:
     """Reopen APPLICATIONS_CLOSED -> APPLICATIONS_OPEN only BEFORE allocation has run."""
     cycle = await cat_repo.get_cycle(db, cycle_id)
     if not cycle:
@@ -382,20 +489,23 @@ async def reopen_cycle_impl(
             "Allocation has already been executed — cannot reopen",
             code="REOPEN_NOT_ALLOWED",
         )
-    new_close = _parse_dt(new_close_raw)
+    new_close = _parse_dt(new_close_raw) or cycle.get("apply_close_at")
     now = _clock.now()
-    if new_close and new_close <= now:
+    if not new_close or new_close <= now:
         raise ValidationError("New apply_close_at must be in the future")
 
     update_fields: dict = {
         "status": "APPLICATIONS_OPEN",
-        "schedule_history": cycle.get("schedule_history", []) + [{
-            "at": now,
-            "by": actor_id,
-            "action": "REOPEN",
-            "apply_close_at": new_close or cycle.get("apply_close_at"),
-            "reason": reason,
-        }],
+        "schedule_history": cycle.get("schedule_history", [])
+        + [
+            {
+                "at": now,
+                "by": actor_id,
+                "action": "REOPEN",
+                "apply_close_at": new_close or cycle.get("apply_close_at"),
+                "reason": reason,
+            }
+        ],
     }
     if new_close:
         update_fields["apply_close_at"] = new_close
@@ -406,20 +516,24 @@ async def reopen_cycle_impl(
         {"cycle_id": cycle_id, "status": "LOCKED"},
         {"$set": {"status": "SUBMITTED", "updated_at": now}},
     )
-    await repo.create_audit_log(db, {
-        "actor_id": actor_id,
-        "role": "ADMIN",
-        "action": "REOPEN_CYCLE",
-        "target_type": "cycle",
-        "target_id": cycle_id,
-        "before": {"status": "APPLICATIONS_CLOSED"},
-        "after": {"status": "APPLICATIONS_OPEN", "reason": reason},
-        "request_id": "",
-        "ip": "",
-    })
+    await repo.create_audit_log(
+        db,
+        {
+            "actor_id": actor_id,
+            "role": "ADMIN",
+            "action": "REOPEN_CYCLE",
+            "target_type": "cycle",
+            "target_id": cycle_id,
+            "before": {"status": "APPLICATIONS_CLOSED"},
+            "after": {"status": "APPLICATIONS_OPEN", "reason": reason},
+            "request_id": "",
+            "ip": "",
+        },
+    )
     return serialize_cycle(await cat_repo.get_cycle(db, cycle_id))
 
 
+@transactional
 async def update_cycle_impl(db, cycle_id: str, body: dict, actor_id: str) -> dict:
     """Update cycle configuration while still DRAFT or SCHEDULED."""
     cycle = await cat_repo.get_cycle(db, cycle_id)
@@ -428,8 +542,16 @@ async def update_cycle_impl(db, cycle_id: str, body: dict, actor_id: str) -> dic
     if cycle["status"] not in ("DRAFT", "SCHEDULED"):
         raise ConflictError("Can only edit DRAFT or SCHEDULED cycles", code="VALIDATION_ERROR")
 
-    allowed = {"name", "academic_year", "freeze_hours", "policy", "room_ids",
-               "apply_open_at", "apply_close_at", "final_deadline_at"}
+    allowed = {
+        "name",
+        "academic_year",
+        "freeze_hours",
+        "policy",
+        "room_ids",
+        "apply_open_at",
+        "apply_close_at",
+        "final_deadline_at",
+    }
     update: dict = {}
     for k in allowed:
         if k in body:
@@ -439,22 +561,28 @@ async def update_cycle_impl(db, cycle_id: str, body: dict, actor_id: str) -> dic
                 update[k] = body[k]
 
     if update:
+        validated = validate_cycle({**cycle, **update})
+        update = {k: validated[k] if k in validated else v for k, v in update.items()}
         await cat_repo.update_cycle(db, cycle_id, update)
-        await repo.create_audit_log(db, {
-            "actor_id": actor_id,
-            "role": "ADMIN",
-            "action": "UPDATE_CYCLE",
-            "target_type": "cycle",
-            "target_id": cycle_id,
-            "before": {"name": cycle.get("name")},
-            "after": {k: str(v) for k, v in update.items()},
-            "request_id": "",
-            "ip": "",
-        })
+        await repo.create_audit_log(
+            db,
+            {
+                "actor_id": actor_id,
+                "role": "ADMIN",
+                "action": "UPDATE_CYCLE",
+                "target_type": "cycle",
+                "target_id": cycle_id,
+                "before": {"name": cycle.get("name")},
+                "after": {k: str(v) for k, v in update.items()},
+                "request_id": "",
+                "ip": "",
+            },
+        )
     return serialize_cycle(await cat_repo.get_cycle(db, cycle_id))
 
 
 # ─────────────────────────── cycle stats ─────────────────────────────────────
+
 
 async def get_cycle_stats(db, cycle_id: str) -> dict:
     """Return aggregate counts for a given cycle."""
@@ -477,3 +605,34 @@ async def get_cycle_stats(db, cycle_id: str) -> dict:
         "n_confirmed": n_confirmed,
         "n_held": n_held,
     }
+
+
+@transactional
+async def cancel_cycle_impl(db, cycle_id, reason, actor):
+    cycle = await cat_repo.get_cycle(db, cycle_id)
+    if not cycle:
+        raise NotFoundError("Cycle not found")
+    if cycle["status"] not in (
+        "DRAFT",
+        "SCHEDULED",
+        "APPLICATIONS_OPEN",
+        "APPLICATIONS_CLOSED",
+    ):
+        raise ConflictError("Cannot cancel at this stage", code="VALIDATION_ERROR")
+    await db["room_inventory"].update_many(
+        {"cycle_id": cycle_id}, {"$set": {"is_live": False, "status": "BLOCKED"}}
+    )
+    await cat_repo.update_cycle(db, cycle_id, {"status": "CANCELLED", "cancel_reason": reason})
+    await repo.create_audit_log(
+        db,
+        {
+            "actor_id": str(actor["_id"]),
+            "role": actor["role"],
+            "action": "CANCEL_CYCLE",
+            "target_type": "cycle",
+            "target_id": cycle_id,
+            "before": {"status": cycle["status"]},
+            "after": {"status": "CANCELLED", "reason": reason},
+        },
+    )
+    return {"message": "Cycle cancelled"}
