@@ -9,11 +9,16 @@ from pymongo import ReturnDocument
 
 from app.core import clock as _clock
 
-
 # ─────────────────────────── groups ──────────────────────────────────────────
 
+
 async def create_group(db, doc: dict, session=None) -> str:
-    doc = {**doc, "_id": ObjectId(), "created_at": _clock.now(), "updated_at": _clock.now()}
+    doc = {
+        **doc,
+        "_id": ObjectId(),
+        "created_at": _clock.now(),
+        "updated_at": _clock.now(),
+    }
     r = await db["groups"].insert_one(doc, session=session)
     return str(r.inserted_id)
 
@@ -23,11 +28,13 @@ async def get_group(db, group_id: str) -> dict | None:
 
 
 async def get_group_by_leader(db, cycle_id: str, leader_id: str) -> dict | None:
-    return await db["groups"].find_one({
-        "cycle_id": cycle_id,
-        "leader_id": leader_id,
-        "status": {"$ne": "DISBANDED"},
-    })
+    return await db["groups"].find_one(
+        {
+            "cycle_id": cycle_id,
+            "leader_id": leader_id,
+            "status": {"$ne": "DISBANDED"},
+        }
+    )
 
 
 async def update_group(db, group_id: str, update: dict, session=None) -> bool:
@@ -40,8 +47,14 @@ async def update_group(db, group_id: str, update: dict, session=None) -> bool:
 
 # ─────────────────────────── memberships ─────────────────────────────────────
 
+
 async def create_membership(db, doc: dict, session=None) -> str:
-    doc = {**doc, "_id": ObjectId(), "created_at": _clock.now(), "updated_at": _clock.now()}
+    doc = {
+        **doc,
+        "_id": ObjectId(),
+        "created_at": _clock.now(),
+        "updated_at": _clock.now(),
+    }
     r = await db["memberships"].insert_one(doc, session=session)
     return str(r.inserted_id)
 
@@ -57,11 +70,21 @@ async def get_accepted_membership(db, cycle_id: str, user_id: str) -> dict | Non
 
 
 async def find_membership_by_user_group(db, group_id: str, user_id: str) -> dict | None:
-    return await db["memberships"].find_one({"group_id": group_id, "user_id": user_id})
+    return await db["memberships"].find_one(
+        {
+            "group_id": group_id,
+            "user_id": user_id,
+            "status": {"$in": ["ACCEPTED", "INVITED"]},
+        }
+    )
 
 
 async def list_memberships_by_group(db, group_id: str) -> list[dict]:
-    return await db["memberships"].find({"group_id": group_id}).to_list(length=10)
+    return (
+        await db["memberships"]
+        .find({"group_id": group_id, "status": {"$in": ["ACCEPTED", "INVITED"]}})
+        .to_list(length=None)
+    )
 
 
 async def update_membership(db, membership_id: str, update: dict, session=None) -> bool:
@@ -72,8 +95,9 @@ async def update_membership(db, membership_id: str, update: dict, session=None) 
     return r.modified_count > 0
 
 
-async def decline_other_invites(db, cycle_id: str, user_id: str,
-                                except_group_id: str, session=None):
+async def decline_other_invites(
+    db, cycle_id: str, user_id: str, except_group_id: str, session=None
+):
     """Decline all INVITED memberships for user in this cycle except the given group."""
     await db["memberships"].update_many(
         {
@@ -88,15 +112,23 @@ async def decline_other_invites(db, cycle_id: str, user_id: str,
 
 
 async def list_pending_invites_for_user(db, cycle_id: str, user_id: str) -> list[dict]:
-    return await db["memberships"].find(
-        {"cycle_id": cycle_id, "user_id": user_id, "status": "INVITED"}
-    ).to_list(length=20)
+    return (
+        await db["memberships"]
+        .find({"cycle_id": cycle_id, "user_id": user_id, "status": "INVITED"})
+        .to_list(length=20)
+    )
 
 
 # ─────────────────────────── applications ────────────────────────────────────
 
+
 async def create_application(db, doc: dict, session=None) -> str:
-    doc = {**doc, "_id": ObjectId(), "created_at": _clock.now(), "updated_at": _clock.now()}
+    doc = {
+        **doc,
+        "_id": ObjectId(),
+        "created_at": _clock.now(),
+        "updated_at": _clock.now(),
+    }
     r = await db["applications"].insert_one(doc, session=session)
     return str(r.inserted_id)
 
@@ -109,30 +141,40 @@ async def get_application_by_group(db, cycle_id: str, group_id: str) -> dict | N
     return await db["applications"].find_one({"cycle_id": cycle_id, "group_id": group_id})
 
 
-async def update_application(db, app_id: str, update: dict, session=None) -> bool:
+async def update_application(
+    db, app_id: str, update: dict, session=None, expected_version=None
+) -> bool:
     update["updated_at"] = _clock.now()
-    r = await db["applications"].update_one(
-        {"_id": ObjectId(app_id)}, {"$set": update}, session=session
-    )
+    query = {"_id": ObjectId(app_id)}
+    if expected_version is not None:
+        query["version"] = expected_version
+    r = await db["applications"].update_one(query, {"$set": update}, session=session)
     return r.modified_count > 0
 
 
 async def list_submitted_by_cycle(db, cycle_id: str) -> list[dict]:
-    return await db["applications"].find(
-        {"cycle_id": cycle_id, "status": "SUBMITTED"}
-    ).to_list(length=5000)
+    return (
+        await db["applications"]
+        .find({"cycle_id": cycle_id, "status": "SUBMITTED"})
+        .to_list(length=5000)
+    )
 
 
 async def list_waitlisted_by_cycle(db, cycle_id: str) -> list[dict]:
-    return await db["applications"].find(
-        {"cycle_id": cycle_id, "status": "WAITLISTED"}
-    ).sort("order_index", 1).to_list(length=5000)
+    return (
+        await db["applications"]
+        .find({"cycle_id": cycle_id, "status": "WAITLISTED"})
+        .sort("order_index", 1)
+        .to_list(length=5000)
+    )
 
 
 async def list_allotted_by_cycle(db, cycle_id: str) -> list[dict]:
-    return await db["applications"].find(
-        {"cycle_id": cycle_id, "status": {"$in": ["ALLOTTED", "CONFIRMED"]}}
-    ).to_list(length=5000)
+    return (
+        await db["applications"]
+        .find({"cycle_id": cycle_id, "status": {"$in": ["ALLOTTED", "CONFIRMED"]}})
+        .to_list(length=5000)
+    )
 
 
 async def mark_unallotted(db, cycle_id: str, session=None):
@@ -146,8 +188,14 @@ async def mark_unallotted(db, cycle_id: str, session=None):
 
 # ─────────────────────────── allotments ──────────────────────────────────────
 
+
 async def create_allotment(db, doc: dict, session=None) -> str:
-    doc = {**doc, "_id": ObjectId(), "created_at": _clock.now(), "updated_at": _clock.now()}
+    doc = {
+        **doc,
+        "_id": ObjectId(),
+        "created_at": _clock.now(),
+        "updated_at": _clock.now(),
+    }
     r = await db["allotments"].insert_one(doc, session=session)
     return str(r.inserted_id)
 
@@ -156,22 +204,28 @@ async def get_allotment(db, allotment_id: str) -> dict | None:
     return await db["allotments"].find_one({"_id": ObjectId(allotment_id)})
 
 
-async def get_active_allotment_for_application(db, cycle_id: str,
-                                               application_id: str) -> dict | None:
+async def get_active_allotment_for_application(
+    db, cycle_id: str, application_id: str
+) -> dict | None:
     return await db["allotments"].find_one(
         {"cycle_id": cycle_id, "application_id": application_id, "is_active": True}
     )
 
 
-async def get_latest_allotment_for_application(db, cycle_id: str,
-                                               application_id: str) -> dict | None:
+async def get_latest_allotment_for_application(
+    db, cycle_id: str, application_id: str
+) -> dict | None:
     """Return active allotment first, else the most recent historical allotment for this app."""
     active = await get_active_allotment_for_application(db, cycle_id, application_id)
     if active:
         return active
-    rows = await db["allotments"].find(
-        {"cycle_id": cycle_id, "application_id": application_id}
-    ).sort("created_at", -1).limit(1).to_list(length=1)
+    rows = (
+        await db["allotments"]
+        .find({"cycle_id": cycle_id, "application_id": application_id})
+        .sort("created_at", -1)
+        .limit(1)
+        .to_list(length=1)
+    )
     return rows[0] if rows else None
 
 
@@ -181,8 +235,9 @@ async def get_active_allotment_for_room(db, cycle_id: str, room_id: str) -> dict
     )
 
 
-async def accept_member(db, allotment_id: str, user_id: str,
-                        now: datetime, session=None) -> dict | None:
+async def accept_member(
+    db, allotment_id: str, user_id: str, now: datetime, session=None
+) -> dict | None:
     """
     Atomically set members.$.accept_status = ACCEPTED for the matching PENDING member.
     Returns the updated document, or None if not found (expired, already answered, not a member).
@@ -216,19 +271,20 @@ async def update_allotment(db, allotment_id: str, update: dict, session=None) ->
 
 
 async def list_expired_held(db, now: datetime) -> list[dict]:
-    return await db["allotments"].find(
-        {"status": "HELD", "expires_at": {"$lte": now}}
-    ).to_list(length=500)
+    return (
+        await db["allotments"]
+        .find({"status": "HELD", "expires_at": {"$lte": now}})
+        .to_list(length=500)
+    )
 
 
 async def list_active_by_cycle(db, cycle_id: str) -> list[dict]:
-    return await db["allotments"].find(
-        {"cycle_id": cycle_id, "is_active": True}
-    ).to_list(length=1000)
+    return (
+        await db["allotments"].find({"cycle_id": cycle_id, "is_active": True}).to_list(length=1000)
+    )
 
 
-async def try_extend_grace(db, allotment_id: str, new_expires_at: datetime,
-                           now: datetime) -> bool:
+async def try_extend_grace(db, allotment_id: str, new_expires_at: datetime, now: datetime) -> bool:
     """
     Single atomic operation: extend hold once if grace_used=False and a member is still PENDING.
     Returns True if the extension was applied.
@@ -238,6 +294,7 @@ async def try_extend_grace(db, allotment_id: str, new_expires_at: datetime,
             "_id": ObjectId(allotment_id),
             "status": "HELD",
             "grace_used": False,
+            "expires_at": {"$lte": now},
             "members": {"$elemMatch": {"accept_status": "PENDING"}},
         },
         {"$set": {"grace_used": True, "expires_at": new_expires_at, "updated_at": now}},
@@ -246,6 +303,7 @@ async def try_extend_grace(db, allotment_id: str, new_expires_at: datetime,
 
 
 # ─────────────────────────── credits ─────────────────────────────────────────
+
 
 async def get_credit_account(db, user_id: str) -> dict | None:
     return await db["credit_accounts"].find_one({"user_id": user_id})
@@ -264,16 +322,25 @@ async def create_credit_account(db, user_id: str, credits: int = 3) -> str:
     return str(r.inserted_id)
 
 
-async def apply_credit_delta(db, user_id: str, delta: int,
-                             c_min: int, c_max: int,
-                             now: datetime, session=None):
+async def apply_credit_delta(
+    db, user_id: str, delta: int, c_min: int, c_max: int, now: datetime, session=None
+):
     """Atomic clamped update using aggregation pipeline."""
     await db["credit_accounts"].update_one(
         {"user_id": user_id},
-        [{"$set": {
-            "credits": {"$min": [c_max, {"$max": [c_min, {"$add": ["$credits", delta]}]}]},
-            "updated_at": now,
-        }}],
+        [
+            {
+                "$set": {
+                    "credits": {
+                        "$min": [
+                            c_max,
+                            {"$max": [c_min, {"$add": ["$credits", delta]}]},
+                        ]
+                    },
+                    "updated_at": now,
+                }
+            }
+        ],
         session=session,
     )
 
@@ -285,12 +352,18 @@ async def insert_ledger_entry(db, entry: dict, session=None) -> str:
 
 
 async def get_ledger(db, user_id: str, skip: int = 0, limit: int = 50) -> list[dict]:
-    return await db["credit_ledger"].find(
-        {"user_id": user_id}
-    ).sort("created_at", -1).skip(skip).limit(limit).to_list(length=limit)
+    return (
+        await db["credit_ledger"]
+        .find({"user_id": user_id})
+        .sort("created_at", -1)
+        .skip(skip)
+        .limit(limit)
+        .to_list(length=limit)
+    )
 
 
 # ─────────────────────────── notifications ────────────────────────────────────
+
 
 async def create_notification(db, doc: dict, session=None) -> str:
     doc = {**doc, "_id": ObjectId(), "created_at": _clock.now()}
@@ -298,16 +371,21 @@ async def create_notification(db, doc: dict, session=None) -> str:
     return str(r.inserted_id)
 
 
-async def list_notifications(db, user_id: str, unread_only: bool = False,
-                             limit: int = 50, type_: str | None = None) -> list[dict]:
+async def list_notifications(
+    db,
+    user_id: str,
+    unread_only: bool = False,
+    limit: int = 50,
+    type_: str | None = None,
+) -> list[dict]:
     q: dict = {"user_id": user_id}
     if unread_only:
         q["read"] = False
     if type_:
         q["type"] = type_
-    return await db["notifications"].find(q).sort(
-        "created_at", -1
-    ).limit(limit).to_list(length=limit)
+    return (
+        await db["notifications"].find(q).sort("created_at", -1).limit(limit).to_list(length=limit)
+    )
 
 
 async def count_unread_notifications(db, user_id: str) -> int:
@@ -336,15 +414,18 @@ async def mark_all_notifications_read(db, user_id: str) -> int:
 
 async def notification_type_counts(db, user_id: str) -> dict[str, int]:
     """Per-type count of a user's unread notifications (for inbox filter chips)."""
-    cursor = await db["notifications"].aggregate([
-        {"$match": {"user_id": user_id, "read": False}},
-        {"$group": {"_id": "$type", "n": {"$sum": 1}}},
-    ])
+    cursor = await db["notifications"].aggregate(
+        [
+            {"$match": {"user_id": user_id, "read": False}},
+            {"$group": {"_id": "$type", "n": {"$sum": 1}}},
+        ]
+    )
     rows = await cursor.to_list(length=100)
     return {str(r["_id"] or "OTHER"): r["n"] for r in rows}
 
 
 # ─────────────────────────── audit ───────────────────────────────────────────
+
 
 async def create_audit_log(db, doc: dict, session=None) -> str:
     doc = {**doc, "_id": ObjectId(), "ts": doc.get("ts", _clock.now())}
@@ -352,13 +433,18 @@ async def create_audit_log(db, doc: dict, session=None) -> str:
     return str(r.inserted_id)
 
 
-async def list_audit_logs(db, actor_id: str | None = None,
-                          target_type: str | None = None,
-                          target_id: str | None = None,
-                          action: str | None = None,
-                          from_dt: datetime | None = None,
-                          to_dt: datetime | None = None,
-                          skip: int = 0, limit: int = 50) -> list[dict]:
+async def list_audit_logs(
+    db,
+    actor_id: str | None = None,
+    target_type: str | None = None,
+    target_id: str | None = None,
+    action: str | None = None,
+    from_dt: datetime | None = None,
+    to_dt: datetime | None = None,
+    skip: int = 0,
+    limit: int = 50,
+    scope_filter: dict | None = None,
+) -> list[dict]:
     q: dict = {}
     if actor_id:
         q["actor_id"] = actor_id
@@ -374,20 +460,25 @@ async def list_audit_logs(db, actor_id: str | None = None,
             q["ts"]["$gte"] = from_dt
         if to_dt:
             q["ts"]["$lte"] = to_dt
-    return await db["audit_logs"].find(q).sort(
-        "ts", -1
-    ).skip(skip).limit(limit).to_list(length=limit)
+    if scope_filter:
+        q = {"$and": [q, scope_filter]}
+    return (
+        await db["audit_logs"].find(q).sort("ts", -1).skip(skip).limit(limit).to_list(length=limit)
+    )
 
 
 # ─────────────────────────── idempotency ─────────────────────────────────────
+
 
 async def get_idempotency(db, user_id: str, key: str) -> dict | None:
     return await db["idempotency_keys"].find_one({"user_id": user_id, "key": key})
 
 
-async def create_idempotency(db, user_id: str, key: str, request_hash: str,
-                             response: dict, status_code: int):
+async def create_idempotency(
+    db, user_id: str, key: str, request_hash: str, response: dict, status_code: int
+):
     from datetime import timedelta
+
     doc = {
         "_id": ObjectId(),
         "user_id": user_id,

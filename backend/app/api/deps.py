@@ -6,7 +6,7 @@ from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.core.config import get_settings
-from app.core.errors import UnauthorizedError, ForbiddenError
+from app.core.errors import ForbiddenError, UnauthorizedError
 from app.core.security import decode_access_token
 from app.db.client import get_db as _get_db_client
 from app.repositories import users as user_repo
@@ -21,6 +21,7 @@ async def get_db(request: Request):
 
 async def get_client():
     from app.db.client import get_client as _gc
+
     return _gc()
 
 
@@ -39,6 +40,7 @@ async def get_current_user(
         raise UnauthorizedError("Account not accessible", code="UNAUTHORIZED")
     if user.get("token_version", 0) != payload.get("tv", 0):
         raise UnauthorizedError("Session invalidated", code="TOKEN_INVALID")
+    request.state.user = user
     return user
 
 
@@ -47,6 +49,7 @@ def require_roles(*roles: str):
         if user["role"] not in roles:
             raise ForbiddenError(f"Required role: {', '.join(roles)}")
         return user
+
     return _dep
 
 

@@ -35,6 +35,15 @@ class Settings(BaseSettings):
     BOOTSTRAP_SUPER_ADMIN_EMAIL: str = ""
     ALLOWED_EMAIL_DOMAINS: str = ""  # comma-separated; empty = allow all
 
+    # Email links and outbox transport
+    APP_URL: str = "http://localhost:5173"
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = 587
+    SMTP_USER: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_FROM: str = "fairnest@localhost"
+    SMTP_STARTTLS: bool = True
+
     # Credits
     C_INIT: int = 3
     C_MIN: int = 0

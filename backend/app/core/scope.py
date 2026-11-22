@@ -87,6 +87,50 @@ def filter_hostel_ids_for_user(user_doc: dict) -> list[str] | None:
     return user_doc.get("managed_hostel_ids", [])
 
 
+async def assert_account_management_scope(
+    db,
+    actor: dict,
+    target: dict,
+    *,
+    action: str,
+    request_id: str = "",
+    ip: str = "",
+) -> None:
+    """Authorize account-wide status changes, which affect every target hostel.
+
+    ADMIN may manage students and wardens only when every target hostel is in
+    their scope. Peer admins and globally privileged roles require SUPER_ADMIN.
+    Accounts without an assigned hostel likewise require SUPER_ADMIN.
+    """
+    if actor.get("role") == "SUPER_ADMIN":
+        return
+    if actor.get("role") != "ADMIN":
+        raise ForbiddenError("Only admins can manage account status")
+    if target.get("role") not in ("STUDENT", "WARDEN"):
+        raise ForbiddenError("Only SUPER_ADMIN can manage this account's status")
+
+    scope_field = "hostel_ids" if target["role"] == "STUDENT" else "managed_hostel_ids"
+    target_hostels = set(target.get(scope_field) or [])
+    managed_hostels = set(actor.get("managed_hostel_ids") or [])
+    outside_scope = target_hostels - managed_hostels
+    if not target_hostels or outside_scope:
+        await audit_scope_violation(
+            db,
+            actor_id=str(actor["_id"]),
+            role=actor["role"],
+            action=action,
+            target_type="user",
+            target_id=str(target["_id"]),
+            hostel_id=sorted(outside_scope)[0] if outside_scope else "",
+            request_id=request_id,
+            ip=ip,
+        )
+        raise ForbiddenError(
+            "Account is outside your managed hostels",
+            code="HOSTEL_SCOPE_DENIED",
+        )
+
+
 async def audit_scope_violation(
     db,
     *,
@@ -102,15 +146,58 @@ async def audit_scope_violation(
     """Persist an audit log record whenever a staff/user crosses a hostel scope boundary."""
     from app.repositories import core_repos as repo
 
-    await repo.create_audit_log(db, {
-        "actor_id": actor_id,
-        "role": role,
-        "action": f"SCOPE_DENIED:{action}",
-        "target_type": target_type,
-        "target_id": target_id,
-        "before": None,
-        "after": {"hostel_id": hostel_id},
-        "request_id": request_id,
-        "ip": ip,
-        "ts": _clock.now(),
-    })
+    await repo.create_audit_log(
+        db,
+        {
+            "actor_id": actor_id,
+            "role": role,
+            "action": f"SCOPE_DENIED:{action}",
+            "target_type": target_type,
+            "target_id": target_id,
+            "before": None,
+            "after": {"hostel_id": hostel_id},
+            "request_id": request_id,
+            "ip": ip,
+            "ts": _clock.now(),
+        },
+    )
+
+
+async def audit_visibility_filter(db, user):
+    """Filter audit rows by their referenced resources before pagination/export."""
+    allowed = filter_hostel_ids_for_user(user)
+    if allowed is None:
+        return {}
+    clauses = [{"hostel_id": {"$in": allowed}}]
+    cycles = await db["cycles"].find({"hostel_id": {"$in": allowed}}, {"_id": 1}).to_list(None)
+    cycle_ids = [str(c["_id"]) for c in cycles]
+    for collection, target_type, query in [
+        ("cycles", "cycle", {"hostel_id": {"$in": allowed}}),
+        ("hostels", "hostel", {"_id": {"$in": []}}),
+        ("floors", "floor", {"hostel_id": {"$in": allowed}}),
+        ("rooms", "room", {"hostel_id": {"$in": allowed}}),
+        ("allotments", "allotment", {"cycle_id": {"$in": cycle_ids}}),
+        (
+            "users",
+            "user",
+            {
+                "role": {"$in": ["STUDENT", "WARDEN"]},
+                "$or": [
+                    {"hostel_ids": {"$in": allowed}},
+                    {"managed_hostel_ids": {"$in": allowed}},
+                ],
+            },
+        ),
+        (
+            "role_grants",
+            "role_grant",
+            {"role": "WARDEN", "hostel_ids": {"$in": allowed}},
+        ),
+    ]:
+        ids = (
+            allowed
+            if collection == "hostels"
+            else [str(r["_id"]) async for r in db[collection].find(query, {"_id": 1})]
+        )
+        clauses.append({"target_type": target_type, "target_id": {"$in": ids}})
+    return {"$or": clauses}

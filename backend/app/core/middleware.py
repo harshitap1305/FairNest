@@ -39,6 +39,9 @@ class TimingMiddleware(BaseHTTPMiddleware):
         start = time.perf_counter()
         response: Response = await call_next(request)
         duration_ms = (time.perf_counter() - start) * 1000
+        from app.core.metrics import observe
+
+        observe(request.method, response.status_code, duration_ms / 1000)
         logger.info(
             "request_handled",
             method=request.method,

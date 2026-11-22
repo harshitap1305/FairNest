@@ -9,8 +9,8 @@ from pymongo import ReturnDocument
 
 from app.core import clock as _clock
 
-
 # ─────────────────────────── users ───────────────────────────────────────────
+
 
 async def find_user_by_id(db, user_id: str) -> dict | None:
     return await db["users"].find_one({"_id": ObjectId(user_id)})
@@ -26,10 +26,12 @@ async def find_user_by_roll_no(db, roll_no: str) -> dict | None:
 
 async def find_user_by_identifier(db, identifier: str) -> dict | None:
     """Find by email OR roll_no."""
-    q = {"$or": [
-        {"email": identifier.strip().lower()},
-        {"roll_no": identifier.strip()},
-    ]}
+    q = {
+        "$or": [
+            {"email": identifier.strip().lower()},
+            {"roll_no": identifier.strip()},
+        ]
+    }
     return await db["users"].find_one(q)
 
 
@@ -42,7 +44,12 @@ async def find_user_by_reset_token(db, token_hash: str) -> dict | None:
 
 
 async def create_user(db, doc: dict) -> str:
-    doc = {**doc, "_id": ObjectId(), "created_at": _clock.now(), "updated_at": _clock.now()}
+    doc = {
+        **doc,
+        "_id": ObjectId(),
+        "created_at": _clock.now(),
+        "updated_at": _clock.now(),
+    }
     r = await db["users"].insert_one(doc)
     return str(r.inserted_id)
 
@@ -69,7 +76,13 @@ async def increment_failed_logins(db, user_id: str) -> int:
 async def reset_failed_logins(db, user_id: str, session=None):
     await db["users"].update_one(
         {"_id": ObjectId(user_id)},
-        {"$set": {"failed_logins": 0, "locked_until": None, "updated_at": _clock.now()}},
+        {
+            "$set": {
+                "failed_logins": 0,
+                "locked_until": None,
+                "updated_at": _clock.now(),
+            }
+        },
         session=session,
     )
 
@@ -84,13 +97,22 @@ async def list_users(
     hostel_ids: list[str] | None = None,
 ) -> list[dict]:
     import re
+
     q: dict = {}
     if role:
         q["role"] = role
     if status:
         q["status"] = status
     if hostel_ids is not None:
-        q["hostel_ids"] = {"$in": hostel_ids}
+        q["$and"] = [
+            {"role": {"$in": ["STUDENT", "WARDEN"]}},
+            {
+                "$or": [
+                    {"hostel_ids": {"$in": hostel_ids}},
+                    {"managed_hostel_ids": {"$in": hostel_ids}},
+                ]
+            },
+        ]
     if search:
         esc = re.escape(search.strip())
         q["$or"] = [
@@ -112,9 +134,16 @@ async def bump_token_version(db, user_id: str, session=None):
 
 # ─────────────────────────── refresh tokens ───────────────────────────────────
 
-async def create_refresh_token(db, user_id: str, family_id: str,
-                               token_hash: str, expires_at: datetime,
-                               ip: str = "", user_agent: str = "") -> str:
+
+async def create_refresh_token(
+    db,
+    user_id: str,
+    family_id: str,
+    token_hash: str,
+    expires_at: datetime,
+    ip: str = "",
+    user_agent: str = "",
+) -> str:
     doc = {
         "_id": ObjectId(),
         "user_id": user_id,
@@ -151,11 +180,17 @@ async def revoke_token_family(db, family_id: str):
 
 async def list_active_sessions(db, user_id: str) -> list[dict]:
     now = _clock.now()
-    cursor = db["refresh_tokens"].find({
-        "user_id": user_id,
-        "revoked": False,
-        "expires_at": {"$gt": now},
-    }).sort("created_at", -1)
+    cursor = (
+        db["refresh_tokens"]
+        .find(
+            {
+                "user_id": user_id,
+                "revoked": False,
+                "expires_at": {"$gt": now},
+            }
+        )
+        .sort("created_at", -1)
+    )
     return await cursor.to_list(length=100)
 
 
@@ -168,6 +203,7 @@ async def revoke_session_by_family(db, user_id: str, family_id: str) -> bool:
 
 
 # ─────────────────────────── role grants ──────────────────────────────────────
+
 
 async def create_role_grant(db, doc: dict) -> str:
     doc = {**doc, "_id": ObjectId(), "created_at": _clock.now()}

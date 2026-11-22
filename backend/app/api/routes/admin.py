@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from bson import ObjectId
-from fastapi import APIRouter, Depends, File, UploadFile
+from fastapi import APIRouter, Depends, File, Request, UploadFile
 
 from app.api.deps import (
     current_admin,
@@ -12,9 +12,15 @@ from app.api.deps import (
     current_warden,
     get_db,
 )
-from app.core.errors import ConflictError, ForbiddenError, NotFoundError
-from app.core.scope import assert_staff_scope, filter_hostel_ids_for_user
 from app.core import clock as _clock
+from app.core.errors import ConflictError, ForbiddenError, NotFoundError
+from app.core.scope import (
+    assert_account_management_scope,
+    assert_staff_scope,
+    audit_visibility_filter,
+    filter_hostel_ids_for_user,
+)
+from app.db.transactions import transactional
 from app.fairness.engine import (
     average_rank,
     group_vs_solo_success,
@@ -42,6 +48,7 @@ def _safe_user(doc: dict, credits: int | None = None) -> dict:
 
 # ── Users ─────────────────────────────────────────────────────────────────────
 
+
 @router.get("/admin/users")
 async def list_users(
     role: str | None = None,
@@ -53,9 +60,15 @@ async def list_users(
     db=Depends(get_db),
 ):
     allowed = filter_hostel_ids_for_user(user)
-    hostel_filter = allowed if (allowed is not None and role in (None, "STUDENT")) else None
+    hostel_filter = allowed
     users = await user_repo.list_users(
-        db, skip=skip, limit=limit, role=role, status=status, search=search, hostel_ids=hostel_filter
+        db,
+        skip=skip,
+        limit=limit,
+        role=role,
+        status=status,
+        search=search,
+        hostel_ids=hostel_filter,
     )
     return [_safe_user(u) for u in users]
 
@@ -75,7 +88,9 @@ async def list_warden_students(
         db, skip=skip, limit=limit, role="STUDENT", search=search, hostel_ids=allowed
     )
     if accessibility_verified is not None:
-        users = [u for u in users if bool(u.get("accessibility_verified")) == accessibility_verified]
+        users = [
+            u for u in users if bool(u.get("accessibility_verified")) == accessibility_verified
+        ]
     return [_safe_user(u) for u in users]
 
 
@@ -87,17 +102,24 @@ async def import_students(
 ):
     content = await file.read()
     res = await user_service.import_students_csv(db, content.decode("utf-8-sig"))
-    await repo.create_audit_log(db, {
-        "actor_id": str(user["_id"]),
-        "role": user["role"],
-        "action": "IMPORT_STUDENTS_CSV",
-        "target_type": "user",
-        "target_id": "bulk",
-        "before": None,
-        "after": {"created": res["created"], "updated": res["updated"], "errors": len(res["errors"])},
-        "request_id": "",
-        "ip": "",
-    })
+    await repo.create_audit_log(
+        db,
+        {
+            "actor_id": str(user["_id"]),
+            "role": user["role"],
+            "action": "IMPORT_STUDENTS_CSV",
+            "target_type": "user",
+            "target_id": "bulk",
+            "before": None,
+            "after": {
+                "created": res["created"],
+                "updated": res["updated"],
+                "errors": len(res["errors"]),
+            },
+            "request_id": "",
+            "ip": "",
+        },
+    )
     return {
         "created": res["created"],
         "updated": res["updated"],
@@ -105,6 +127,11 @@ async def import_students(
         "details": res["errors"][:20],
         "activation_tokens": res.get("activation_tokens", []),
     }
+
+
+@router.post("/admin/users/{user_id}/activation")
+async def reissue_activation(user_id: str, user=Depends(current_super_admin), db=Depends(get_db)):
+    return await user_service.reissue_activation(db, user_id)
 
 
 @router.post("/admin/role-grants")
@@ -126,10 +153,20 @@ async def list_role_grants(
     db=Depends(get_db),
 ):
     grants = await user_repo.list_role_grants(db, status=status, email=email)
+    allowed = filter_hostel_ids_for_user(user)
+    if allowed is not None:
+        grants = [
+            g
+            for g in grants
+            if g.get("role") == "WARDEN"
+            and g.get("hostel_ids")
+            and set(g["hostel_ids"]).issubset(allowed)
+        ]
     return [{**g, "_id": str(g["_id"])} for g in grants]
 
 
 @router.delete("/admin/role-grants/{grant_id}")
+@transactional(lock="rbac_mutations")
 async def revoke_role_grant(
     grant_id: str,
     user=Depends(current_super_admin),
@@ -138,31 +175,41 @@ async def revoke_role_grant(
     grant = await db["role_grants"].find_one({"_id": ObjectId(grant_id)})
     if not grant:
         raise NotFoundError("Role grant not found")
-    # Protect against locking out the last active SUPER_ADMIN
-    if grant.get("role") == "SUPER_ADMIN":
-        count = await db["users"].count_documents({"role": "SUPER_ADMIN", "status": "ACTIVE"})
-        if count <= 1:
-            raise ConflictError("Cannot revoke the last active SUPER_ADMIN", code="LAST_SUPER_ADMIN")
+    if grant.get("status") == "REVOKED":
+        return {"message": "Grant revoked"}
+    # Inspect the current user: an older WARDEN/ADMIN grant may now belong to
+    # someone promoted to SUPER_ADMIN. The grant's historical role is insufficient.
+    target = None
+    if grant.get("applied_user_id") and str(user["_id"]) != grant["applied_user_id"]:
+        target = await user_repo.find_user_by_id(db, grant["applied_user_id"])
+        await user_service.assert_role_change_allowed(db, user, target, "STUDENT")
 
     await user_repo.revoke_grant(db, grant_id, str(user["_id"]), _clock.now())
-    if grant.get("applied_user_id") and str(user["_id"]) != grant["applied_user_id"]:
-        await user_repo.update_user(db, grant["applied_user_id"], {
-            "role": "STUDENT",
-            "managed_hostel_ids": [],
-        })
+    if target:
+        await user_repo.update_user(
+            db,
+            grant["applied_user_id"],
+            {
+                "role": "STUDENT",
+                "managed_hostel_ids": [],
+            },
+        )
         await user_repo.bump_token_version(db, grant["applied_user_id"])
 
-    await repo.create_audit_log(db, {
-        "actor_id": str(user["_id"]),
-        "role": user["role"],
-        "action": "REVOKE_ROLE_GRANT",
-        "target_type": "role_grant",
-        "target_id": grant_id,
-        "before": {"status": grant.get("status"), "role": grant.get("role")},
-        "after": {"status": "REVOKED"},
-        "request_id": "",
-        "ip": "",
-    })
+    await repo.create_audit_log(
+        db,
+        {
+            "actor_id": str(user["_id"]),
+            "role": user["role"],
+            "action": "REVOKE_ROLE_GRANT",
+            "target_type": "role_grant",
+            "target_id": grant_id,
+            "before": {"status": grant.get("status"), "role": grant.get("role")},
+            "after": {"status": "REVOKED"},
+            "request_id": "",
+            "ip": "",
+        },
+    )
     return {"message": "Grant revoked"}
 
 
@@ -190,54 +237,92 @@ async def update_user_hostels(
     if update:
         await user_repo.update_user(db, user_id, update)
         await user_repo.bump_token_version(db, user_id)
-        await repo.create_audit_log(db, {
-            "actor_id": str(user["_id"]),
-            "role": user["role"],
-            "action": "UPDATE_USER_HOSTELS",
-            "target_type": "user",
-            "target_id": user_id,
-            "before": {
-                "hostel_ids": target.get("hostel_ids", []),
-                "managed_hostel_ids": target.get("managed_hostel_ids", []),
+        await repo.create_audit_log(
+            db,
+            {
+                "actor_id": str(user["_id"]),
+                "role": user["role"],
+                "action": "UPDATE_USER_HOSTELS",
+                "target_type": "user",
+                "target_id": user_id,
+                "before": {
+                    "hostel_ids": target.get("hostel_ids", []),
+                    "managed_hostel_ids": target.get("managed_hostel_ids", []),
+                },
+                "after": update,
+                "request_id": "",
+                "ip": "",
             },
-            "after": update,
-            "request_id": "",
-            "ip": "",
-        })
+        )
     return {"message": "Hostel assignments updated"}
 
 
 @router.put("/admin/users/{user_id}/enable")
-async def enable_user(user_id: str, user=Depends(current_admin), db=Depends(get_db)):
+@transactional(lock="rbac_mutations")
+async def enable_user(
+    user_id: str, request: Request, user=Depends(current_admin), db=Depends(get_db)
+):
     target = await user_repo.find_user_by_id(db, user_id)
     if not target:
         raise NotFoundError("User not found")
+    await assert_account_management_scope(
+        db,
+        user,
+        target,
+        action="ENABLE_USER",
+        request_id=getattr(request.state, "request_id", ""),
+        ip=request.client.host if request.client else "",
+    )
     await user_repo.update_user(db, user_id, {"status": "ACTIVE"})
     return {"message": "User enabled"}
 
 
 @router.put("/admin/users/{user_id}/disable")
-async def disable_user(user_id: str, user=Depends(current_admin), db=Depends(get_db)):
+@transactional(lock="rbac_mutations")
+async def disable_user(
+    user_id: str, request: Request, user=Depends(current_admin), db=Depends(get_db)
+):
     target = await user_repo.find_user_by_id(db, user_id)
     if not target:
         raise NotFoundError("User not found")
+    await assert_account_management_scope(
+        db,
+        user,
+        target,
+        action="DISABLE_USER",
+        request_id=getattr(request.state, "request_id", ""),
+        ip=request.client.host if request.client else "",
+    )
     if target.get("role") == "SUPER_ADMIN":
-        if user.get("role") != "SUPER_ADMIN":
-            raise ForbiddenError("Only SUPER_ADMIN can disable a SUPER_ADMIN")
         count = await db["users"].count_documents({"role": "SUPER_ADMIN", "status": "ACTIVE"})
         if count <= 1:
-            raise ConflictError("Cannot disable the last active SUPER_ADMIN", code="LAST_SUPER_ADMIN")
+            raise ConflictError(
+                "Cannot disable the last active SUPER_ADMIN", code="LAST_SUPER_ADMIN"
+            )
     await user_repo.update_user(db, user_id, {"status": "DISABLED"})
     await user_repo.bump_token_version(db, user_id)
     return {"message": "User disabled"}
 
 
 @router.put("/admin/users/{user_id}/unlock")
-async def unlock_user(user_id: str, user=Depends(current_admin), db=Depends(get_db)):
+@transactional(lock="rbac_mutations")
+async def unlock_user(
+    user_id: str, request: Request, user=Depends(current_admin), db=Depends(get_db)
+):
     target = await user_repo.find_user_by_id(db, user_id)
     if not target:
         raise NotFoundError("User not found")
-    await user_repo.update_user(db, user_id, {"status": "ACTIVE", "locked_until": None, "failed_logins": 0})
+    await assert_account_management_scope(
+        db,
+        user,
+        target,
+        action="UNLOCK_USER",
+        request_id=getattr(request.state, "request_id", ""),
+        ip=request.client.host if request.client else "",
+    )
+    await user_repo.update_user(
+        db, user_id, {"status": "ACTIVE", "locked_until": None, "failed_logins": 0}
+    )
     return {"message": "User unlocked"}
 
 
@@ -256,21 +341,28 @@ async def verify_accessibility(
         raise ForbiddenError("Student is outside your managed hostels", code="HOSTEL_SCOPE_DENIED")
     verified = bool(body.get("verified", False))
     await user_repo.update_user(db, user_id, {"accessibility_verified": verified})
-    await repo.create_audit_log(db, {
-        "actor_id": str(user["_id"]),
-        "role": user["role"],
-        "action": "VERIFY_ACCESSIBILITY",
-        "target_type": "user",
-        "target_id": user_id,
-        "before": {"accessibility_verified": target.get("accessibility_verified", False)},
-        "after": {"accessibility_verified": verified, "note": body.get("note", "")},
-        "request_id": "",
-        "ip": "",
-    })
-    return {"message": "Accessibility status updated", "accessibility_verified": verified}
+    await repo.create_audit_log(
+        db,
+        {
+            "actor_id": str(user["_id"]),
+            "role": user["role"],
+            "action": "VERIFY_ACCESSIBILITY",
+            "target_type": "user",
+            "target_id": user_id,
+            "before": {"accessibility_verified": target.get("accessibility_verified", False)},
+            "after": {"accessibility_verified": verified, "note": body.get("note", "")},
+            "request_id": "",
+            "ip": "",
+        },
+    )
+    return {
+        "message": "Accessibility status updated",
+        "accessibility_verified": verified,
+    }
 
 
 # ── Reports ───────────────────────────────────────────────────────────────────
+
 
 @router.get("/reports/overview")
 async def operations_overview(user=Depends(current_warden), db=Depends(get_db)):
@@ -295,9 +387,11 @@ async def occupancy_report(
     else:
         cycles = await cat_repo.list_cycles(db, allowed)
         cycle_ids = [str(c["_id"]) for c in cycles]
-        inventory = await db["room_inventory"].find(
-            {"cycle_id": {"$in": cycle_ids}} if cycle_ids else {"_id": None}
-        ).to_list(length=5000)
+        inventory = (
+            await db["room_inventory"]
+            .find({"cycle_id": {"$in": cycle_ids}} if cycle_ids else {"_id": None})
+            .to_list(length=5000)
+        )
         counts = {"AVAILABLE": 0, "HELD": 0, "CONFIRMED": 0, "BLOCKED": 0}
         for inv in inventory:
             st = inv.get("status", "AVAILABLE")
@@ -322,10 +416,19 @@ async def occupancy_report(
             held_beds += cap
 
         fkey = f"floor_{inv['floor_no']}"
-        by_floor.setdefault(fkey, {
-            "floor_no": inv["floor_no"], "available": 0, "held": 0, "confirmed": 0, "blocked": 0,
-            "total_beds": 0, "occupied_beds": 0, "held_beds": 0,
-        })
+        by_floor.setdefault(
+            fkey,
+            {
+                "floor_no": inv["floor_no"],
+                "available": 0,
+                "held": 0,
+                "confirmed": 0,
+                "blocked": 0,
+                "total_beds": 0,
+                "occupied_beds": 0,
+                "held_beds": 0,
+            },
+        )
         by_floor[fkey][st] = by_floor[fkey].get(st, 0) + 1
         by_floor[fkey]["total_beds"] += cap
         if st == "confirmed":
@@ -335,15 +438,18 @@ async def occupancy_report(
 
         hid = inv["hostel_id"]
         hinfo = hostel_map.get(hid, {})
-        by_hostel.setdefault(hid, {
-            "hostel_id": hid,
-            "hostel_name": hinfo.get("name", hid),
-            "hostel_code": hinfo.get("code", ""),
-            "total_beds": 0,
-            "occupied_beds": 0,
-            "held_beds": 0,
-            "available_beds": 0,
-        })
+        by_hostel.setdefault(
+            hid,
+            {
+                "hostel_id": hid,
+                "hostel_name": hinfo.get("name", hid),
+                "hostel_code": hinfo.get("code", ""),
+                "total_beds": 0,
+                "occupied_beds": 0,
+                "held_beds": 0,
+                "available_beds": 0,
+            },
+        )
         by_hostel[hid]["total_beds"] += cap
         if st == "confirmed":
             by_hostel[hid]["occupied_beds"] += cap
@@ -383,9 +489,11 @@ async def fairness_report(
 
     allotments = await db["allotments"].find(cycle_filter).to_list(length=5000)
     confirmed = [a for a in allotments if a.get("status") == "CONFIRMED"]
-    apps = await db["applications"].find(
-        {**cycle_filter, "status": {"$ne": "WITHDRAWN"}}
-    ).to_list(length=5000)
+    apps = (
+        await db["applications"]
+        .find({**cycle_filter, "status": {"$ne": "WITHDRAWN"}})
+        .to_list(length=5000)
+    )
 
     total = len(apps)
     confirmed_count = sum(1 for a in apps if a.get("status") == "CONFIRMED")
@@ -404,7 +512,9 @@ async def fairness_report(
             student_history.append({"credits": cred_map.get(uid, 3), "got_room": got})
             student_success_map.setdefault(uid, []).append(1.0 if got else 0.0)
 
-    per_student_rates = [sum(v) / len(v) for v in student_success_map.values()] if student_success_map else []
+    per_student_rates = (
+        [sum(v) / len(v) for v in student_success_map.values()] if student_success_map else []
+    )
     jain_val = jain_index(per_student_rates)
     bands = success_by_credit_band(student_history)
     gvs = group_vs_solo_success(group_outcomes)
@@ -427,11 +537,24 @@ async def fairness_report(
 
     all_sizes = sorted(set(demand_by_size.keys()) | set(supply_by_cap.keys()))
     demand_vs_supply = [
-        {"size": s, "demand": demand_by_size.get(s, 0), "supply": supply_by_cap.get(s, 0)}
+        {
+            "size": s,
+            "demand": demand_by_size.get(s, 0),
+            "supply": supply_by_cap.get(s, 0),
+        }
         for s in all_sizes
     ]
 
-    credit_accounts = await db["credit_accounts"].find({}).to_list(length=5000)
+    credit_query = {}
+    if allowed is not None:
+        student_ids = [
+            str(u["_id"])
+            async for u in db["users"].find(
+                {"role": "STUDENT", "hostel_ids": {"$in": allowed}}, {"_id": 1}
+            )
+        ]
+        credit_query = {"user_id": {"$in": student_ids}}
+    credit_accounts = await db["credit_accounts"].find(credit_query).to_list(length=5000)
     credit_hist: dict[int, int] = {}
     for acct in credit_accounts:
         c = int(acct.get("credits", 3))
@@ -499,10 +622,18 @@ async def get_audit_logs(
 ):
     ttype = target_type or entity_type
     logs = await repo.list_audit_logs(
-        db, actor_id=actor_id, target_type=ttype, action=action, skip=skip, limit=limit
+        db,
+        actor_id=actor_id,
+        target_type=ttype,
+        action=action,
+        skip=skip,
+        limit=limit,
+        scope_filter=await audit_visibility_filter(db, user),
     )
     # Enrich actor emails
-    actor_ids = list({ObjectId(log["actor_id"]) for log in logs if ObjectId.is_valid(log.get("actor_id", ""))})
+    actor_ids = list(
+        {ObjectId(log["actor_id"]) for log in logs if ObjectId.is_valid(log.get("actor_id", ""))}
+    )
     email_map: dict[str, str] = {}
     if actor_ids:
         async for u in db["users"].find({"_id": {"$in": actor_ids}}, {"email": 1}):

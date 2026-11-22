@@ -5,22 +5,87 @@ from __future__ import annotations
 import csv
 import io
 from datetime import timedelta
-from typing import Optional
 
 from bson import ObjectId
 
 from app.core import clock as _clock
 from app.core.config import get_settings
 from app.core.constants import Role
-from app.core.errors import ForbiddenError, NotFoundError, ValidationError
+from app.core.errors import (
+    ConflictError,
+    ForbiddenError,
+    NotFoundError,
+    ValidationError,
+)
 from app.core.security import generate_opaque_token, hash_token
+from app.db.transactions import transactional
 from app.repositories import catalogue as cat_repo
 from app.repositories import core_repos as repo
 from app.repositories import users as user_repo
 
-
 _VALID_GENDERS = {"M", "F", "OTHER", "MALE", "FEMALE"}
 _VALID_ROLES = {r.value for r in Role}
+
+
+@transactional
+async def reissue_activation(db, user_id):
+    user = await user_repo.find_user_by_id(db, user_id)
+    if not user:
+        raise NotFoundError("User not found")
+    if user.get("status") != "INVITED":
+        raise ConflictError("Only invited accounts need activation")
+    token = generate_opaque_token()
+    now = _clock.now()
+    expires = now + timedelta(hours=72)
+    await user_repo.update_user(
+        db,
+        user_id,
+        {"activation_token_hash": hash_token(token), "activation_expires_at": expires},
+    )
+    await db["outbox"].insert_one(
+        {
+            "channel": "EMAIL",
+            "to": user["email"],
+            "payload": {
+                "type": "ACTIVATION",
+                "url": f"{get_settings().APP_URL.rstrip('/')}/activate?token={token}",
+            },
+            "status": "PENDING",
+            "attempts": 0,
+            "next_attempt_at": now,
+            "expires_at": expires,
+            "created_at": now,
+        }
+    )
+    return {"user_id": user_id, "roll_no": user.get("roll_no", ""), "token": token}
+
+
+async def assert_role_change_allowed(db, actor: dict, target: dict | None, new_role: str) -> None:
+    """Protect existing account privileges before writing a role grant or revocation."""
+    if not target:
+        return
+    if actor.get("role") == "ADMIN":
+        if target.get("role") not in ("STUDENT", "WARDEN"):
+            raise ForbiddenError("ADMIN cannot change a privileged account's role")
+        if target.get("role") == "WARDEN":
+            target_hostels = set(target.get("managed_hostel_ids") or [])
+            if not target_hostels or not target_hostels.issubset(
+                actor.get("managed_hostel_ids") or []
+            ):
+                raise ForbiddenError(
+                    "ADMIN cannot change a warden outside their managed hostels",
+                    code="HOSTEL_SCOPE_DENIED",
+                )
+    if (
+        target.get("role") == "SUPER_ADMIN"
+        and target.get("status") == "ACTIVE"
+        and new_role != "SUPER_ADMIN"
+    ):
+        count = await db["users"].count_documents({"role": "SUPER_ADMIN", "status": "ACTIVE"})
+        if count <= 1:
+            raise ConflictError(
+                "Cannot demote the last active SUPER_ADMIN", code="LAST_SUPER_ADMIN"
+            )
 
 
 def _norm_gender(g: str) -> str:
@@ -35,7 +100,7 @@ def _norm_gender(g: str) -> str:
 async def import_students_csv(
     db,
     csv_content: str,
-    hostel_id: Optional[str] = None,
+    hostel_id: str | None = None,
 ) -> dict:
     """
     Parse CSV string (supports canonical schema `roll_no,name,email,gender,year,program,hostel_code`
@@ -119,26 +184,44 @@ async def import_students_csv(
             updated += 1
         else:
             activation_token = generate_opaque_token()
-            uid = await user_repo.create_user(db, {
-                "roll_no": roll_no,
-                "email": email,
-                "name": name,
-                "password_hash": "",
-                "role": "STUDENT",
-                "hostel_ids": hostel_ids,
-                "managed_hostel_ids": [],
-                "status": "INVITED",
-                "gender": _norm_gender(gender),
-                "year": year_val,
-                "program": row.get("program", ""),
-                "accessibility_verified": False,
-                "failed_logins": 0,
-                "locked_until": None,
-                "token_version": 0,
-                "activation_token_hash": hash_token(activation_token),
-                "activation_expires_at": now + timedelta(hours=72),
-            })
+            uid = await user_repo.create_user(
+                db,
+                {
+                    "roll_no": roll_no,
+                    "email": email,
+                    "name": name,
+                    "password_hash": "",
+                    "role": "STUDENT",
+                    "hostel_ids": hostel_ids,
+                    "managed_hostel_ids": [],
+                    "status": "INVITED",
+                    "gender": _norm_gender(gender),
+                    "year": year_val,
+                    "program": row.get("program", ""),
+                    "accessibility_verified": False,
+                    "failed_logins": 0,
+                    "locked_until": None,
+                    "token_version": 0,
+                    "activation_token_hash": hash_token(activation_token),
+                    "activation_expires_at": now + timedelta(hours=72),
+                },
+            )
             await repo.create_credit_account(db, uid, settings.C_INIT)
+            await db["outbox"].insert_one(
+                {
+                    "channel": "EMAIL",
+                    "to": email,
+                    "payload": {
+                        "type": "ACTIVATION",
+                        "url": f"{settings.APP_URL.rstrip('/')}/activate?token={activation_token}",
+                    },
+                    "status": "PENDING",
+                    "attempts": 0,
+                    "next_attempt_at": now,
+                    "expires_at": now + timedelta(hours=72),
+                    "created_at": now,
+                }
+            )
             tokens_issued.append({"user_id": uid, "roll_no": roll_no, "token": activation_token})
             created += 1
 
@@ -146,10 +229,11 @@ async def import_students_csv(
         "created": created,
         "updated": updated,
         "errors": errors,
-        "activation_tokens": tokens_issued[:20],
+        "activation_tokens": tokens_issued,
     }
 
 
+@transactional(lock="rbac_mutations")
 async def grant_role_by_email(
     db,
     *,
@@ -198,35 +282,82 @@ async def grant_role_by_email(
 
     now = _clock.now()
     existing_user = await user_repo.find_user_by_email(db, email)
+    await assert_role_change_allowed(db, actor, existing_user, role)
+
+    # Protect reservations for privileged roles even before the account exists.
+    if actor_role == "ADMIN":
+        privileged_grant = await db["role_grants"].find_one(
+            {
+                "email": email,
+                "role": {"$in": ["ADMIN", "AUDITOR", "SUPER_ADMIN"]},
+                "status": {"$in": ["PENDING", "ACTIVE"]},
+            }
+        )
+        if privileged_grant:
+            raise ForbiddenError("ADMIN cannot replace a privileged role grant")
 
     # Ensure no duplicate active grant of same role
     active_same = await db["role_grants"].find_one(
         {"email": email, "role": role, "status": {"$in": ["PENDING", "ACTIVE"]}}
     )
     if active_same:
+        if actor_role == "ADMIN" and not set(active_same.get("hostel_ids") or []).issubset(managed):
+            raise ForbiddenError(
+                "ADMIN cannot change a role grant outside their managed hostels",
+                code="HOSTEL_SCOPE_DENIED",
+            )
         # Update hostel scope on existing grant cleanly
         await db["role_grants"].update_one(
             {"_id": active_same["_id"]},
-            {"$set": {"hostel_ids": hostel_ids, "granted_by": str(actor["_id"]), "granted_at": now}},
+            {
+                "$set": {
+                    "hostel_ids": hostel_ids,
+                    "granted_by": str(actor["_id"]),
+                    "granted_at": now,
+                    "status": "ACTIVE" if existing_user else "PENDING",
+                    "applied_user_id": (str(existing_user["_id"]) if existing_user else None),
+                }
+            },
         )
         grant_id = str(active_same["_id"])
     else:
-        grant_id = await user_repo.create_role_grant(db, {
-            "email": email,
-            "role": role,
-            "hostel_ids": hostel_ids,
-            "status": "ACTIVE" if existing_user else "PENDING",
-            "granted_by": str(actor["_id"]),
-            "granted_at": now,
-            "applied_user_id": str(existing_user["_id"]) if existing_user else None,
-            "applied_at": now if existing_user else None,
-        })
+        grant_id = await user_repo.create_role_grant(
+            db,
+            {
+                "email": email,
+                "role": role,
+                "hostel_ids": hostel_ids,
+                "status": "ACTIVE" if existing_user else "PENDING",
+                "granted_by": str(actor["_id"]),
+                "granted_at": now,
+                "applied_user_id": str(existing_user["_id"]) if existing_user else None,
+                "applied_at": now if existing_user else None,
+            },
+        )
 
+    await db["role_grants"].update_many(
+        {
+            "email": email,
+            "_id": {"$ne": ObjectId(grant_id)},
+            "status": {"$in": ["PENDING", "ACTIVE"]},
+        },
+        {
+            "$set": {
+                "status": "REVOKED",
+                "revoked_by": str(actor["_id"]),
+                "revoked_at": now,
+            }
+        },
+    )
     if existing_user:
-        await user_repo.update_user(db, str(existing_user["_id"]), {
-            "role": role,
-            "managed_hostel_ids": hostel_ids,
-        })
+        await user_repo.update_user(
+            db,
+            str(existing_user["_id"]),
+            {
+                "role": role,
+                "managed_hostel_ids": hostel_ids,
+            },
+        )
         await user_repo.bump_token_version(db, str(existing_user["_id"]))
         status_out = "ACTIVE"
         msg = "Role granted and applied immediately"
@@ -234,17 +365,31 @@ async def grant_role_by_email(
         status_out = "PENDING"
         msg = "Grant recorded (PENDING) — applies automatically upon activation"
 
-    await repo.create_audit_log(db, {
-        "actor_id": str(actor["_id"]),
-        "role": actor_role or "",
-        "action": "GRANT_ROLE",
-        "target_type": "role_grant",
-        "target_id": grant_id,
-        "before": None,
-        "after": {"email": email, "role": role, "hostel_ids": hostel_ids, "status": status_out},
-        "request_id": "",
-        "ip": "",
-    })
+    await repo.create_audit_log(
+        db,
+        {
+            "actor_id": str(actor["_id"]),
+            "role": actor_role or "",
+            "action": "GRANT_ROLE",
+            "target_type": "role_grant",
+            "target_id": grant_id,
+            "before": None,
+            "after": {
+                "email": email,
+                "role": role,
+                "hostel_ids": hostel_ids,
+                "status": status_out,
+            },
+            "request_id": "",
+            "ip": "",
+        },
+    )
 
     doc = await db["role_grants"].find_one({"_id": ObjectId(grant_id)})
-    return {**(doc or {}), "_id": grant_id, "id": grant_id, "status": status_out, "message": msg}
+    return {
+        **(doc or {}),
+        "_id": grant_id,
+        "id": grant_id,
+        "status": status_out,
+        "message": msg,
+    }

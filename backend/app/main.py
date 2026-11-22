@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 from contextlib import asynccontextmanager
 
+from bson.errors import InvalidId
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -13,8 +14,12 @@ from fastapi.responses import JSONResponse
 from app.core.config import get_settings
 from app.core.errors import AppError
 from app.core.logging import configure_logging
-from app.core.middleware import RequestIDMiddleware, SecurityHeadersMiddleware
-from app.db.client import connect_db, close_db, get_db
+from app.core.middleware import (
+    RequestIDMiddleware,
+    SecurityHeadersMiddleware,
+    TimingMiddleware,
+)
+from app.db.client import close_db, connect_db, get_db
 from app.db.indexes import create_indexes
 from app.db.validators import create_validators
 
@@ -44,6 +49,7 @@ def create_app() -> FastAPI:
     )
 
     # ── Middlewares ────────────────────────────────────────────────────────────
+    app.add_middleware(TimingMiddleware)
     app.add_middleware(RequestIDMiddleware)
     app.add_middleware(SecurityHeadersMiddleware)
 
@@ -60,9 +66,33 @@ def create_app() -> FastAPI:
     @app.exception_handler(AppError)
     async def app_error_handler(request: Request, exc: AppError):
         request_id = getattr(request.state, "request_id", "")
+        actor = getattr(request.state, "user", None)
+        if exc.code == "HOSTEL_SCOPE_DENIED" and actor:
+            from app.repositories.core_repos import create_audit_log
+
+            await create_audit_log(
+                get_db(get_settings().MONGO_DB),
+                {
+                    "actor_id": str(actor["_id"]),
+                    "role": actor["role"],
+                    "action": "SCOPE_DENIED",
+                    "target_type": "request",
+                    "target_id": request.url.path,
+                    "request_id": request_id,
+                    "ip": request.client.host if request.client else "",
+                    "before": None,
+                    "after": {},
+                },
+            )
         return JSONResponse(
             status_code=exc.status_code,
-            content={"error": {"code": exc.code, "message": str(exc), "request_id": request_id}},
+            content={
+                "error": {
+                    "code": exc.code,
+                    "message": str(exc),
+                    "request_id": request_id,
+                }
+            },
         )
 
     @app.exception_handler(RequestValidationError)
@@ -77,6 +107,13 @@ def create_app() -> FastAPI:
                     "request_id": request_id,
                 }
             },
+        )
+
+    @app.exception_handler(InvalidId)
+    async def invalid_id_handler(request: Request, exc: InvalidId):
+        return JSONResponse(
+            status_code=404,
+            content={"error": {"code": "NOT_FOUND", "message": "Resource not found"}},
         )
 
     @app.exception_handler(Exception)
@@ -96,8 +133,17 @@ def create_app() -> FastAPI:
 
     # ── Routers ────────────────────────────────────────────────────────────────
     from app.api.routes import (
-        admin, allotments, auth, catalogue, cycles, exports, groups, health, insights,
+        admin,
+        allotments,
+        auth,
+        catalogue,
+        cycles,
+        exports,
+        groups,
+        health,
+        insights,
     )
+
     app.include_router(health.router, prefix="/api/v1")
     app.include_router(auth.router, prefix="/api/v1")
     app.include_router(catalogue.router, prefix="/api/v1")
