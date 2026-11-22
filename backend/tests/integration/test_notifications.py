@@ -11,13 +11,16 @@ from tests.conftest import auth_headers, seed_user
 
 async def _seed_notifications(db, user_id: str, types: list[str]) -> None:
     for t in types:
-        await repo.create_notification(db, {
-            "user_id": user_id,
-            "type": t,
-            "title": f"{t} title",
-            "body": "body",
-            "read": False,
-        })
+        await repo.create_notification(
+            db,
+            {
+                "user_id": user_id,
+                "type": t,
+                "title": f"{t} title",
+                "body": "body",
+                "read": False,
+            },
+        )
 
 
 @pytest.mark.asyncio
@@ -25,7 +28,9 @@ async def test_mark_all_read_only_touches_own_notifications(live_env):
     client, db, _ = live_env
     me = await seed_user(db, email="me@test.edu", roll_no="R1")
     other = await seed_user(db, email="other@test.edu", roll_no="R2")
-    await _seed_notifications(db, str(me["_id"]), ["GROUP_INVITE", "ALLOTMENT_HELD", "ALLOTMENT_HELD"])
+    await _seed_notifications(
+        db, str(me["_id"]), ["GROUP_INVITE", "ALLOTMENT_HELD", "ALLOTMENT_HELD"]
+    )
     await _seed_notifications(db, str(other["_id"]), ["GROUP_INVITE"])
     hdrs = await auth_headers(client, "me@test.edu")
 

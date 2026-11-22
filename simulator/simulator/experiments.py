@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import csv
 import os
-from typing import Dict, List, Optional
 
 try:
     import yaml  # type: ignore
@@ -13,7 +12,7 @@ except ImportError:
 
 from .engine import simulate_multi_cycle
 
-SCENARIOS: Dict[str, dict] = {
+SCENARIOS: dict[str, dict] = {
     "S1_baseline_random": {"policy": "random"},
     "S2_credit_weighted": {"policy": "credit_weighted"},
     "S3_min_credit": {"policy": "min_credit"},
@@ -28,12 +27,12 @@ SCENARIOS: Dict[str, dict] = {
 def _parse_simple_yaml(path: str) -> dict:
     """Fallback scalar YAML parser when PyYAML is not installed."""
     out: dict = {}
-    with open(path, "r", encoding="utf-8") as f:
+    with open(path, encoding="utf-8") as f:
         for raw_line in f:
             line = raw_line.split("#", 1)[0].strip()
             if not line or ":" not in line:
                 continue
-            k, v = [p.strip() for p in line.split(":", 1)]
+            k, v = (p.strip() for p in line.split(":", 1))
             low = v.lower()
             if low in ("true", "false"):
                 out[k] = low == "true"
@@ -47,7 +46,7 @@ def _parse_simple_yaml(path: str) -> dict:
 
 def _read_yaml_file(path: str) -> dict:
     if yaml is not None:
-        with open(path, "r", encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             return yaml.safe_load(f) or {}
     return _parse_simple_yaml(path)
 
@@ -68,14 +67,14 @@ def load_config(name_or_path: str = "base") -> dict:
 
 
 def run_all_experiments(
-    output_csv: Optional[str] = "results.csv",
+    output_csv: str | None = "results.csv",
     *,
-    config_path: Optional[str] = None,
-    cycles_override: Optional[int] = None,
-    seeds_override: Optional[int] = None,
-    policy_filter: Optional[str] = None,
-) -> List[dict]:
-    all_results: List[dict] = []
+    config_path: str | None = None,
+    cycles_override: int | None = None,
+    seeds_override: int | None = None,
+    policy_filter: str | None = None,
+) -> list[dict]:
+    all_results: list[dict] = []
 
     if policy_filter:
         scenarios = {f"custom_{policy_filter}": {"policy": policy_filter}}

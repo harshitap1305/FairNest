@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Callable
+from collections.abc import Callable
 
 from bson import ObjectId
 from fastapi import Request
@@ -20,7 +20,7 @@ async def get_current_user(request: Request, db) -> dict:
     if not auth_header.startswith("Bearer "):
         raise UnauthorizedError("Missing or malformed Authorization header", code="MISSING_TOKEN")
 
-    token = auth_header[len("Bearer "):]
+    token = auth_header[len("Bearer ") :]
     payload = decode_access_token(token)
 
     user_id = payload["sub"]

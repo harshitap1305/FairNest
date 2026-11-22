@@ -58,11 +58,32 @@ jobs:
           cache-dependency-path: backend/requirements.txt
 
       - name: Install backend dependencies
-        run: pip install -r backend/requirements.txt
+        run: pip install -r backend/requirements.txt -r simulator/requirements.txt
 
-      - name: Run backend test suite
+      - name: Backend and simulator lint/format
+        run: |
+          python -m ruff check backend simulator
+          python -m black --check backend simulator
+
+      - name: Backend coverage and planned thresholds
         working-directory: backend
-        run: python -m pytest -q
+        run: |
+          python -m coverage run --branch -m pytest -q
+          python -m coverage json -o coverage.json
+          python -m coverage xml -o coverage.xml
+          python scripts/check_coverage.py coverage.json --summary-out coverage-summary.json
+
+      - name: Backend and simulator dependency audit
+        run: pip-audit -r backend/requirements.txt -r simulator/requirements.txt
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: backend-coverage
+          path: |
+            backend/coverage.json
+            backend/coverage.xml
+            backend/coverage-summary.json
 
       - name: Run simulator tests
         working-directory: simulator
@@ -80,10 +101,55 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm test
       - run: npm run lint
       - run: npm run build
+      - run: npm audit --audit-level=low
+
+  browser:
+    name: Browser journeys, keyboard, mobile and accessibility
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      FAIRNEST_BROWSER_MONGO_URI: mongodb://127.0.0.1:27017/?replicaSet=rs0
+      FAIRNEST_TEST_PYTHON: python
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: pip install -r backend/requirements.txt
+      - name: Start MongoDB 7 test replica set
+        run: |
+          docker run -d --name browser-mongo -p 27017:27017 mongo:7 --replSet rs0 --bind_ip_all
+          for i in $(seq 1 30); do
+            docker exec browser-mongo mongosh --quiet --eval "db.adminCommand('ping')" && break
+            sleep 1
+          done
+          docker exec browser-mongo mongosh --quiet --eval "rs.initiate({_id:'rs0',members:[{_id:0,host:'localhost:27017'}]})"
+          for i in $(seq 1 30); do
+            docker exec browser-mongo mongosh --quiet --eval "db.hello().isWritablePrimary" | grep -q true && break
+            sleep 1
+          done
+      - run: npm ci
+        working-directory: frontend
+      - run: npx playwright install --with-deps chromium
+        working-directory: frontend
+      - run: npm run test:browser
+        working-directory: frontend
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-evidence
+          path: |
+            evaluation/phase6/browser-results.json
+            frontend/test-results/

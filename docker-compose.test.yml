@@ -3,7 +3,7 @@ services:
     image: mongo:7
     command: ["mongod", "--replSet", "rs0", "--bind_ip_all", "--port", "27018"]
     ports:
-      - "27018:27018"
+      - "127.0.0.1:27018:27018"
     healthcheck:
       test: >
         mongosh --port 27018 --quiet --eval "

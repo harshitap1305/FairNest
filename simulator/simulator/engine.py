@@ -4,19 +4,21 @@ from __future__ import annotations
 
 import hashlib
 import random
-from typing import Dict, List, Optional, Set, Tuple
 
 from app.allocator.core import (
     AllocationResult,
     AppIn,
     Policy,
     RoomIn,
-    allocate as core_allocate,
     apply_carry_over,
     assign_in_order,
     clamp_credits,
 )
+from app.allocator.core import (
+    allocate as core_allocate,
+)
 from app.fairness.engine import delta_for_outcome
+
 from .behaviour import simulate_confirmations
 from .generators import (
     SimCycleInput,
@@ -42,7 +44,7 @@ def _build_core_inputs(
     policy_name: str,
     seed: int,
     fill_rule: str = "EXACT",
-) -> Tuple[List[AppIn], Dict[str, RoomIn], Set[str], Policy, bytes]:
+) -> tuple[list[AppIn], dict[str, RoomIn], set[str], Policy, bytes]:
     if policy_name not in POLICIES:
         raise ValueError(f"Unknown policy: {policy_name}")
 
@@ -64,7 +66,7 @@ def _build_core_inputs(
         rng.shuffle(arrival_ids)
     arrival_order = {gid: idx for idx, gid in enumerate(arrival_ids)}
 
-    rooms_dict: Dict[str, RoomIn] = {
+    rooms_dict: dict[str, RoomIn] = {
         r.room_id: RoomIn(
             hostel_id=r.hostel_id,
             floor_no=r.floor_no,
@@ -73,9 +75,9 @@ def _build_core_inputs(
         )
         for r in cycle_input.rooms
     }
-    free_room_ids: Set[str] = set(rooms_dict.keys())
+    free_room_ids: set[str] = set(rooms_dict.keys())
 
-    apps_in: List[AppIn] = []
+    apps_in: list[AppIn] = []
     for g in cycle_input.groups:
         if not cycle_input.applications.get(g.group_id):
             continue  # Production rejects submissions with no ranked choices.
@@ -103,7 +105,7 @@ def _build_core_inputs(
             )
         )
 
-    seed_bytes = hashlib.sha256(f"{cycle_input.cycle_id}:{seed}".encode("utf-8")).digest()
+    seed_bytes = hashlib.sha256(f"{cycle_input.cycle_id}:{seed}".encode()).digest()
     policy_obj = Policy(fill_rule=fill_rule)
     return apps_in, rooms_dict, free_room_ids, policy_obj, seed_bytes
 
@@ -113,7 +115,7 @@ def allocate_detailed(
     policy_name: str,
     seed: int,
     fill_rule: str = "EXACT",
-) -> Tuple[AllocationResult, List[AppIn], Dict[str, RoomIn], Policy]:
+) -> tuple[AllocationResult, list[AppIn], dict[str, RoomIn], Policy]:
     """Run Round-1 allocation through canonical backend allocator."""
     apps_in, rooms_dict, free_room_ids, policy_obj, seed_bytes = _build_core_inputs(
         cycle_input, policy_name, seed, fill_rule=fill_rule
@@ -130,10 +132,10 @@ def allocate(
     policy_name: str,
     seed: int,
     fill_rule: str = "EXACT",
-) -> Dict[str, Optional[str]]:
+) -> dict[str, str | None]:
     """Return group_id -> room_id (or None if waitlisted) using canonical allocator."""
     result, _, _, _ = allocate_detailed(cycle_input, policy_name, seed, fill_rule=fill_rule)
-    allotments: Dict[str, Optional[str]] = {g.group_id: None for g in cycle_input.groups}
+    allotments: dict[str, str | None] = {g.group_id: None for g in cycle_input.groups}
     for a_out in result.allotments:
         allotments[a_out.app_id] = a_out.room_id
     return allotments
@@ -144,7 +146,7 @@ def run_simulation(
     policy_name: str,
     seed: int,
     p_confirm: float,
-    policy_cfg: Optional[dict] = None,
+    policy_cfg: dict | None = None,
 ) -> dict:
     """
     Simulate one full cycle:
@@ -162,12 +164,12 @@ def run_simulation(
     result, apps_in, rooms_dict, policy_obj = allocate_detailed(
         cycle_input, policy_name, seed, fill_rule=fill_rule
     )
-    app_lookup: Dict[str, AppIn] = {a.id: a for a in apps_in}
-    student_map: Dict[str, SimStudent] = {s.student_id: s for s in cycle_input.students}
+    app_lookup: dict[str, AppIn] = {a.id: a for a in apps_in}
+    student_map: dict[str, SimStudent] = {s.student_id: s for s in cycle_input.students}
 
-    free_rooms: Set[str] = set(rooms_dict.keys())
-    confirmed: Dict[str, dict] = {}
-    forfeited: Set[str] = set()
+    free_rooms: set[str] = set(rooms_dict.keys())
+    confirmed: dict[str, dict] = {}
+    forfeited: set[str] = set()
     n_round1_held = len(result.allotments)
     n_declined = 0
     n_offers = 0
@@ -354,7 +356,7 @@ def simulate_multi_cycle(
         ]
     }
 
-    per_student_got: Dict[str, List[bool]] = {s.student_id: [] for s in students}
+    per_student_got: dict[str, list[bool]] = {s.student_id: [] for s in students}
     all_student_records = []
     cycle_alloc_rates = []
     cycle_confirm_rates = []

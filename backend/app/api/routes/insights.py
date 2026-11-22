@@ -31,10 +31,14 @@ async def room_demand(cycle_id: str, user=Depends(get_current_user), db=Depends(
     withheld until enough applications exist that no single group can be identified.
     """
     cycle = await _load_cycle(db, cycle_id, user)
-    apps = await db["applications"].find(
-        {"cycle_id": cycle_id, "status": {"$in": list(insights_service.DEMAND_STATUSES)}},
-        {"status": 1, "group_size": 1, "ranked_choices": 1},
-    ).to_list(length=5000)
+    apps = (
+        await db["applications"]
+        .find(
+            {"cycle_id": cycle_id, "status": {"$in": list(insights_service.DEMAND_STATUSES)}},
+            {"status": 1, "group_size": 1, "ranked_choices": 1},
+        )
+        .to_list(length=5000)
+    )
     inventory = await cat_repo.list_inventory(db, cycle_id)
     fill_rule = cycle.get("policy", {}).get("fill_rule", "EXACT")
     result = insights_service.compute_room_demand(apps, inventory, fill_rule=fill_rule)

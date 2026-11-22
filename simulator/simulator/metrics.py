@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Dict, List
-
 from app.fairness.engine import (
     average_rank,
     group_vs_solo_success,
@@ -24,7 +22,7 @@ __all__ = [
 ]
 
 
-def compute_all_metrics(run_results: List[dict]) -> Dict[str, float | int]:
+def compute_all_metrics(run_results: list[dict]) -> dict[str, float | int]:
     """Aggregate fairness and efficiency metrics across simulation runs."""
     if not run_results:
         return {}
@@ -32,7 +30,9 @@ def compute_all_metrics(run_results: List[dict]) -> Dict[str, float | int]:
     allocation_rates = [float(r.get("allocation_rate", 0.0)) for r in run_results]
     confirm_rates = [float(r.get("confirm_rate", 0.0)) for r in run_results]
     jains = [float(r.get("jain_index", r.get("allocation_rate", 0.0))) for r in run_results]
-    avg_ranks = [float(r.get("average_rank", 0.0)) for r in run_results if r.get("average_rank", 0.0) > 0]
+    avg_ranks = [
+        float(r.get("average_rank", 0.0)) for r in run_results if r.get("average_rank", 0.0) > 0
+    ]
     top1s = [float(r.get("top_1_rate", 0.0)) for r in run_results]
     streaks = [int(r.get("max_losing_streak", 0)) for r in run_results]
 

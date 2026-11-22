@@ -40,3 +40,12 @@ evaluation/**/*-api*.prom
 # Private backup artifacts
 .backups/
 *.cms
+
+# Browser traces/screenshots may contain test session data
+frontend/test-results/
+frontend/playwright-report/
+
+# Local coverage commands; committed evidence lives under evaluation/.
+backend/coverage.json
+backend/coverage.xml
+backend/coverage-summary.json

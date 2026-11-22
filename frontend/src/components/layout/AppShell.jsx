@@ -1,5 +1,5 @@
 import React, { Suspense, useState } from 'react'
-import { Outlet, useNavigate } from 'react-router-dom'
+import { Outlet, useNavigate, Link as RouterLink } from 'react-router-dom'
 import {
   AppBar,
   Box,
@@ -14,6 +14,7 @@ import {
   ListItemIcon,
   Tooltip,
 } from '@mui/material'
+import MenuIcon from '@mui/icons-material/Menu'
 import NotificationsIcon from '@mui/icons-material/Notifications'
 import AccountCircleIcon from '@mui/icons-material/AccountCircle'
 import ManageAccountsIcon from '@mui/icons-material/ManageAccounts'
@@ -32,6 +33,7 @@ const DRAWER_WIDTH = 240
 export default function AppShell() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
+  const [mobileOpen, setMobileOpen] = useState(false)
   const [anchorEl, setAnchorEl] = useState(null)
   const { mode, toggle: toggleColorMode } = useColorMode()
 
@@ -54,7 +56,10 @@ export default function AppShell() {
   }
 
   return (
-    <Box sx={{ display: 'flex' }}>
+    <Box sx={{ display: 'flex', minWidth: 0 }}>
+      <Box component="a" href="#main-content" sx={{ position: 'fixed', left: 8, top: -100, zIndex: 1500, p: 1, bgcolor: 'background.paper', '&:focus': { top: 8 } }}>
+        Skip to content
+      </Box>
       <AppBar
         position="fixed"
         sx={{
@@ -64,12 +69,15 @@ export default function AppShell() {
         }}
       >
         <Toolbar>
+          <IconButton color="inherit" aria-label="Open navigation" aria-expanded={mobileOpen} onClick={() => setMobileOpen(true)} sx={{ display: { xs: 'inline-flex', md: 'none' }, mr: 1 }}>
+            <MenuIcon />
+          </IconButton>
           <Typography
             variant="h6"
             noWrap
-            component="div"
-            sx={{ flexGrow: 1, fontWeight: 700, cursor: 'pointer' }}
-            onClick={() => navigate('/')}
+            component={RouterLink}
+            to="/"
+            sx={{ flexGrow: 1, fontWeight: 700, color: 'inherit', textDecoration: 'none' }}
           >
             FairNest
           </Typography>
@@ -124,22 +132,17 @@ export default function AppShell() {
         </Toolbar>
       </AppBar>
 
-      <Drawer
-        variant="permanent"
-        sx={{
-          width: DRAWER_WIDTH,
-          flexShrink: 0,
-          '& .MuiDrawer-paper': {
-            width: DRAWER_WIDTH,
-            boxSizing: 'border-box',
-          },
-        }}
-      >
+      <Drawer variant="temporary" open={mobileOpen} onClose={() => setMobileOpen(false)}
+        sx={{ display: { xs: 'block', md: 'none' }, '& .MuiDrawer-paper': { width: DRAWER_WIDTH } }}>
         <Toolbar />
-        <Sidebar />
+        <Box component="nav" aria-label="Main navigation" onClick={() => setMobileOpen(false)}><Sidebar /></Box>
+      </Drawer>
+      <Drawer variant="permanent" sx={{ display: { xs: 'none', md: 'block' }, width: DRAWER_WIDTH, flexShrink: 0, '& .MuiDrawer-paper': { width: DRAWER_WIDTH, boxSizing: 'border-box' } }}>
+        <Toolbar />
+        <Box component="nav" aria-label="Main navigation"><Sidebar /></Box>
       </Drawer>
 
-      <Box component="main" sx={{ flexGrow: 1, minHeight: '100vh', bgcolor: 'background.default' }}>
+      <Box component="main" id="main-content" tabIndex={-1} sx={{ minWidth: 0, flexGrow: 1, minHeight: '100vh', bgcolor: 'background.default' }}>
         <Toolbar />
         {/* Pages are lazy-loaded; keep the shell visible while a page chunk loads */}
         <Suspense fallback={<LoadingSpinner minHeight="60vh" />}>

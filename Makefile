@@ -1,4 +1,4 @@
-.PHONY: up down seed test lint sim evaluate-sim evaluate-system evaluate-performance test-sim ha-up ha-down verify-operations verify-alerts
+.PHONY: up down seed test lint sim evaluate-sim evaluate-system evaluate-performance test-sim ha-up ha-down verify-operations verify-alerts test-browser coverage audit
 
 up:
 	docker compose up --build -d
@@ -14,7 +14,8 @@ test:
 	docker compose -f docker-compose.test.yml up --build --abort-on-container-exit --exit-code-from backend_test
 
 lint:
-	cd backend && ruff check . && black --check .
+	python -m ruff check backend simulator
+	python -m black --check backend simulator
 	cd frontend && npm run lint
 
 sim:
@@ -51,3 +52,16 @@ verify-operations:
 verify-alerts:
 	promtool check rules ops/monitoring/alerts.yml
 	promtool test rules ops/monitoring/alerts.test.yml
+
+# Requires a local test replica set. Browser fixtures reset only fairnest_browser_*.
+test-browser:
+	cd frontend && npm run test:browser
+
+coverage:
+	cd backend && python -m coverage run --branch -m pytest -q
+	cd backend && python -m coverage json -o coverage.json
+	python backend/scripts/check_coverage.py backend/coverage.json --summary-out backend/coverage-summary.json
+
+audit:
+	pip-audit -r backend/requirements.txt -r simulator/requirements.txt
+	cd frontend && npm audit --audit-level=low

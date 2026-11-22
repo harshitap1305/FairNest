@@ -9,8 +9,13 @@ from bson import ObjectId
 from app.core import clock as _clock
 
 ACTIVE_CYCLE_STATES = (
-    "DRAFT", "SCHEDULED", "APPLICATIONS_OPEN", "APPLICATIONS_CLOSED", "ALLOCATING",
-    "ALLOTMENT_ACTIVE", "CLOSED",
+    "DRAFT",
+    "SCHEDULED",
+    "APPLICATIONS_OPEN",
+    "APPLICATIONS_CLOSED",
+    "ALLOCATING",
+    "ALLOTMENT_ACTIVE",
+    "CLOSED",
 )
 EXPIRING_SOON_HOURS = 6
 CLOSING_SOON_HOURS = 24
@@ -18,10 +23,12 @@ CLOSING_SOON_HOURS = 24
 
 async def _count_by(db, collection: str, match: dict, field: str) -> dict[str, dict[str, int]]:
     """{cycle_id: {value_of_field: count}} for documents matching ``match``."""
-    cursor = await db[collection].aggregate([
-        {"$match": match},
-        {"$group": {"_id": {"c": "$cycle_id", "v": f"${field}"}, "n": {"$sum": 1}}},
-    ])
+    cursor = await db[collection].aggregate(
+        [
+            {"$match": match},
+            {"$group": {"_id": {"c": "$cycle_id", "v": f"${field}"}, "n": {"$sum": 1}}},
+        ]
+    )
     out: dict[str, dict[str, int]] = {}
     async for row in cursor:
         out.setdefault(row["_id"]["c"], {})[str(row["_id"]["v"])] = row["n"]
@@ -44,26 +51,58 @@ async def build_overview(db, hostel_ids: list[str] | None) -> dict:
     hostels = {
         str(h["_id"]): h.get("name", "")
         async for h in db["hostels"].find(
-            {"_id": {"$in": [ObjectId(c["hostel_id"]) for c in cycles if ObjectId.is_valid(c["hostel_id"])]}},
+            {
+                "_id": {
+                    "$in": [
+                        ObjectId(c["hostel_id"])
+                        for c in cycles
+                        if ObjectId.is_valid(c["hostel_id"])
+                    ]
+                }
+            },
             {"name": 1},
         )
     }
 
     soon = now + timedelta(hours=EXPIRING_SOON_HOURS)
-    expiring = await db["allotments"].find({
-        **in_cycles, "status": "HELD", "expires_at": {"$gt": now, "$lte": soon},
-    }).sort("expires_at", 1).to_list(length=50)
+    expiring = (
+        await db["allotments"]
+        .find(
+            {
+                **in_cycles,
+                "status": "HELD",
+                "expires_at": {"$gt": now, "$lte": soon},
+            }
+        )
+        .sort("expires_at", 1)
+        .to_list(length=50)
+    )
     rooms = {
         str(r["_id"]): r.get("room_no", "")
         async for r in db["rooms"].find(
-            {"_id": {"$in": [ObjectId(a["room_id"]) for a in expiring if ObjectId.is_valid(a.get("room_id", ""))]}},
+            {
+                "_id": {
+                    "$in": [
+                        ObjectId(a["room_id"])
+                        for a in expiring
+                        if ObjectId.is_valid(a.get("room_id", ""))
+                    ]
+                }
+            },
             {"room_no": 1},
         )
     }
     cycle_names = {str(c["_id"]): c.get("name", "") for c in cycles}
 
     rows = []
-    totals = {"applications": 0, "held": 0, "confirmed": 0, "waitlisted": 0, "rooms": 0, "rooms_free": 0}
+    totals = {
+        "applications": 0,
+        "held": 0,
+        "confirmed": 0,
+        "waitlisted": 0,
+        "rooms": 0,
+        "rooms_free": 0,
+    }
     for c in cycles:
         cid = str(c["_id"])
         a = apps.get(cid, {})
@@ -100,7 +139,8 @@ async def build_overview(db, hostel_ids: list[str] | None) -> dict:
     closing_soon = [
         {"cycle_id": r["cycle_id"], "name": r["name"], "apply_close_at": r["apply_close_at"]}
         for r in rows
-        if r["status"] == "APPLICATIONS_OPEN" and r["apply_close_at"]
+        if r["status"] == "APPLICATIONS_OPEN"
+        and r["apply_close_at"]
         and now < r["apply_close_at"] <= now + timedelta(hours=CLOSING_SOON_HOURS)
     ]
     expiring_holds = [
@@ -110,7 +150,9 @@ async def build_overview(db, hostel_ids: list[str] | None) -> dict:
             "cycle_name": cycle_names.get(x["cycle_id"], ""),
             "room_no": rooms.get(str(x.get("room_id")), ""),
             "expires_at": x["expires_at"],
-            "pending_members": sum(1 for m in x.get("members", []) if m.get("accept_status") == "PENDING"),
+            "pending_members": sum(
+                1 for m in x.get("members", []) if m.get("accept_status") == "PENDING"
+            ),
             "member_count": len(x.get("members", [])),
         }
         for x in expiring[:10]

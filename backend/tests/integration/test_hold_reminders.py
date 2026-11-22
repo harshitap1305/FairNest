@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from bson import ObjectId
 
 from app import worker
 
-NOW = datetime(2026, 11, 1, 12, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 11, 1, 12, 0, tzinfo=UTC)
 
 
 async def _insert_hold(db, *, expires_in: timedelta, members: list[tuple[str, str]], status="HELD"):
@@ -35,7 +35,9 @@ async def _insert_hold(db, *, expires_in: timedelta, members: list[tuple[str, st
 async def test_reminds_only_pending_members_once(live_env):
     _, db, _ = live_env
     hold = await _insert_hold(
-        db, expires_in=timedelta(hours=3), members=[("u1", "ACCEPTED"), ("u2", "PENDING"), ("u3", "PENDING")]
+        db,
+        expires_in=timedelta(hours=3),
+        members=[("u1", "ACCEPTED"), ("u2", "PENDING"), ("u3", "PENDING")],
     )
 
     sent = await worker.run_hold_reminders(db, now=NOW, reminder_hours=6)
@@ -46,7 +48,9 @@ async def test_reminds_only_pending_members_once(live_env):
     assert notes[0]["allotment_id"] == str(hold["_id"])
 
     # A second pass (or a second worker) must not send duplicates
-    assert await worker.run_hold_reminders(db, now=NOW + timedelta(minutes=30), reminder_hours=6) == 0
+    assert (
+        await worker.run_hold_reminders(db, now=NOW + timedelta(minutes=30), reminder_hours=6) == 0
+    )
     stored = await db["allotments"].find_one({"_id": hold["_id"]})
     assert stored["reminder_sent_at"] is not None
 
@@ -56,7 +60,9 @@ async def test_skips_holds_outside_window_or_not_held(live_env):
     _, db, _ = live_env
     await _insert_hold(db, expires_in=timedelta(hours=20), members=[("far", "PENDING")])
     await _insert_hold(db, expires_in=timedelta(minutes=-5), members=[("past", "PENDING")])
-    await _insert_hold(db, expires_in=timedelta(hours=1), members=[("done", "PENDING")], status="CONFIRMED")
+    await _insert_hold(
+        db, expires_in=timedelta(hours=1), members=[("done", "PENDING")], status="CONFIRMED"
+    )
 
     assert await worker.run_hold_reminders(db, now=NOW, reminder_hours=6) == 0
     assert await db["notifications"].count_documents({}) == 0

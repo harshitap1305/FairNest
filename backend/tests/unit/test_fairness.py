@@ -47,13 +47,31 @@ def test_group_weight_variants():
 
 def test_settlement_deltas_no_payment():
     p = DEFAULT_POLICY
-    assert delta_for_outcome(p, "CONFIRMED", rank_obtained=1, n_choices=5) == (-3, "SETTLEMENT_CONFIRMED")
-    assert delta_for_outcome(p, "CONFIRMED", rank_obtained=2, n_choices=5) == (-2, "SETTLEMENT_CONFIRMED")
-    assert delta_for_outcome(p, "CONFIRMED", rank_obtained=3, n_choices=5) == (-1, "SETTLEMENT_CONFIRMED")
-    assert delta_for_outcome(p, "CONFIRMED", rank_obtained=4, n_choices=5) == (0, "SETTLEMENT_CONFIRMED")
-    assert delta_for_outcome(p, "CONFIRMED", rank_obtained=5, n_choices=5) == (0, "SETTLEMENT_CONFIRMED")
+    assert delta_for_outcome(p, "CONFIRMED", rank_obtained=1, n_choices=5) == (
+        -3,
+        "SETTLEMENT_CONFIRMED",
+    )
+    assert delta_for_outcome(p, "CONFIRMED", rank_obtained=2, n_choices=5) == (
+        -2,
+        "SETTLEMENT_CONFIRMED",
+    )
+    assert delta_for_outcome(p, "CONFIRMED", rank_obtained=3, n_choices=5) == (
+        -1,
+        "SETTLEMENT_CONFIRMED",
+    )
+    assert delta_for_outcome(p, "CONFIRMED", rank_obtained=4, n_choices=5) == (
+        0,
+        "SETTLEMENT_CONFIRMED",
+    )
+    assert delta_for_outcome(p, "CONFIRMED", rank_obtained=5, n_choices=5) == (
+        0,
+        "SETTLEMENT_CONFIRMED",
+    )
     # Fallback room (rank_obtained > n_choices) -> default (+1)
-    assert delta_for_outcome(p, "CONFIRMED", rank_obtained=6, n_choices=5) == (1, "SETTLEMENT_CONFIRMED")
+    assert delta_for_outcome(p, "CONFIRMED", rank_obtained=6, n_choices=5) == (
+        1,
+        "SETTLEMENT_CONFIRMED",
+    )
     assert delta_for_outcome(p, "UNALLOTTED") == (2, "SETTLEMENT_UNALLOTTED")
     assert delta_for_outcome(p, "FORFEITED") == (-2, "SETTLEMENT_FORFEITED")
     assert delta_for_outcome(p, "LATE_CANCELLED") == (-1, "SETTLEMENT_LATE_CANCELLED")
@@ -82,9 +100,11 @@ def test_credit_bands_and_streaks():
     assert bands["3-5"] == 1.0
     assert bands["6-10"] == 0.5
 
-    gvs = group_vs_solo_success([
-        {"group_size": 1, "got_room": True},
-        {"group_size": 3, "got_room": False},
-    ])
+    gvs = group_vs_solo_success(
+        [
+            {"group_size": 1, "got_room": True},
+            {"group_size": 3, "got_room": False},
+        ]
+    )
     assert gvs == {"solo": 1.0, "group": 0.0}
     assert longest_losing_streak([True, False, False, False, True, False]) == 3

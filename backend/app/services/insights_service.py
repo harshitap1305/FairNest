@@ -17,7 +17,12 @@ MIN_APPLICATIONS_FOR_DEMAND = 3
 
 # Applications that express real demand (drafts and withdrawn ones do not).
 DEMAND_STATUSES = (
-    "SUBMITTED", "ALLOTTED", "WAITLISTED", "CONFIRMED", "FORFEITED", "UNALLOTTED",
+    "SUBMITTED",
+    "ALLOTTED",
+    "WAITLISTED",
+    "CONFIRMED",
+    "FORFEITED",
+    "UNALLOTTED",
 )
 
 
@@ -60,12 +65,14 @@ def compute_room_demand(
     for size in sorted(groups_by_size):
         rooms = sum(1 for inv in inventory if _fits(fill_rule, size, int(inv.get("capacity", 0))))
         groups = groups_by_size[size]
-        by_size.append({
-            "group_size": size,
-            "groups": groups,
-            "matching_rooms": rooms,
-            "groups_per_room": round(groups / rooms, 2) if rooms else None,
-        })
+        by_size.append(
+            {
+                "group_size": size,
+                "groups": groups,
+                "matching_rooms": rooms,
+                "groups_per_room": round(groups / rooms, 2) if rooms else None,
+            }
+        )
 
     if n_apps < min_applications:
         return {
@@ -126,7 +133,11 @@ def compute_room_demand(
 def cascade_sort_key(app: dict):
     """Same ordering run_cascade uses: reinserts first, then original Round-1 order."""
     oi = app.get("order_index")
-    return (not bool(app.get("reinsert", False)), oi if oi is not None else 10**9, str(app.get("_id")))
+    return (
+        not bool(app.get("reinsert", False)),
+        oi if oi is not None else 10**9,
+        str(app.get("_id")),
+    )
 
 
 def compute_waitlist_position(

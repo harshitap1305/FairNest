@@ -66,9 +66,10 @@ async def local_smtp(context, implicit):
         finally:
             writer.close()
             try:
-                await writer.wait_closed()
-            except (ConnectionError, ssl.SSLError):
-                pass
+                async with asyncio.timeout(1):
+                    await writer.wait_closed()
+            except (ConnectionError, ssl.SSLError, TimeoutError):
+                writer.transport.abort()
             tasks.discard(task)
 
     server = await asyncio.start_server(handle, "127.0.0.1", 0, ssl=context if implicit else None)

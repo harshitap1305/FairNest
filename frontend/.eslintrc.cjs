@@ -14,6 +14,7 @@ module.exports = {
   settings: {
     react: { version: 'detect' },
   },
+  overrides: [{ files: ['e2e/**/*.js', 'playwright.config.js', 'vite.config.js', 'tests/**/*.js'], env: { node: true } }],
   rules: {
     'react/react-in-jsx-scope': 'off',
     'react/prop-types': 'off',

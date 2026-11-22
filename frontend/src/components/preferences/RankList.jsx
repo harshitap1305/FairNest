@@ -32,6 +32,7 @@ function RankItem({ item, index, total, onMoveUp, onMoveDown, onRemove }) {
   }
 
   const isFloor = item.kind === 'FLOOR'
+  const itemLabel = isFloor ? `Floor ${item.floor_no}` : `Room ${item.room_no || item.room_id}`
 
   return (
     <Paper
@@ -48,7 +49,7 @@ function RankItem({ item, index, total, onMoveUp, onMoveDown, onRemove }) {
         bgcolor: isDragging ? 'action.hover' : 'background.paper',
       }}
     >
-      <IconButton size="small" {...attributes} {...listeners} sx={{ cursor: 'grab', mr: 0.5 }}>
+      <IconButton size="small" {...attributes} {...listeners} aria-label={`Reorder ${itemLabel}`} sx={{ cursor: 'grab', mr: 0.5 }}>
         <DragHandleIcon fontSize="small" />
       </IconButton>
 
@@ -81,20 +82,20 @@ function RankItem({ item, index, total, onMoveUp, onMoveDown, onRemove }) {
 
       <Tooltip title="Move up">
         <span>
-          <IconButton size="small" onClick={() => onMoveUp(index)} disabled={index === 0}>
+          <IconButton size="small" aria-label={`Move ${itemLabel} up`} onClick={() => onMoveUp(index)} disabled={index === 0}>
             <ArrowUpwardIcon fontSize="small" />
           </IconButton>
         </span>
       </Tooltip>
       <Tooltip title="Move down">
         <span>
-          <IconButton size="small" onClick={() => onMoveDown(index)} disabled={index === total - 1}>
+          <IconButton size="small" aria-label={`Move ${itemLabel} down`} onClick={() => onMoveDown(index)} disabled={index === total - 1}>
             <ArrowDownwardIcon fontSize="small" />
           </IconButton>
         </span>
       </Tooltip>
       <Tooltip title="Remove">
-        <IconButton size="small" onClick={() => onRemove(index)} color="error">
+        <IconButton size="small" aria-label={`Remove ${itemLabel}`} onClick={() => onRemove(index)} color="error">
           <DeleteIcon fontSize="small" />
         </IconButton>
       </Tooltip>

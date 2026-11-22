@@ -46,9 +46,7 @@ async def create_idempotency(
         pass  # Already stored; that's fine
 
 
-async def check_idempotency(
-    db, user_id: str, key: str, request_hash: str
-) -> dict | None:
+async def check_idempotency(db, user_id: str, key: str, request_hash: str) -> dict | None:
     """
     Check for an existing idempotency record.
     - If found and request_hash matches: return stored response.

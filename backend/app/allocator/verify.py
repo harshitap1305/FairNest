@@ -1,7 +1,7 @@
 """Pure functions for allocation verification (seed commitment + output hash)."""
+
 import hashlib
 import json
-from typing import List
 
 
 def compute_seed_commitment(seed_secret: str) -> str:
@@ -9,7 +9,7 @@ def compute_seed_commitment(seed_secret: str) -> str:
     return hashlib.sha256(seed_secret.encode("utf-8")).hexdigest()
 
 
-def compute_input_hash(applications: List[dict]) -> str:
+def compute_input_hash(applications: list[dict]) -> str:
     """
     Deterministic hash of the application set.
     applications: list of {"group_id": str, "choices": list[str], "weight": float}
@@ -30,7 +30,7 @@ def compute_input_hash(applications: List[dict]) -> str:
     ).hexdigest()
 
 
-def compute_output_hash(allotments: List[dict]) -> str:
+def compute_output_hash(allotments: list[dict]) -> str:
     """
     Deterministic hash of the allocation output.
     allotments: list of {"group_id": str, "room_id": str|None, "order_index": int}

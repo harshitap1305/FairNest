@@ -27,7 +27,9 @@ def test_parse_room_entries_capacity_overrides():
 
 
 def test_parse_room_entries_flags_invalid_tokens():
-    parsed, dups, invalid = parse_room_entries("201, bad@@room, 202:9, 203:0, 204:abc", default_capacity=2)
+    parsed, dups, invalid = parse_room_entries(
+        "201, bad@@room, 202:9, 203:0, 204:abc", default_capacity=2
+    )
     assert parsed == [{"room_no": "201", "capacity": 2}]
     assert dups == []
     assert len(invalid) == 4

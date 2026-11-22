@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import os
-import sys
 import random
+import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
@@ -14,7 +14,9 @@ from app.core.security import hash_password
 from app.db.client import close_db, connect_db, get_db
 from app.db.indexes import create_indexes
 from app.db.validators import create_validators
-from app.repositories import catalogue as cat_repo, core_repos as repo, users as user_repo
+from app.repositories import catalogue as cat_repo
+from app.repositories import core_repos as repo
+from app.repositories import users as user_repo
 
 HOSTELS = [
     {
@@ -49,20 +51,55 @@ HOSTELS = [
 
 # Rooms per floor: (from, to, capacity) — giving ~25 beds/hostel = 100 total
 FLOOR_ROOMS = [
-    [(101, 102, 1), (103, 106, 2)],       # floor 1: 2 singles + 4 doubles = 10 beds
-    [(201, 202, 1), (203, 206, 2)],       # floor 2
-    [(301, 302, 2), (303, 304, 3)],       # floor 3: 4 doubles + 6 triple = 14 beds
-    [(401, 402, 2), (403, 404, 3)],       # floor 4
-    [(501, 501, 4), (502, 503, 2)],       # floor 5: 1 quad + 2 doubles = 8 beds
+    [(101, 102, 1), (103, 106, 2)],  # floor 1: 2 singles + 4 doubles = 10 beds
+    [(201, 202, 1), (203, 206, 2)],  # floor 2
+    [(301, 302, 2), (303, 304, 3)],  # floor 3: 4 doubles + 6 triple = 14 beds
+    [(401, 402, 2), (403, 404, 3)],  # floor 4
+    [(501, 501, 4), (502, 503, 2)],  # floor 5: 1 quad + 2 doubles = 8 beds
 ]
 
 rng = random.Random(42)
 NAMES = [
-    "Aarav", "Aditya", "Amit", "Ananya", "Arjun", "Ayesha", "Deepak", "Divya",
-    "Gaurav", "Harsha", "Ishaan", "Jaya", "Kiran", "Lakshmi", "Manish", "Meera",
-    "Nikhil", "Nisha", "Pankaj", "Priya", "Rahul", "Riya", "Rohit", "Sakshi",
-    "Sandeep", "Shreya", "Siddharth", "Simran", "Sunil", "Swati", "Tarun", "Uma",
-    "Varun", "Vidya", "Vikram", "Vinita", "Vishal", "Yamini", "Zaheer", "Zara",
+    "Aarav",
+    "Aditya",
+    "Amit",
+    "Ananya",
+    "Arjun",
+    "Ayesha",
+    "Deepak",
+    "Divya",
+    "Gaurav",
+    "Harsha",
+    "Ishaan",
+    "Jaya",
+    "Kiran",
+    "Lakshmi",
+    "Manish",
+    "Meera",
+    "Nikhil",
+    "Nisha",
+    "Pankaj",
+    "Priya",
+    "Rahul",
+    "Riya",
+    "Rohit",
+    "Sakshi",
+    "Sandeep",
+    "Shreya",
+    "Siddharth",
+    "Simran",
+    "Sunil",
+    "Swati",
+    "Tarun",
+    "Uma",
+    "Varun",
+    "Vidya",
+    "Vikram",
+    "Vinita",
+    "Vishal",
+    "Yamini",
+    "Zaheer",
+    "Zara",
 ]
 
 
@@ -86,24 +123,30 @@ async def main():
         hid = await cat_repo.create_hostel(db, h_data)
         hostel_ids[h_data["code"]] = hid
         for floor_no in range(1, 6):
-            fid = await cat_repo.create_floor(db, {
-                "hostel_id": hid,
-                "floor_no": floor_no,
-                "label": f"Floor {floor_no}",
-                "active": True,
-            })
+            fid = await cat_repo.create_floor(
+                db,
+                {
+                    "hostel_id": hid,
+                    "floor_no": floor_no,
+                    "label": f"Floor {floor_no}",
+                    "active": True,
+                },
+            )
             rooms_config = FLOOR_ROOMS[floor_no - 1]
-            for (from_no, to_no, cap) in rooms_config:
+            for from_no, to_no, cap in rooms_config:
                 for room_no_int in range(from_no, to_no + 1):
-                    await cat_repo.create_room(db, {
-                        "hostel_id": hid,
-                        "floor_id": fid,
-                        "floor_no": floor_no,
-                        "room_no": str(room_no_int),
-                        "capacity": cap,
-                        "features": [],
-                        "status": "ACTIVE",
-                    })
+                    await cat_repo.create_room(
+                        db,
+                        {
+                            "hostel_id": hid,
+                            "floor_id": fid,
+                            "floor_no": floor_no,
+                            "room_no": str(room_no_int),
+                            "capacity": cap,
+                            "features": [],
+                            "status": "ACTIVE",
+                        },
+                    )
         print(f"  Created hostel {h_data['code']} with 5 floors")
 
     email_domain = (
@@ -130,21 +173,24 @@ async def main():
             await user_repo.update_user(db, str(existing_by_roll["_id"]), {"email": email})
             updated_count += 1
             continue
-        uid = await user_repo.create_user(db, {
-            "roll_no": roll_no,
-            "email": email,
-            "name": name,
-            "password_hash": hash_password("demo_password_123"),
-            "role": "STUDENT",
-            "hostel_ids": [hid],
-            "managed_hostel_ids": [],
-            "status": "ACTIVE",
-            "gender": gender,
-            "year": year,
-            "program": "B.Tech",
-            "token_version": 0,
-            "activation_token_hash": None,
-        })
+        uid = await user_repo.create_user(
+            db,
+            {
+                "roll_no": roll_no,
+                "email": email,
+                "name": name,
+                "password_hash": hash_password("demo_password_123"),
+                "role": "STUDENT",
+                "hostel_ids": [hid],
+                "managed_hostel_ids": [],
+                "status": "ACTIVE",
+                "gender": gender,
+                "year": year,
+                "program": "B.Tech",
+                "token_version": 0,
+                "activation_token_hash": None,
+            },
+        )
         await repo.create_credit_account(db, uid, settings.C_INIT)
         created_count += 1
 

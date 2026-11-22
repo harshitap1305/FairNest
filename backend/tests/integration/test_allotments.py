@@ -8,11 +8,18 @@ from bson import ObjectId
 from tests.conftest import auth_headers, seed_user
 
 
-async def _setup_hostel_and_rooms(client, admin_hdrs, *, code: str, room_numbers: str, default_cap: int = 2):
+async def _setup_hostel_and_rooms(
+    client, admin_hdrs, *, code: str, room_numbers: str, default_cap: int = 2
+):
     r_h = await client.post(
         "/api/v1/admin/hostels",
         headers=admin_hdrs,
-        json={"name": f"Hostel {code}", "code": code, "allowed_gender": "M", "allowed_years": [1, 2]},
+        json={
+            "name": f"Hostel {code}",
+            "code": code,
+            "allowed_gender": "M",
+            "allowed_years": [1, 2],
+        },
     )
     assert r_h.status_code == 200, r_h.text
     hostel_id = r_h.json()["_id"]
@@ -29,7 +36,10 @@ async def _setup_hostel_and_rooms(client, admin_hdrs, *, code: str, room_numbers
     dry = await client.post(
         f"/api/v1/admin/floors/{floor_id}/rooms/from-list?dry_run=true",
         headers=admin_hdrs,
-        json={"room_numbers": f"{room_numbers}, {room_numbers.split(',')[0].strip()}", "capacity": default_cap},
+        json={
+            "room_numbers": f"{room_numbers}, {room_numbers.split(',')[0].strip()}",
+            "capacity": default_cap,
+        },
     )
     assert dry.status_code == 200, dry.text
     assert len(dry.json()["duplicates_in_input"]) >= 1
@@ -51,10 +61,16 @@ async def test_full_lifecycle_accept_all_confirms_without_payment(live_env):
     await seed_user(db, email="admin@test.edu", role="SUPER_ADMIN", name="Super Admin")
     admin_hdrs = await auth_headers(client, "admin@test.edu")
 
-    hostel_id, _ = await _setup_hostel_and_rooms(client, admin_hdrs, code="H1", room_numbers="101:2, 102:1")
+    hostel_id, _ = await _setup_hostel_and_rooms(
+        client, admin_hdrs, code="H1", room_numbers="101:2, 102:1"
+    )
 
-    await seed_user(db, email="s1@test.edu", roll_no="B22001", role="STUDENT", hostel_ids=[hostel_id], credits=4)
-    await seed_user(db, email="s2@test.edu", roll_no="B22002", role="STUDENT", hostel_ids=[hostel_id], credits=4)
+    await seed_user(
+        db, email="s1@test.edu", roll_no="B22001", role="STUDENT", hostel_ids=[hostel_id], credits=4
+    )
+    await seed_user(
+        db, email="s2@test.edu", roll_no="B22002", role="STUDENT", hostel_ids=[hostel_id], credits=4
+    )
     await seed_user(db, email="auditor@test.edu", role="AUDITOR")
     h_s1 = await auth_headers(client, "s1@test.edu")
     h_s2 = await auth_headers(client, "s2@test.edu")
@@ -125,8 +141,14 @@ async def test_full_lifecycle_accept_all_confirms_without_payment(live_env):
     # Close window -> Preview -> Run Allocation
     cw = await client.post(f"/api/v1/admin/cycles/{cycle_id}/close-window", headers=admin_hdrs)
     assert cw.status_code == 200
-    prev = await client.post(f"/api/v1/admin/cycles/{cycle_id}/preview-allocation", headers=admin_hdrs)
-    assert prev.status_code == 200 and prev.json()["would_allot"] == 1 and prev.json()["dry_run"] is True
+    prev = await client.post(
+        f"/api/v1/admin/cycles/{cycle_id}/preview-allocation", headers=admin_hdrs
+    )
+    assert (
+        prev.status_code == 200
+        and prev.json()["would_allot"] == 1
+        and prev.json()["dry_run"] is True
+    )
 
     alloc = await client.post(f"/api/v1/admin/cycles/{cycle_id}/allocate", headers=admin_hdrs)
     assert alloc.status_code == 200
@@ -158,7 +180,9 @@ async def test_full_lifecycle_accept_all_confirms_without_payment(live_env):
     assert "payment_status" not in acc2.json()
 
     # Check room inventory is CONFIRMED
-    inv_doc = await db["room_inventory"].find_one({"cycle_id": cycle_id, "room_id": cap2_room["room_id"]})
+    inv_doc = await db["room_inventory"].find_one(
+        {"cycle_id": cycle_id, "room_id": cap2_room["room_id"]}
+    )
     assert inv_doc["status"] == "CONFIRMED"
 
     # Auditor verifies allocation hashes (must succeed even AFTER confirmation)
@@ -189,7 +213,9 @@ async def test_full_lifecycle_accept_all_confirms_without_payment(live_env):
         headers=admin_hdrs,
         json={"name": "Cycle 2026-B", "hostel_id": hostel_id, "freeze_hours": 48},
     )
-    open2 = await client.post(f"/api/v1/admin/cycles/{c2_resp.json()['_id']}/open", headers=admin_hdrs)
+    open2 = await client.post(
+        f"/api/v1/admin/cycles/{c2_resp.json()['_id']}/open", headers=admin_hdrs
+    )
     assert open2.status_code == 200
 
 
@@ -199,24 +225,44 @@ async def test_decline_triggers_cascade_and_credit_settlement(live_env):
     client, db, _ = live_env
     await seed_user(db, email="admin@test.edu", role="SUPER_ADMIN")
     admin_hdrs = await auth_headers(client, "admin@test.edu")
-    hostel_id, _ = await _setup_hostel_and_rooms(client, admin_hdrs, code="HCASC", room_numbers="101:1")
+    hostel_id, _ = await _setup_hostel_and_rooms(
+        client, admin_hdrs, code="HCASC", room_numbers="101:1"
+    )
 
     # s_acc has Tier-0 accessibility so guaranteed to win Round 1 over s_wait
     await seed_user(
-        db, email="acc@test.edu", roll_no="B22010", hostel_ids=[hostel_id], accessibility_verified=True, credits=3
+        db,
+        email="acc@test.edu",
+        roll_no="B22010",
+        hostel_ids=[hostel_id],
+        accessibility_verified=True,
+        credits=3,
     )
     await seed_user(
-        db, email="wait@test.edu", roll_no="B22011", hostel_ids=[hostel_id], accessibility_verified=False, credits=5
+        db,
+        email="wait@test.edu",
+        roll_no="B22011",
+        hostel_ids=[hostel_id],
+        accessibility_verified=False,
+        credits=5,
     )
     h_acc = await auth_headers(client, "acc@test.edu")
     h_wait = await auth_headers(client, "wait@test.edu")
 
-    c_id = (await client.post("/api/v1/admin/cycles", headers=admin_hdrs, json={"name": "C1", "hostel_id": hostel_id})).json()["_id"]
+    c_id = (
+        await client.post(
+            "/api/v1/admin/cycles", headers=admin_hdrs, json={"name": "C1", "hostel_id": hostel_id}
+        )
+    ).json()["_id"]
     await client.post(f"/api/v1/admin/cycles/{c_id}/open", headers=admin_hdrs)
     room_id = (await client.get(f"/api/v1/cycles/{c_id}/rooms", headers=h_acc)).json()[0]["room_id"]
 
     # Second cycle open attempt on same room fails with ROOM_IN_LIVE_RELEASE
-    c_dup = (await client.post("/api/v1/admin/cycles", headers=admin_hdrs, json={"name": "Dup", "hostel_id": hostel_id})).json()["_id"]
+    c_dup = (
+        await client.post(
+            "/api/v1/admin/cycles", headers=admin_hdrs, json={"name": "Dup", "hostel_id": hostel_id}
+        )
+    ).json()["_id"]
     open_dup = await client.post(f"/api/v1/admin/cycles/{c_dup}/open", headers=admin_hdrs)
     assert open_dup.status_code == 409
     assert open_dup.json()["error"]["code"] == "ROOM_IN_LIVE_RELEASE"
@@ -228,7 +274,10 @@ async def test_decline_triggers_cascade_and_credit_settlement(live_env):
         sub = await client.post(
             f"/api/v1/groups/{gid}/application/submit",
             headers=hdrs,
-            json={"ranked_choices": [{"kind": "ROOM", "room_id": room_id, "rank": 1}], "fallback": "NONE"},
+            json={
+                "ranked_choices": [{"kind": "ROOM", "room_id": room_id, "rank": 1}],
+                "fallback": "NONE",
+            },
         )
         assert sub.status_code == 200
 
@@ -252,7 +301,9 @@ async def test_decline_triggers_cascade_and_credit_settlement(live_env):
     assert a_wait_after.json()["round_no"] == 2
 
     # Waitlisted winner accepts -> CONFIRMED
-    acc_wait = await client.post(f"/api/v1/allotments/{a_wait_after.json()['_id']}/accept", headers=h_wait)
+    acc_wait = await client.post(
+        f"/api/v1/allotments/{a_wait_after.json()['_id']}/accept", headers=h_wait
+    )
     assert acc_wait.json()["status"] == "CONFIRMED"
 
     # Settle -> decliner loses 2 credits (3 -> 1), cascade winner rank 1 loses 3 (5 -> 2)
@@ -268,23 +319,36 @@ async def test_cancel_and_admin_revoke_outcomes(live_env):
     client, db, _ = live_env
     await seed_user(db, email="admin@test.edu", role="SUPER_ADMIN")
     admin_hdrs = await auth_headers(client, "admin@test.edu")
-    hostel_id, _ = await _setup_hostel_and_rooms(client, admin_hdrs, code="HREV", room_numbers="101:1, 102:1")
+    hostel_id, _ = await _setup_hostel_and_rooms(
+        client, admin_hdrs, code="HREV", room_numbers="101:1, 102:1"
+    )
 
     await seed_user(db, email="sc@test.edu", roll_no="B22021", hostel_ids=[hostel_id], credits=4)
     await seed_user(db, email="sr@test.edu", roll_no="B22022", hostel_ids=[hostel_id], credits=4)
     h_c = await auth_headers(client, "sc@test.edu")
     h_r = await auth_headers(client, "sr@test.edu")
 
-    c_id = (await client.post("/api/v1/admin/cycles", headers=admin_hdrs, json={"name": "RevokeTest", "hostel_id": hostel_id})).json()["_id"]
+    c_id = (
+        await client.post(
+            "/api/v1/admin/cycles",
+            headers=admin_hdrs,
+            json={"name": "RevokeTest", "hostel_id": hostel_id},
+        )
+    ).json()["_id"]
     await client.post(f"/api/v1/admin/cycles/{c_id}/open", headers=admin_hdrs)
     rooms = (await client.get(f"/api/v1/cycles/{c_id}/rooms", headers=h_c)).json()
 
     for idx, hdrs in enumerate((h_c, h_r)):
-        gid = (await client.post(f"/api/v1/cycles/{c_id}/groups", headers=hdrs, json={"solo": True})).json()["_id"]
+        gid = (
+            await client.post(f"/api/v1/cycles/{c_id}/groups", headers=hdrs, json={"solo": True})
+        ).json()["_id"]
         await client.post(
             f"/api/v1/groups/{gid}/application/submit",
             headers=hdrs,
-            json={"ranked_choices": [{"kind": "ROOM", "room_id": rooms[idx]["room_id"], "rank": 1}], "fallback": "NONE"},
+            json={
+                "ranked_choices": [{"kind": "ROOM", "room_id": rooms[idx]["room_id"], "rank": 1}],
+                "fallback": "NONE",
+            },
         )
 
     await client.post(f"/api/v1/admin/cycles/{c_id}/close-window", headers=admin_hdrs)
@@ -353,24 +417,49 @@ async def test_worker_grace_expiry_cascade_and_cycle_closure(live_env):
     client, db, raw_client = live_env
     await seed_user(db, email="admin@test.edu", role="SUPER_ADMIN")
     admin_hdrs = await auth_headers(client, "admin@test.edu")
-    hostel_id, _ = await _setup_hostel_and_rooms(client, admin_hdrs, code="HWRK", room_numbers="101:1")
+    hostel_id, _ = await _setup_hostel_and_rooms(
+        client, admin_hdrs, code="HWRK", room_numbers="101:1"
+    )
 
-    await seed_user(db, email="w_acc@test.edu", roll_no="B22031", hostel_ids=[hostel_id], accessibility_verified=True)
-    await seed_user(db, email="w_wait@test.edu", roll_no="B22032", hostel_ids=[hostel_id], accessibility_verified=False)
+    await seed_user(
+        db,
+        email="w_acc@test.edu",
+        roll_no="B22031",
+        hostel_ids=[hostel_id],
+        accessibility_verified=True,
+    )
+    await seed_user(
+        db,
+        email="w_wait@test.edu",
+        roll_no="B22032",
+        hostel_ids=[hostel_id],
+        accessibility_verified=False,
+    )
     h_acc = await auth_headers(client, "w_acc@test.edu")
     h_wait = await auth_headers(client, "w_wait@test.edu")
 
-    c_id = (await client.post("/api/v1/admin/cycles", headers=admin_hdrs, json={"name": "WorkerCycle", "hostel_id": hostel_id, "freeze_hours": 1})).json()["_id"]
+    c_id = (
+        await client.post(
+            "/api/v1/admin/cycles",
+            headers=admin_hdrs,
+            json={"name": "WorkerCycle", "hostel_id": hostel_id, "freeze_hours": 1},
+        )
+    ).json()["_id"]
     await client.post(f"/api/v1/admin/cycles/{c_id}/open", headers=admin_hdrs)
     rooms = (await client.get(f"/api/v1/cycles/{c_id}/rooms", headers=h_acc)).json()
     rid = rooms[0]["room_id"]
 
     for hdrs in (h_acc, h_wait):
-        gid = (await client.post(f"/api/v1/cycles/{c_id}/groups", headers=hdrs, json={"solo": True})).json()["_id"]
+        gid = (
+            await client.post(f"/api/v1/cycles/{c_id}/groups", headers=hdrs, json={"solo": True})
+        ).json()["_id"]
         await client.post(
             f"/api/v1/groups/{gid}/application/submit",
             headers=hdrs,
-            json={"ranked_choices": [{"kind": "ROOM", "room_id": rid, "rank": 1}], "fallback": "NONE"},
+            json={
+                "ranked_choices": [{"kind": "ROOM", "room_id": rid, "rank": 1}],
+                "fallback": "NONE",
+            },
         )
 
     await client.post(f"/api/v1/admin/cycles/{c_id}/close-window", headers=admin_hdrs)

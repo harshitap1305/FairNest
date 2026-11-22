@@ -63,8 +63,22 @@ def test_compute_weight_policies():
 def test_tier0_accessibility_beats_high_credit_tier1():
     rooms = {"r1": RoomIn("H1", 1, "101", 1)}
     apps = [
-        AppIn("a_high", tier=1, group_size=1, choices=[Choice("ROOM", room_id="r1")], fallback=Fallback.NONE, weight=11.0),
-        AppIn("a_acc", tier=0, group_size=1, choices=[Choice("ROOM", room_id="r1")], fallback=Fallback.NONE, weight=1.0),
+        AppIn(
+            "a_high",
+            tier=1,
+            group_size=1,
+            choices=[Choice("ROOM", room_id="r1")],
+            fallback=Fallback.NONE,
+            weight=11.0,
+        ),
+        AppIn(
+            "a_acc",
+            tier=0,
+            group_size=1,
+            choices=[Choice("ROOM", room_id="r1")],
+            fallback=Fallback.NONE,
+            weight=1.0,
+        ),
     ]
     for s in [b"seed1", b"seed2", b"seed3", b"seed4"]:
         res = allocate(apps, rooms, {"r1"}, s, Policy())
@@ -76,7 +90,14 @@ def test_tier0_accessibility_beats_high_credit_tier1():
 def test_exact_vs_at_most_fill_rule():
     rooms = {"r_cap3": RoomIn("H1", 1, "201", 3)}
     apps = [
-        AppIn("a_pair", tier=1, group_size=2, choices=[Choice("ROOM", room_id="r_cap3")], fallback=Fallback.NONE, weight=5.0),
+        AppIn(
+            "a_pair",
+            tier=1,
+            group_size=2,
+            choices=[Choice("ROOM", room_id="r_cap3")],
+            fallback=Fallback.NONE,
+            weight=5.0,
+        ),
     ]
     res_exact = allocate(apps, rooms, {"r_cap3"}, b"s1", Policy(fill_rule="EXACT"))
     assert len(res_exact.allotments) == 0
@@ -113,8 +134,22 @@ def test_fallback_any_eligible_vs_none():
         "r102": RoomIn("H1", 1, "102", 1),
     }
     apps = [
-        AppIn("a1", tier=1, group_size=1, choices=[Choice("ROOM", room_id="r101", hostel_id="H1")], fallback=Fallback.NONE, weight=10.0),
-        AppIn("a2", tier=1, group_size=1, choices=[Choice("ROOM", room_id="r101", hostel_id="H1")], fallback=Fallback.ANY_ELIGIBLE, weight=10.0),
+        AppIn(
+            "a1",
+            tier=1,
+            group_size=1,
+            choices=[Choice("ROOM", room_id="r101", hostel_id="H1")],
+            fallback=Fallback.NONE,
+            weight=10.0,
+        ),
+        AppIn(
+            "a2",
+            tier=1,
+            group_size=1,
+            choices=[Choice("ROOM", room_id="r101", hostel_id="H1")],
+            fallback=Fallback.ANY_ELIGIBLE,
+            weight=10.0,
+        ),
     ]
     res = allocate(apps, rooms, {"r101", "r102"}, b"fixed_seed", Policy())
     allotted_map = {a.app_id: a for a in res.allotments}
@@ -126,9 +161,36 @@ def test_fallback_any_eligible_vs_none():
 def test_assign_in_order_preserves_round1_order_and_reinsert_priority():
     rooms = {"r1": RoomIn("H1", 1, "101", 1)}
     apps = [
-        AppIn("later", tier=1, group_size=1, choices=[Choice("ROOM", room_id="r1")], fallback=Fallback.NONE, weight=100.0, reinsert=False, order_index=7),
-        AppIn("earlier", tier=1, group_size=1, choices=[Choice("ROOM", room_id="r1")], fallback=Fallback.NONE, weight=1.0, reinsert=False, order_index=2),
-        AppIn("revoked", tier=1, group_size=1, choices=[Choice("ROOM", room_id="r1")], fallback=Fallback.NONE, weight=1.0, reinsert=True, order_index=9),
+        AppIn(
+            "later",
+            tier=1,
+            group_size=1,
+            choices=[Choice("ROOM", room_id="r1")],
+            fallback=Fallback.NONE,
+            weight=100.0,
+            reinsert=False,
+            order_index=7,
+        ),
+        AppIn(
+            "earlier",
+            tier=1,
+            group_size=1,
+            choices=[Choice("ROOM", room_id="r1")],
+            fallback=Fallback.NONE,
+            weight=1.0,
+            reinsert=False,
+            order_index=2,
+        ),
+        AppIn(
+            "revoked",
+            tier=1,
+            group_size=1,
+            choices=[Choice("ROOM", room_id="r1")],
+            fallback=Fallback.NONE,
+            weight=1.0,
+            reinsert=True,
+            order_index=9,
+        ),
     ]
     res = assign_in_order(apps, rooms, {"r1"}, Policy())
     assert len(res.allotments) == 1
@@ -138,8 +200,7 @@ def test_assign_in_order_preserves_round1_order_and_reinsert_priority():
 
 def test_run_allocation_pure_is_deterministic():
     apps = [
-        {"group_id": f"g{i}", "choices": ["r1", "r2"], "weight": float(1 + i)}
-        for i in range(5)
+        {"group_id": f"g{i}", "choices": ["r1", "r2"], "weight": float(1 + i)} for i in range(5)
     ]
     rooms = [
         {"room_id": "r1", "hostel_id": "h1", "floor_no": 1, "room_no": "101", "capacity": 1},

@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import sys
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -20,9 +20,10 @@ if _BACKEND_DIR not in sys.path:
 
 # ── Pure / Unit Fixtures ─────────────────────────────────────────────────────
 
+
 @pytest.fixture
 def fake_now():
-    return datetime(2025, 6, 1, 12, 0, 0, tzinfo=timezone.utc)
+    return datetime(2025, 6, 1, 12, 0, 0, tzinfo=UTC)
 
 
 @pytest.fixture
@@ -50,10 +51,25 @@ def mock_db():
     """Lightweight mock database for pure unit helpers."""
     db = MagicMock()
     for coll in [
-        "users", "cycles", "rooms", "groups", "allotments", "applications",
-        "credit_accounts", "credit_ledger", "notifications", "audit_logs",
-        "idempotency_keys", "allocation_runs", "memberships", "refresh_tokens",
-        "hostels", "floors", "room_inventory", "role_grants", "outbox",
+        "users",
+        "cycles",
+        "rooms",
+        "groups",
+        "allotments",
+        "applications",
+        "credit_accounts",
+        "credit_ledger",
+        "notifications",
+        "audit_logs",
+        "idempotency_keys",
+        "allocation_runs",
+        "memberships",
+        "refresh_tokens",
+        "hostels",
+        "floors",
+        "room_inventory",
+        "role_grants",
+        "outbox",
     ]:
         col = AsyncMock()
         col.find_one = AsyncMock(return_value=None)
@@ -81,14 +97,15 @@ def sample_allotment(sample_group_id, sample_room_id, sample_cycle_id, sample_st
                 "accepted_at": None,
             }
         ],
-        "expires_at": datetime(2025, 6, 2, 12, 0, 0, tzinfo=timezone.utc),
+        "expires_at": datetime(2025, 6, 2, 12, 0, 0, tzinfo=UTC),
         "grace_used": False,
-        "created_at": datetime(2025, 6, 1, 12, 0, 0, tzinfo=timezone.utc),
-        "updated_at": datetime(2025, 6, 1, 12, 0, 0, tzinfo=timezone.utc),
+        "created_at": datetime(2025, 6, 1, 12, 0, 0, tzinfo=UTC),
+        "updated_at": datetime(2025, 6, 1, 12, 0, 0, tzinfo=UTC),
     }
 
 
 # ── Real MongoDB rs0 + FastAPI AsyncClient Fixtures ──────────────────────────
+
 
 @pytest_asyncio.fixture
 async def live_env():

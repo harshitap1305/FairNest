@@ -75,3 +75,5 @@ The data and measurements in this repository are synthetic and local. They are n
 Production configuration, HTTPS, shared limits, and SMTP setup are documented in the [deployment runbook](docs/operations-testing-and-runbook.md#production-configuration-and-secrets). Copy `.env.production.example` for configurable placeholders; real database, certificate, and mail settings are supplied at deployment.
 
 Operational monitoring, alert rules, encrypted scheduled backups, recovery objectives, and fresh-checkout HA drills are described in the [phase 5 runbook](docs/operations-testing-and-runbook.md#phase-5-ha-monitoring-backups-and-recovery-targets). Run `make verify-operations` after committing changes to exercise the Docker topology with synthetic data.
+
+Phase 6 adds lint/audit/coverage CI gates and real desktop/mobile browser journeys. See the [latest verification and remaining-work assessment](docs/05-test-report.md#phase-6--ci-browser-coverage-and-documentation-2026-11-22) and [current NFR status](docs/non-functional-requirements.md#current-nfr-status-after-phase-6). Changes are local for review; the classmate walkthrough is excluded.

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Check database invariants once; exits 0 (ok) or 1 (violations found)."""
+
 import asyncio
 import os
 import sys

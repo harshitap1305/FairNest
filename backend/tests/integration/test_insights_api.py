@@ -12,11 +12,16 @@ async def _open_cycle_with_solo_apps(client, db, n_students: int, rooms: str):
     await seed_user(db, email="admin@test.edu", role="SUPER_ADMIN")
     admin = await auth_headers(client, "admin@test.edu")
     hostel_id, _ = await _setup_hostel_and_rooms(client, admin, code="HINS", room_numbers=rooms)
-    cycle_id = (await client.post(
-        "/api/v1/admin/cycles", headers=admin,
-        json={"name": "Insights", "hostel_id": hostel_id, "freeze_hours": 24},
-    )).json()["_id"]
-    assert (await client.post(f"/api/v1/admin/cycles/{cycle_id}/open", headers=admin)).status_code == 200
+    cycle_id = (
+        await client.post(
+            "/api/v1/admin/cycles",
+            headers=admin,
+            json={"name": "Insights", "hostel_id": hostel_id, "freeze_hours": 24},
+        )
+    ).json()["_id"]
+    assert (
+        await client.post(f"/api/v1/admin/cycles/{cycle_id}/open", headers=admin)
+    ).status_code == 200
 
     students = []
     for i in range(n_students):
@@ -28,12 +33,16 @@ async def _open_cycle_with_solo_apps(client, db, n_students: int, rooms: str):
 
 
 async def _submit(client, cycle_id, hdrs, room_ids):
-    gid = (await client.post(f"/api/v1/cycles/{cycle_id}/groups", headers=hdrs, json={"solo": True})).json()["_id"]
+    gid = (
+        await client.post(f"/api/v1/cycles/{cycle_id}/groups", headers=hdrs, json={"solo": True})
+    ).json()["_id"]
     resp = await client.post(
         f"/api/v1/groups/{gid}/application/submit",
         headers=hdrs,
         json={
-            "ranked_choices": [{"kind": "ROOM", "room_id": r, "rank": i + 1} for i, r in enumerate(room_ids)],
+            "ranked_choices": [
+                {"kind": "ROOM", "room_id": r, "rank": i + 1} for i, r in enumerate(room_ids)
+            ],
             "fallback": "NONE",
         },
     )
@@ -43,7 +52,9 @@ async def _submit(client, cycle_id, hdrs, room_ids):
 @pytest.mark.asyncio
 async def test_room_demand_is_hidden_until_enough_applications(live_env):
     client, db, _ = live_env
-    _, _, cycle_id, students, rooms = await _open_cycle_with_solo_apps(client, db, 3, "101:1, 102:1, 103:1")
+    _, _, cycle_id, students, rooms = await _open_cycle_with_solo_apps(
+        client, db, 3, "101:1, 102:1, 103:1"
+    )
     by_no = {r["room_no"]: r["room_id"] for r in rooms}
 
     await _submit(client, cycle_id, students[0], [by_no["101"], by_no["102"]])
@@ -60,7 +71,9 @@ async def test_room_demand_is_hidden_until_enough_applications(live_env):
     assert d["rooms"][by_no["101"]]["first_choice"] == 2
     assert d["rooms"][by_no["101"]]["level"] == "HIGH"
     assert d["rooms"][by_no["103"]]["level"] == "NONE"
-    assert d["by_size"] == [{"group_size": 1, "groups": 3, "matching_rooms": 3, "groups_per_room": 1.0}]
+    assert d["by_size"] == [
+        {"group_size": 1, "groups": 3, "matching_rooms": 3, "groups_per_room": 1.0}
+    ]
 
 
 @pytest.mark.asyncio
@@ -84,13 +97,18 @@ async def test_waitlist_position_after_allocation(live_env):
     # No group yet -> clean 404 for a student who never applied
     await seed_user(db, email="late@test.edu", roll_no="L1", hostel_ids=[rooms[0]["hostel_id"]])
     late = await auth_headers(client, "late@test.edu")
-    assert (await client.get(f"/api/v1/cycles/{cycle_id}/waitlist/me", headers=late)).status_code == 404
+    assert (
+        await client.get(f"/api/v1/cycles/{cycle_id}/waitlist/me", headers=late)
+    ).status_code == 404
 
     await client.post(f"/api/v1/admin/cycles/{cycle_id}/close-window", headers=admin)
-    assert (await client.post(f"/api/v1/admin/cycles/{cycle_id}/allocate", headers=admin)).status_code == 200
+    assert (
+        await client.post(f"/api/v1/admin/cycles/{cycle_id}/allocate", headers=admin)
+    ).status_code == 200
 
     results = [
-        (await client.get(f"/api/v1/cycles/{cycle_id}/waitlist/me", headers=h)).json() for h in students
+        (await client.get(f"/api/v1/cycles/{cycle_id}/waitlist/me", headers=h)).json()
+        for h in students
     ]
     waiting = sorted((r for r in results if r["on_waitlist"]), key=lambda r: r["position"])
     held = [r for r in results if not r["on_waitlist"]]

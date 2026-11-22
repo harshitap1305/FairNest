@@ -20,7 +20,9 @@ async def test_unauthenticated_guards_and_no_pay_endpoint(live_env):
     assert (await client.post(f"/api/v1/admin/cycles/{fake}/open")).status_code == 401
     assert (await client.post(f"/api/v1/admin/cycles/{fake}/allocate")).status_code == 401
     assert (await client.post(f"/api/v1/admin/cycles/{fake}/settle")).status_code == 401
-    assert (await client.post("/api/v1/admin/role-grants", json={"email": "x@y.edu", "role": "ADMIN"})).status_code == 401
+    assert (
+        await client.post("/api/v1/admin/role-grants", json={"email": "x@y.edu", "role": "ADMIN"})
+    ).status_code == 401
     assert (await client.post(f"/api/v1/allotments/{fake}/pay")).status_code == 404
 
 
@@ -31,10 +33,26 @@ async def test_student_idor_blocked(live_env):
     await seed_user(db, email="sa@sec.edu", role="SUPER_ADMIN")
     h_sa = await auth_headers(client, "sa@sec.edu")
 
-    hid_a = (await client.post("/api/v1/admin/hostels", headers=h_sa, json={"name": "Hostel A", "code": "HA"})).json()["_id"]
-    hid_b = (await client.post("/api/v1/admin/hostels", headers=h_sa, json={"name": "Hostel B", "code": "HB"})).json()["_id"]
-    fid_a = (await client.post(f"/api/v1/admin/hostels/{hid_a}/floors", headers=h_sa, json={"floor_no": 1})).json()["_id"]
-    await client.post(f"/api/v1/admin/floors/{fid_a}/rooms/from-list", headers=h_sa, json={"room_numbers": "101", "capacity": 1})
+    hid_a = (
+        await client.post(
+            "/api/v1/admin/hostels", headers=h_sa, json={"name": "Hostel A", "code": "HA"}
+        )
+    ).json()["_id"]
+    hid_b = (
+        await client.post(
+            "/api/v1/admin/hostels", headers=h_sa, json={"name": "Hostel B", "code": "HB"}
+        )
+    ).json()["_id"]
+    fid_a = (
+        await client.post(
+            f"/api/v1/admin/hostels/{hid_a}/floors", headers=h_sa, json={"floor_no": 1}
+        )
+    ).json()["_id"]
+    await client.post(
+        f"/api/v1/admin/floors/{fid_a}/rooms/from-list",
+        headers=h_sa,
+        json={"room_numbers": "101", "capacity": 1},
+    )
 
     await seed_user(db, email="stu_a@sec.edu", roll_no="S01", hostel_ids=[hid_a])
     await seed_user(db, email="stu_a2@sec.edu", roll_no="S02", hostel_ids=[hid_a])
@@ -43,14 +61,20 @@ async def test_student_idor_blocked(live_env):
     h_a2 = await auth_headers(client, "stu_a2@sec.edu")
     h_b = await auth_headers(client, "stu_b@sec.edu")
 
-    cid = (await client.post("/api/v1/admin/cycles", headers=h_sa, json={"name": "CycleA", "hostel_id": hid_a})).json()["_id"]
+    cid = (
+        await client.post(
+            "/api/v1/admin/cycles", headers=h_sa, json={"name": "CycleA", "hostel_id": hid_a}
+        )
+    ).json()["_id"]
     await client.post(f"/api/v1/admin/cycles/{cid}/open", headers=h_sa)
     rid = (await client.get(f"/api/v1/cycles/{cid}/rooms", headers=h_a)).json()[0]["room_id"]
 
     # Student B (hostel B) cannot view hostel A cycle (404 avoids leaking existence)
     assert (await client.get(f"/api/v1/cycles/{cid}", headers=h_b)).status_code == 404
 
-    gid_a = (await client.post(f"/api/v1/cycles/{cid}/groups", headers=h_a, json={"solo": True})).json()["_id"]
+    gid_a = (
+        await client.post(f"/api/v1/cycles/{cid}/groups", headers=h_a, json={"solo": True})
+    ).json()["_id"]
     await client.post(
         f"/api/v1/groups/{gid_a}/application/submit",
         headers=h_a,
@@ -58,7 +82,9 @@ async def test_student_idor_blocked(live_env):
     )
 
     # Another student in same hostel cannot read/edit Student A's application
-    assert (await client.get(f"/api/v1/groups/{gid_a}/application", headers=h_a2)).status_code == 404
+    assert (
+        await client.get(f"/api/v1/groups/{gid_a}/application", headers=h_a2)
+    ).status_code == 404
     assert (
         await client.put(
             f"/api/v1/groups/{gid_a}/application",
@@ -69,11 +95,17 @@ async def test_student_idor_blocked(live_env):
 
     await client.post(f"/api/v1/admin/cycles/{cid}/close-window", headers=h_sa)
     await client.post(f"/api/v1/admin/cycles/{cid}/allocate", headers=h_sa)
-    allotment_id = (await client.get(f"/api/v1/cycles/{cid}/allotments/mine", headers=h_a)).json()["_id"]
+    allotment_id = (await client.get(f"/api/v1/cycles/{cid}/allotments/mine", headers=h_a)).json()[
+        "_id"
+    ]
 
     # Student A2 cannot accept or decline Student A's allotment
-    assert (await client.post(f"/api/v1/allotments/{allotment_id}/accept", headers=h_a2)).status_code == 404
-    assert (await client.post(f"/api/v1/allotments/{allotment_id}/decline", headers=h_a2)).status_code == 404
+    assert (
+        await client.post(f"/api/v1/allotments/{allotment_id}/accept", headers=h_a2)
+    ).status_code == 404
+    assert (
+        await client.post(f"/api/v1/allotments/{allotment_id}/decline", headers=h_a2)
+    ).status_code == 404
 
 
 @pytest.mark.asyncio
@@ -116,8 +148,16 @@ async def test_hostel_scope_rbac_role_hierarchy_and_last_super_admin(live_env):
     sa = await seed_user(db, email="sa@sec.edu", role="SUPER_ADMIN")
     h_sa = await auth_headers(client, "sa@sec.edu")
 
-    hid_a = (await client.post("/api/v1/admin/hostels", headers=h_sa, json={"name": "North", "code": "N1"})).json()["_id"]
-    hid_b = (await client.post("/api/v1/admin/hostels", headers=h_sa, json={"name": "South", "code": "S1"})).json()["_id"]
+    hid_a = (
+        await client.post(
+            "/api/v1/admin/hostels", headers=h_sa, json={"name": "North", "code": "N1"}
+        )
+    ).json()["_id"]
+    hid_b = (
+        await client.post(
+            "/api/v1/admin/hostels", headers=h_sa, json={"name": "South", "code": "S1"}
+        )
+    ).json()["_id"]
 
     await seed_user(db, email="adm_a@sec.edu", role="ADMIN", managed_hostel_ids=[hid_a])
     await seed_user(db, email="aud@sec.edu", role="AUDITOR")
@@ -168,8 +208,14 @@ async def test_hostel_scope_rbac_role_hierarchy_and_last_super_admin(live_env):
 
     # AUDITOR can access fairness/audit reports but cannot mutate hostels/cycles
     assert (await client.get("/api/v1/reports/fairness", headers=h_aud)).status_code == 200
-    assert (await client.post("/api/v1/admin/hostels", headers=h_aud, json={"name": "X", "code": "X"})).status_code == 403
-    assert (await client.post("/api/v1/admin/cycles", headers=h_aud, json={"name": "X", "hostel_id": hid_a})).status_code == 403
+    assert (
+        await client.post("/api/v1/admin/hostels", headers=h_aud, json={"name": "X", "code": "X"})
+    ).status_code == 403
+    assert (
+        await client.post(
+            "/api/v1/admin/cycles", headers=h_aud, json={"name": "X", "hostel_id": hid_a}
+        )
+    ).status_code == 403
 
     # Cannot disable the last active SUPER_ADMIN
     dis = await client.put(f"/api/v1/admin/users/{sa['_id']}/disable", headers=h_sa)

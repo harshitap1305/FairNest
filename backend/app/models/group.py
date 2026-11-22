@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Optional
 
 from app.core.constants import GroupStatus, MembershipStatus
 from app.models.base import BaseDocument, PyObjectId
@@ -26,5 +25,5 @@ class MembershipDoc(BaseDocument):
     user_id: str
     role: str = "MEMBER"  # "LEADER" | "MEMBER"
     status: MembershipStatus = MembershipStatus.INVITED
-    invited_at: Optional[datetime] = None
-    responded_at: Optional[datetime] = None
+    invited_at: datetime | None = None
+    responded_at: datetime | None = None

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Verify an allocation run: check seed commitment, input hash, and Round-1 output hash."""
+
 import argparse
 import asyncio
 import os

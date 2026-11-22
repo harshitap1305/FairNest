@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Optional
 
 from app.core.constants import CycleStatus
 from app.fairness.engine import DEFAULT_POLICY
@@ -16,15 +15,15 @@ class CycleDoc(BaseDocument):
     academic_year: str  # e.g. "2024-25"
     hostel_id: str
     status: CycleStatus = CycleStatus.DRAFT
-    apply_open_at: Optional[datetime] = None
-    apply_close_at: Optional[datetime] = None
+    apply_open_at: datetime | None = None
+    apply_close_at: datetime | None = None
     schedule_history: list[dict] = []
-    final_deadline_at: Optional[datetime] = None
+    final_deadline_at: datetime | None = None
     freeze_hours: int = 48
     policy: dict = {}
-    seed_commitment: Optional[str] = None  # sha256(seed_secret)
-    seed_secret: Optional[str] = None      # revealed after allocation
-    seed_revealed_at: Optional[datetime] = None
+    seed_commitment: str | None = None  # sha256(seed_secret)
+    seed_secret: str | None = None  # revealed after allocation
+    seed_revealed_at: datetime | None = None
     created_by: str = ""
 
     def effective_policy(self) -> dict:

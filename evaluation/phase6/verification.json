@@ -1,0 +1,72 @@
+{
+  "additional_mongo7_tls_check": "passed (the same existing case, not an extra unique test)",
+  "allocator_performance": "allocator-performance.json",
+  "backend": {
+    "coverage_report": "coverage-final.json",
+    "coverage_summary": "coverage-summary.json",
+    "duration_seconds": 296.6,
+    "passed": 300
+  },
+  "browser": {
+    "duration_seconds": 138.96198500000003,
+    "flaky": 0,
+    "passed": 12,
+    "production_bundle": true,
+    "projects": [
+      "desktop-chromium",
+      "mobile-chromium"
+    ],
+    "report": "browser-results.json",
+    "skipped": 0
+  },
+  "build": "passed",
+  "classmate_walkthrough": "excluded by user; no five-minute human usability claim",
+  "commits_or_pushes_created": false,
+  "date": "2026-11-22",
+  "dependency_audit": {
+    "ignored_advisories": [],
+    "npm_after": {
+      "critical": 0,
+      "high": 0,
+      "info": 0,
+      "low": 0,
+      "moderate": 0,
+      "total": 0
+    },
+    "npm_before": {
+      "critical": 0,
+      "high": 1,
+      "info": 0,
+      "low": 0,
+      "moderate": 3,
+      "total": 4
+    },
+    "python_after_vulnerable_packages": 0,
+    "python_before_vulnerable_packages": 7
+  },
+  "docker_runtime": "still pending: no daemon access",
+  "frontend_unit": {
+    "passed": 1
+  },
+  "hosted_ci": "not triggered; local-only changes requested",
+  "lint": {
+    "black": "passed",
+    "cleanup_patch": "lint-cleanup.patch",
+    "eslint": "passed",
+    "patch_applied_and_checked_in_fresh_local_clone": true,
+    "ruff": "passed"
+  },
+  "operations": "operations-regression/results.json",
+  "runtime": {
+    "chromium": "159.0.8154.6",
+    "mongo_primary_replica_set": "7.0.48",
+    "node": "22.23.5",
+    "playwright": "1.65.1",
+    "python": "3.11.18"
+  },
+  "simulator": {
+    "passed": 18
+  },
+  "source_commit": "8213235c863900639ca8a966abd47e940b7f89d7",
+  "uncommitted_changes": true
+}

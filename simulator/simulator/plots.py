@@ -3,18 +3,19 @@
 from __future__ import annotations
 
 import os
-from typing import List
 
 try:
     import matplotlib
+
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
+
     HAS_MATPLOTLIB = True
 except ImportError:
     HAS_MATPLOTLIB = False
 
 
-def plot_jain_by_policy(results: List[dict], output_dir: str = ".") -> str:
+def plot_jain_by_policy(results: list[dict], output_dir: str = ".") -> str:
     """Bar chart: Mean Jain Fairness Index per policy."""
     if not HAS_MATPLOTLIB or not results:
         return ""
@@ -37,7 +38,7 @@ def plot_jain_by_policy(results: List[dict], output_dir: str = ".") -> str:
     return path
 
 
-def plot_confirm_rate_by_policy(results: List[dict], output_dir: str = ".") -> str:
+def plot_confirm_rate_by_policy(results: list[dict], output_dir: str = ".") -> str:
     """Bar chart: Confirmation rate per policy."""
     if not HAS_MATPLOTLIB or not results:
         return ""
@@ -58,7 +59,7 @@ def plot_confirm_rate_by_policy(results: List[dict], output_dir: str = ".") -> s
     return path
 
 
-def plot_credit_bands(results: List[dict], output_dir: str = ".") -> str:
+def plot_credit_bands(results: list[dict], output_dir: str = ".") -> str:
     """Bar chart: Credit-weighted success rate across canonical credit bands (0-2, 3-5, 6-10)."""
     if not HAS_MATPLOTLIB or not results:
         return ""

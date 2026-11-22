@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Bootstrap a super admin user. Run once after first deploy (safe & idempotent)."""
+
 import asyncio
 import os
 import sys
@@ -23,13 +24,18 @@ async def main() -> None:
         else "iitbhilai.demo"
     )
     email = (
-        os.environ.get("BOOTSTRAP_SUPER_ADMIN_EMAIL")
-        or settings.BOOTSTRAP_SUPER_ADMIN_EMAIL
-        or f"admin@{default_domain}"
-    ).strip().lower()
+        (
+            os.environ.get("BOOTSTRAP_SUPER_ADMIN_EMAIL")
+            or settings.BOOTSTRAP_SUPER_ADMIN_EMAIL
+            or f"admin@{default_domain}"
+        )
+        .strip()
+        .lower()
+    )
     password = os.environ.get("BOOTSTRAP_SUPER_ADMIN_PASSWORD")
     if not password:
         import getpass
+
         password = getpass.getpass("Super admin password: ")
     if not password or len(password) < 12:
         print("ERROR: Password must be at least 12 characters.", file=sys.stderr)
@@ -46,37 +52,44 @@ async def main() -> None:
 
         existing = await user_repo.find_user_by_email(db, email)
         if not existing:
-            uid = await user_repo.create_user(db, {
-                "roll_no": None,
-                "email": email,
-                "name": "Super Admin",
-                "password_hash": pw_hash,
-                "role": "SUPER_ADMIN",
-                "hostel_ids": [],
-                "managed_hostel_ids": [],
-                "status": "ACTIVE",
-                "gender": "",
-                "year": None,
-                "program": None,
-                "accessibility_verified": False,
-                "failed_logins": 0,
-                "locked_until": None,
-                "token_version": 0,
-                "activation_token_hash": None,
-                "activation_expires_at": None,
-                "last_login_at": None,
-            })
+            uid = await user_repo.create_user(
+                db,
+                {
+                    "roll_no": None,
+                    "email": email,
+                    "name": "Super Admin",
+                    "password_hash": pw_hash,
+                    "role": "SUPER_ADMIN",
+                    "hostel_ids": [],
+                    "managed_hostel_ids": [],
+                    "status": "ACTIVE",
+                    "gender": "",
+                    "year": None,
+                    "program": None,
+                    "accessibility_verified": False,
+                    "failed_logins": 0,
+                    "locked_until": None,
+                    "token_version": 0,
+                    "activation_token_hash": None,
+                    "activation_expires_at": None,
+                    "last_login_at": None,
+                },
+            )
             print(f"Created super admin: {email} (id={uid})")
         else:
             uid = str(existing["_id"])
-            await user_repo.update_user(db, uid, {
-                "role": "SUPER_ADMIN",
-                "status": "ACTIVE",
-                "password_hash": pw_hash,
-                "failed_logins": 0,
-                "locked_until": None,
-                "updated_at": now,
-            })
+            await user_repo.update_user(
+                db,
+                uid,
+                {
+                    "role": "SUPER_ADMIN",
+                    "status": "ACTIVE",
+                    "password_hash": pw_hash,
+                    "failed_logins": 0,
+                    "locked_until": None,
+                    "updated_at": now,
+                },
+            )
             print(f"User {email} already existed — updated role to SUPER_ADMIN, status to ACTIVE.")
     finally:
         await close_db()

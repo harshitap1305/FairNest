@@ -2,9 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Optional
-
-
 # ─────────────────────────── policy ──────────────────────────────────────────
 
 DEFAULT_POLICY: dict = {
@@ -33,6 +30,7 @@ def get_policy(cycle_policy: dict) -> dict:
 
 # ─────────────────────────── weights ─────────────────────────────────────────
 
+
 def member_weight(credits: int) -> float:
     return 1.0 + credits
 
@@ -46,23 +44,23 @@ def group_weight(member_credits: list[int], policy: str = "MEAN") -> float:
         return float(min(weights))
     if policy == "MAX":
         return float(max(weights))
-    return float(sum(weights)) / len(weights)   # MEAN
+    return float(sum(weights)) / len(weights)  # MEAN
 
 
 # ─────────────────────────── settlement ──────────────────────────────────────
 
 SETTLEMENT_EVENT_MAP = {
-    "CONFIRMED":      "SETTLEMENT_CONFIRMED",
-    "UNALLOTTED":     "SETTLEMENT_UNALLOTTED",
-    "FORFEITED":      "SETTLEMENT_FORFEITED",
+    "CONFIRMED": "SETTLEMENT_CONFIRMED",
+    "UNALLOTTED": "SETTLEMENT_UNALLOTTED",
+    "FORFEITED": "SETTLEMENT_FORFEITED",
     "LATE_CANCELLED": "SETTLEMENT_LATE_CANCELLED",
-    "REVOKED":        "SETTLEMENT_REVOKED",
+    "REVOKED": "SETTLEMENT_REVOKED",
 }
 
 
-def delta_for_outcome(policy: dict, outcome: str,
-                      rank_obtained: Optional[int] = None,
-                      n_choices: int = 0) -> tuple[int, str]:
+def delta_for_outcome(
+    policy: dict, outcome: str, rank_obtained: int | None = None, n_choices: int = 0
+) -> tuple[int, str]:
     """
     Return (delta, event_type) for a member's settlement.
 
@@ -107,16 +105,18 @@ def settle_members(members_with_outcomes: list[dict], policy: dict) -> list[dict
             rank_obtained=m.get("rank_obtained"),
             n_choices=m.get("n_choices", 0),
         )
-        rows.append({
-            "user_id": m["user_id"],
-            "delta": delta,
-            "event_type": event_type,
-            "reason": _settlement_reason(m["outcome"], m.get("rank_obtained"), delta),
-        })
+        rows.append(
+            {
+                "user_id": m["user_id"],
+                "delta": delta,
+                "event_type": event_type,
+                "reason": _settlement_reason(m["outcome"], m.get("rank_obtained"), delta),
+            }
+        )
     return rows
 
 
-def _settlement_reason(outcome: str, rank: Optional[int], delta: int) -> str:
+def _settlement_reason(outcome: str, rank: int | None, delta: int) -> str:
     if outcome == "CONFIRMED":
         rank_str = f"rank {rank}" if rank else "fallback"
         sign = "+" if delta > 0 else ""
@@ -133,6 +133,7 @@ def _settlement_reason(outcome: str, rank: Optional[int], delta: int) -> str:
 
 
 # ─────────────────────────── metrics ─────────────────────────────────────────
+
 
 def jain_index(success_rates: list[float]) -> float:
     """Jain's fairness index. 1.0 = perfect equality."""
@@ -163,8 +164,7 @@ def success_by_credit_band(student_history: list[dict]) -> dict[str, float]:
 
 
 def average_rank(confirmed_allotments: list[dict]) -> float:
-    ranks = [a["rank_obtained"] for a in confirmed_allotments
-             if a.get("rank_obtained") is not None]
+    ranks = [a["rank_obtained"] for a in confirmed_allotments if a.get("rank_obtained") is not None]
     return sum(ranks) / len(ranks) if ranks else 0.0
 
 
@@ -207,6 +207,7 @@ def longest_losing_streak(student_history: list[bool]) -> int:
 
 
 # ─────────────────────────── scalar credit helpers ───────────────────────────
+
 
 def clamp_credit(value: float, cap: float) -> float:
     """Clamp *value* to the range [0.0, cap]."""

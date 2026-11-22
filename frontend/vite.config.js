@@ -18,10 +18,11 @@ export default defineConfig({
       },
     },
   },
+  preview: { proxy: { '/api': { target: process.env.FAIRNEST_API_PROXY || 'http://localhost:8000', changeOrigin: true } } },
   server: {
     proxy: {
       '/api': {
-        target: 'http://localhost:8000',
+        target: process.env.FAIRNEST_API_PROXY || 'http://localhost:8000',
         changeOrigin: true,
       },
     },

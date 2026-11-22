@@ -1,0 +1,23 @@
+{
+  "applications": 1000,
+  "rooms": 1500,
+  "seeds": 10,
+  "milliseconds": [
+    6.666967001365265,
+    6.632075001107296,
+    6.318956999166403,
+    6.085775999963516,
+    6.167676001496147,
+    6.085529999836581,
+    6.066791997000109,
+    6.168021998746553,
+    6.075606001104461,
+    6.169709002278978
+  ],
+  "p95_ms": 6.651265601249179,
+  "maximum_ms": 6.666967001365265,
+  "target_ms": 5000,
+  "passed": true,
+  "excludes_database_and_http": true,
+  "workload": "one unique ranked room per application, no fallback"
+}

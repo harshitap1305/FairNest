@@ -1,0 +1,2727 @@
+diff --git a/backend/app/allocator/verify.py b/backend/app/allocator/verify.py
+index c41ce6a..1f89ca6 100644
+--- a/backend/app/allocator/verify.py
++++ b/backend/app/allocator/verify.py
+@@ -1,7 +1,7 @@
+ """Pure functions for allocation verification (seed commitment + output hash)."""
++
+ import hashlib
+ import json
+-from typing import List
+ 
+ 
+ def compute_seed_commitment(seed_secret: str) -> str:
+@@ -9,7 +9,7 @@ def compute_seed_commitment(seed_secret: str) -> str:
+     return hashlib.sha256(seed_secret.encode("utf-8")).hexdigest()
+ 
+ 
+-def compute_input_hash(applications: List[dict]) -> str:
++def compute_input_hash(applications: list[dict]) -> str:
+     """
+     Deterministic hash of the application set.
+     applications: list of {"group_id": str, "choices": list[str], "weight": float}
+@@ -30,7 +30,7 @@ def compute_input_hash(applications: List[dict]) -> str:
+     ).hexdigest()
+ 
+ 
+-def compute_output_hash(allotments: List[dict]) -> str:
++def compute_output_hash(allotments: list[dict]) -> str:
+     """
+     Deterministic hash of the allocation output.
+     allotments: list of {"group_id": str, "room_id": str|None, "order_index": int}
+diff --git a/backend/app/api/routes/insights.py b/backend/app/api/routes/insights.py
+index e6e8412..4bc4954 100644
+--- a/backend/app/api/routes/insights.py
++++ b/backend/app/api/routes/insights.py
+@@ -31,10 +31,14 @@ async def room_demand(cycle_id: str, user=Depends(get_current_user), db=Depends(
+     withheld until enough applications exist that no single group can be identified.
+     """
+     cycle = await _load_cycle(db, cycle_id, user)
+-    apps = await db["applications"].find(
+-        {"cycle_id": cycle_id, "status": {"$in": list(insights_service.DEMAND_STATUSES)}},
+-        {"status": 1, "group_size": 1, "ranked_choices": 1},
+-    ).to_list(length=5000)
++    apps = (
++        await db["applications"]
++        .find(
++            {"cycle_id": cycle_id, "status": {"$in": list(insights_service.DEMAND_STATUSES)}},
++            {"status": 1, "group_size": 1, "ranked_choices": 1},
++        )
++        .to_list(length=5000)
++    )
+     inventory = await cat_repo.list_inventory(db, cycle_id)
+     fill_rule = cycle.get("policy", {}).get("fill_rule", "EXACT")
+     result = insights_service.compute_room_demand(apps, inventory, fill_rule=fill_rule)
+diff --git a/backend/app/core/clock.py b/backend/app/core/clock.py
+index 37cb150..7339bb8 100644
+--- a/backend/app/core/clock.py
++++ b/backend/app/core/clock.py
+@@ -2,14 +2,14 @@
+ 
+ from __future__ import annotations
+ 
+-from datetime import datetime, timezone
++from datetime import UTC, datetime
+ 
+ _override: datetime | None = None
+ 
+ 
+ def now() -> datetime:
+     """Return the current UTC datetime (or the test-injected override)."""
+-    return _override if _override is not None else datetime.now(timezone.utc)
++    return _override if _override is not None else datetime.now(UTC)
+ 
+ 
+ def set_now(dt: datetime | None) -> None:
+diff --git a/backend/app/core/idempotency.py b/backend/app/core/idempotency.py
+index 3ca1542..0877d96 100644
+--- a/backend/app/core/idempotency.py
++++ b/backend/app/core/idempotency.py
+@@ -46,9 +46,7 @@ async def create_idempotency(
+         pass  # Already stored; that's fine
+ 
+ 
+-async def check_idempotency(
+-    db, user_id: str, key: str, request_hash: str
+-) -> dict | None:
++async def check_idempotency(db, user_id: str, key: str, request_hash: str) -> dict | None:
+     """
+     Check for an existing idempotency record.
+     - If found and request_hash matches: return stored response.
+diff --git a/backend/app/core/permissions.py b/backend/app/core/permissions.py
+index e525d07..175ec49 100644
+--- a/backend/app/core/permissions.py
++++ b/backend/app/core/permissions.py
+@@ -2,7 +2,7 @@
+ 
+ from __future__ import annotations
+ 
+-from typing import Callable
++from collections.abc import Callable
+ 
+ from bson import ObjectId
+ from fastapi import Request
+@@ -20,7 +20,7 @@ async def get_current_user(request: Request, db) -> dict:
+     if not auth_header.startswith("Bearer "):
+         raise UnauthorizedError("Missing or malformed Authorization header", code="MISSING_TOKEN")
+ 
+-    token = auth_header[len("Bearer "):]
++    token = auth_header[len("Bearer ") :]
+     payload = decode_access_token(token)
+ 
+     user_id = payload["sub"]
+diff --git a/backend/app/core/security.py b/backend/app/core/security.py
+index 11751a4..09d3390 100644
+--- a/backend/app/core/security.py
++++ b/backend/app/core/security.py
+@@ -9,7 +9,7 @@ from datetime import timedelta
+ 
+ import jwt
+ from argon2 import PasswordHasher
+-from argon2.exceptions import VerifyMismatchError, VerificationError, InvalidHashError
++from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
+ 
+ from app.core import clock
+ from app.core.config import get_settings
+diff --git a/backend/app/fairness/engine.py b/backend/app/fairness/engine.py
+index d5a98a0..117bf89 100644
+--- a/backend/app/fairness/engine.py
++++ b/backend/app/fairness/engine.py
+@@ -2,9 +2,6 @@
+ 
+ from __future__ import annotations
+ 
+-from typing import Optional
+-
+-
+ # ─────────────────────────── policy ──────────────────────────────────────────
+ 
+ DEFAULT_POLICY: dict = {
+@@ -33,6 +30,7 @@ def get_policy(cycle_policy: dict) -> dict:
+ 
+ # ─────────────────────────── weights ─────────────────────────────────────────
+ 
++
+ def member_weight(credits: int) -> float:
+     return 1.0 + credits
+ 
+@@ -46,23 +44,23 @@ def group_weight(member_credits: list[int], policy: str = "MEAN") -> float:
+         return float(min(weights))
+     if policy == "MAX":
+         return float(max(weights))
+-    return float(sum(weights)) / len(weights)   # MEAN
++    return float(sum(weights)) / len(weights)  # MEAN
+ 
+ 
+ # ─────────────────────────── settlement ──────────────────────────────────────
+ 
+ SETTLEMENT_EVENT_MAP = {
+-    "CONFIRMED":      "SETTLEMENT_CONFIRMED",
+-    "UNALLOTTED":     "SETTLEMENT_UNALLOTTED",
+-    "FORFEITED":      "SETTLEMENT_FORFEITED",
++    "CONFIRMED": "SETTLEMENT_CONFIRMED",
++    "UNALLOTTED": "SETTLEMENT_UNALLOTTED",
++    "FORFEITED": "SETTLEMENT_FORFEITED",
+     "LATE_CANCELLED": "SETTLEMENT_LATE_CANCELLED",
+-    "REVOKED":        "SETTLEMENT_REVOKED",
++    "REVOKED": "SETTLEMENT_REVOKED",
+ }
+ 
+ 
+-def delta_for_outcome(policy: dict, outcome: str,
+-                      rank_obtained: Optional[int] = None,
+-                      n_choices: int = 0) -> tuple[int, str]:
++def delta_for_outcome(
++    policy: dict, outcome: str, rank_obtained: int | None = None, n_choices: int = 0
++) -> tuple[int, str]:
+     """
+     Return (delta, event_type) for a member's settlement.
+ 
+@@ -107,16 +105,18 @@ def settle_members(members_with_outcomes: list[dict], policy: dict) -> list[dict
+             rank_obtained=m.get("rank_obtained"),
+             n_choices=m.get("n_choices", 0),
+         )
+-        rows.append({
+-            "user_id": m["user_id"],
+-            "delta": delta,
+-            "event_type": event_type,
+-            "reason": _settlement_reason(m["outcome"], m.get("rank_obtained"), delta),
+-        })
++        rows.append(
++            {
++                "user_id": m["user_id"],
++                "delta": delta,
++                "event_type": event_type,
++                "reason": _settlement_reason(m["outcome"], m.get("rank_obtained"), delta),
++            }
++        )
+     return rows
+ 
+ 
+-def _settlement_reason(outcome: str, rank: Optional[int], delta: int) -> str:
++def _settlement_reason(outcome: str, rank: int | None, delta: int) -> str:
+     if outcome == "CONFIRMED":
+         rank_str = f"rank {rank}" if rank else "fallback"
+         sign = "+" if delta > 0 else ""
+@@ -134,6 +134,7 @@ def _settlement_reason(outcome: str, rank: Optional[int], delta: int) -> str:
+ 
+ # ─────────────────────────── metrics ─────────────────────────────────────────
+ 
++
+ def jain_index(success_rates: list[float]) -> float:
+     """Jain's fairness index. 1.0 = perfect equality."""
+     if not success_rates:
+@@ -163,8 +164,7 @@ def success_by_credit_band(student_history: list[dict]) -> dict[str, float]:
+ 
+ 
+ def average_rank(confirmed_allotments: list[dict]) -> float:
+-    ranks = [a["rank_obtained"] for a in confirmed_allotments
+-             if a.get("rank_obtained") is not None]
++    ranks = [a["rank_obtained"] for a in confirmed_allotments if a.get("rank_obtained") is not None]
+     return sum(ranks) / len(ranks) if ranks else 0.0
+ 
+ 
+@@ -208,6 +208,7 @@ def longest_losing_streak(student_history: list[bool]) -> int:
+ 
+ # ─────────────────────────── scalar credit helpers ───────────────────────────
+ 
++
+ def clamp_credit(value: float, cap: float) -> float:
+     """Clamp *value* to the range [0.0, cap]."""
+     return max(0.0, min(cap, value))
+diff --git a/backend/app/models/all_models.py b/backend/app/models/all_models.py
+index 518ae06..8bf21d6 100644
+--- a/backend/app/models/all_models.py
++++ b/backend/app/models/all_models.py
+@@ -1,21 +1,32 @@
+ """User, floor, room, credit, group, application, allotment, audit, notification models."""
+ 
+ from __future__ import annotations
++
+ from datetime import datetime
+-from typing import Optional
+-from app.models.base import BaseDocument
+-from app.core.constants import (
+-    Role, UserStatus, RoomStatus, CycleStatus, InventoryStatus,
+-    AllotmentStatus, ApplicationStatus, GroupStatus, MembershipStatus,
+-    ChoiceKind, Fallback, RoleGrantStatus,
+-)
++
+ from pydantic import Field
+ 
++from app.core.constants import (
++    AllotmentStatus,
++    ApplicationStatus,
++    ChoiceKind,
++    CycleStatus,
++    Fallback,
++    GroupStatus,
++    InventoryStatus,
++    MembershipStatus,
++    Role,
++    RoleGrantStatus,
++    RoomStatus,
++    UserStatus,
++)
++from app.models.base import BaseDocument
+ 
+ # ── User ──────────────────────────────────────────────────────────────────────
+ 
++
+ class UserDoc(BaseDocument):
+-    roll_no: Optional[str] = None
++    roll_no: str | None = None
+     email: str
+     name: str
+     password_hash: str
+@@ -24,23 +35,24 @@ class UserDoc(BaseDocument):
+     managed_hostel_ids: list[str] = Field(default_factory=list)
+     status: UserStatus = UserStatus.INVITED
+     gender: str = ""
+-    year: Optional[int] = None
+-    program: Optional[str] = None
++    year: int | None = None
++    program: str | None = None
+     accessibility_verified: bool = False
+     failed_logins: int = 0
+-    locked_until: Optional[datetime] = None
++    locked_until: datetime | None = None
+     token_version: int = 0
+-    activation_token_hash: Optional[str] = None
+-    activation_expires_at: Optional[datetime] = None
+-    last_login_at: Optional[datetime] = None
++    activation_token_hash: str | None = None
++    activation_expires_at: datetime | None = None
++    last_login_at: datetime | None = None
+ 
+ 
+ # ── Hostel / Floor / Room ──────────────────────────────────────────────────────
+ 
++
+ class HostelDoc(BaseDocument):
+     name: str
+     code: str
+-    allowed_gender: str = "ANY"   # "M" | "F" | "ANY"
++    allowed_gender: str = "ANY"  # "M" | "F" | "ANY"
+     allowed_years: list[int] = Field(default_factory=list)
+     active: bool = True
+ 
+@@ -65,7 +77,9 @@ class RoomDoc(BaseDocument):
+ # ── Cycle ─────────────────────────────────────────────────────────────────────
+ 
+ DEFAULT_POLICY: dict = {
+-    "c_init": 3, "c_min": 0, "c_max": 10,
++    "c_init": 3,
++    "c_min": 0,
++    "c_max": 10,
+     "weight_formula": "1 + credits",
+     "group_weight_policy": "MEAN",
+     "fill_rule": "EXACT",
+@@ -82,20 +96,21 @@ class CycleDoc(BaseDocument):
+     academic_year: str
+     hostel_id: str
+     status: CycleStatus = CycleStatus.DRAFT
+-    apply_open_at: Optional[datetime] = None
+-    apply_close_at: Optional[datetime] = None
++    apply_open_at: datetime | None = None
++    apply_close_at: datetime | None = None
+     schedule_history: list[dict] = Field(default_factory=list)
+-    final_deadline_at: Optional[datetime] = None
++    final_deadline_at: datetime | None = None
+     freeze_hours: int = 48
+     policy: dict = Field(default_factory=lambda: dict(DEFAULT_POLICY))
+-    seed_commitment: Optional[str] = None
+-    seed_secret: Optional[str] = None
+-    seed_revealed_at: Optional[datetime] = None
++    seed_commitment: str | None = None
++    seed_secret: str | None = None
++    seed_revealed_at: datetime | None = None
+     created_by: str = ""
+ 
+ 
+ # ── Room Inventory ─────────────────────────────────────────────────────────────
+ 
++
+ class RoomInventoryDoc(BaseDocument):
+     cycle_id: str
+     room_id: str
+@@ -103,13 +118,14 @@ class RoomInventoryDoc(BaseDocument):
+     floor_no: int
+     capacity: int
+     status: InventoryStatus = InventoryStatus.AVAILABLE
+-    allotment_id: Optional[str] = None
++    allotment_id: str | None = None
+     is_live: bool = True
+     version: int = 0
+ 
+ 
+ # ── Group / Membership ────────────────────────────────────────────────────────
+ 
++
+ class GroupDoc(BaseDocument):
+     cycle_id: str
+     leader_id: str
+@@ -123,19 +139,20 @@ class MembershipDoc(BaseDocument):
+     cycle_id: str
+     group_id: str
+     user_id: str
+-    role: str = "MEMBER"   # "LEADER" | "MEMBER"
++    role: str = "MEMBER"  # "LEADER" | "MEMBER"
+     status: MembershipStatus = MembershipStatus.INVITED
+-    invited_at: Optional[datetime] = None
+-    responded_at: Optional[datetime] = None
++    invited_at: datetime | None = None
++    responded_at: datetime | None = None
+ 
+ 
+ # ── Application ───────────────────────────────────────────────────────────────
+ 
++
+ class RankedChoice(BaseDocument):
+     kind: ChoiceKind
+-    room_id: Optional[str] = None
+-    hostel_id: Optional[str] = None
+-    floor_no: Optional[int] = None
++    room_id: str | None = None
++    hostel_id: str | None = None
++    floor_no: int | None = None
+     rank: int
+ 
+     class Config:
+@@ -160,21 +177,22 @@ class ApplicationDoc(BaseDocument):
+     fallback: Fallback = Fallback.NONE
+     tier: int = 1
+     status: ApplicationStatus = ApplicationStatus.SUBMITTED
+-    credit_snapshot: Optional[dict] = None
+-    weight: Optional[float] = None
+-    order_key: Optional[float] = None
+-    order_index: Optional[int] = None
+-    submitted_at: Optional[datetime] = None
++    credit_snapshot: dict | None = None
++    weight: float | None = None
++    order_key: float | None = None
++    order_index: int | None = None
++    submitted_at: datetime | None = None
+     version: int = 0
+ 
+ 
+ # ── Allotment ────────────────────────────────────────────────────────────────
+ # NO payment fields — just accept_status per member.
+ 
++
+ class AllotmentMember(BaseDocument):
+     user_id: str
+-    accept_status: str = "PENDING"   # "PENDING" | "ACCEPTED" | "DECLINED"
+-    accepted_at: Optional[datetime] = None
++    accept_status: str = "PENDING"  # "PENDING" | "ACCEPTED" | "DECLINED"
++    accepted_at: datetime | None = None
+ 
+     class Config:
+         populate_by_name = True
+@@ -190,17 +208,18 @@ class AllotmentDoc(BaseDocument):
+     round_no: int = 1
+     status: AllotmentStatus = AllotmentStatus.HELD
+     is_active: bool = True
+-    held_at: Optional[datetime] = None
+-    expires_at: Optional[datetime] = None
++    held_at: datetime | None = None
++    expires_at: datetime | None = None
+     grace_used: bool = False
+-    confirmed_at: Optional[datetime] = None
+-    release_reason: Optional[str] = None
++    confirmed_at: datetime | None = None
++    release_reason: str | None = None
+     members: list[dict] = Field(default_factory=list)
+-    run_id: Optional[str] = None
++    run_id: str | None = None
+ 
+ 
+ # ── Credit ────────────────────────────────────────────────────────────────────
+ 
++
+ class CreditAccountDoc(BaseDocument):
+     user_id: str
+     credits: int = 3
+@@ -214,23 +233,24 @@ class CreditLedgerDoc(BaseDocument):
+     delta: int
+     credits_before: int
+     credits_after: int
+-    ref_id: Optional[str] = None
++    ref_id: str | None = None
+     reason: str = ""
+ 
+ 
+ # ── Audit / Notification ──────────────────────────────────────────────────────
+ 
++
+ class AuditLogDoc(BaseDocument):
+     actor_id: str
+     role: str
+     action: str
+     target_type: str
+     target_id: str
+-    before: Optional[dict] = None
+-    after: Optional[dict] = None
++    before: dict | None = None
++    after: dict | None = None
+     request_id: str = ""
+     ip: str = ""
+-    ts: Optional[datetime] = None
++    ts: datetime | None = None
+ 
+ 
+ class NotificationDoc(BaseDocument):
+@@ -247,38 +267,40 @@ class OutboxDoc(BaseDocument):
+     payload: dict = Field(default_factory=dict)
+     status: str = "PENDING"
+     attempts: int = 0
+-    next_attempt_at: Optional[datetime] = None
++    next_attempt_at: datetime | None = None
+ 
+ 
+ # ── Role Grant ────────────────────────────────────────────────────────────────
+ 
++
+ class RoleGrantDoc(BaseDocument):
+     email: str
+     role: str
+     hostel_ids: list[str] = Field(default_factory=list)
+     status: RoleGrantStatus = RoleGrantStatus.PENDING
+     granted_by: str
+-    granted_at: Optional[datetime] = None
+-    applied_user_id: Optional[str] = None
+-    applied_at: Optional[datetime] = None
+-    revoked_by: Optional[str] = None
+-    revoked_at: Optional[datetime] = None
++    granted_at: datetime | None = None
++    applied_user_id: str | None = None
++    applied_at: datetime | None = None
++    revoked_by: str | None = None
++    revoked_at: datetime | None = None
+ 
+ 
+ # ── Allocation Run ────────────────────────────────────────────────────────────
+ 
++
+ class AllocationRunDoc(BaseDocument):
+     cycle_id: str
+     round_no: int = 1
+     type: str = "MAIN"
+     algorithm_version: str = "rsd-weighted-1.0"
+     params: dict = Field(default_factory=dict)
+-    seed_commitment: Optional[str] = None
+-    seed_revealed: Optional[str] = None
++    seed_commitment: str | None = None
++    seed_revealed: str | None = None
+     input_hash: str = ""
+     output_hash: str = ""
+     stats: dict = Field(default_factory=dict)
+     status: str = "COMPLETED"
+-    started_at: Optional[datetime] = None
+-    finished_at: Optional[datetime] = None
++    started_at: datetime | None = None
++    finished_at: datetime | None = None
+     triggered_by: str = ""
+diff --git a/backend/app/models/cycle.py b/backend/app/models/cycle.py
+index ed10616..ccf821a 100644
+--- a/backend/app/models/cycle.py
++++ b/backend/app/models/cycle.py
+@@ -3,7 +3,6 @@
+ from __future__ import annotations
+ 
+ from datetime import datetime
+-from typing import Optional
+ 
+ from app.core.constants import CycleStatus
+ from app.fairness.engine import DEFAULT_POLICY
+@@ -16,15 +15,15 @@ class CycleDoc(BaseDocument):
+     academic_year: str  # e.g. "2024-25"
+     hostel_id: str
+     status: CycleStatus = CycleStatus.DRAFT
+-    apply_open_at: Optional[datetime] = None
+-    apply_close_at: Optional[datetime] = None
++    apply_open_at: datetime | None = None
++    apply_close_at: datetime | None = None
+     schedule_history: list[dict] = []
+-    final_deadline_at: Optional[datetime] = None
++    final_deadline_at: datetime | None = None
+     freeze_hours: int = 48
+     policy: dict = {}
+-    seed_commitment: Optional[str] = None  # sha256(seed_secret)
+-    seed_secret: Optional[str] = None      # revealed after allocation
+-    seed_revealed_at: Optional[datetime] = None
++    seed_commitment: str | None = None  # sha256(seed_secret)
++    seed_secret: str | None = None  # revealed after allocation
++    seed_revealed_at: datetime | None = None
+     created_by: str = ""
+ 
+     def effective_policy(self) -> dict:
+diff --git a/backend/app/models/group.py b/backend/app/models/group.py
+index c6b9f70..1d5a9c3 100644
+--- a/backend/app/models/group.py
++++ b/backend/app/models/group.py
+@@ -3,7 +3,6 @@
+ from __future__ import annotations
+ 
+ from datetime import datetime
+-from typing import Optional
+ 
+ from app.core.constants import GroupStatus, MembershipStatus
+ from app.models.base import BaseDocument, PyObjectId
+@@ -26,5 +25,5 @@ class MembershipDoc(BaseDocument):
+     user_id: str
+     role: str = "MEMBER"  # "LEADER" | "MEMBER"
+     status: MembershipStatus = MembershipStatus.INVITED
+-    invited_at: Optional[datetime] = None
+-    responded_at: Optional[datetime] = None
++    invited_at: datetime | None = None
++    responded_at: datetime | None = None
+diff --git a/backend/app/models/inventory.py b/backend/app/models/inventory.py
+index 937c6b4..c5a16c3 100644
+--- a/backend/app/models/inventory.py
++++ b/backend/app/models/inventory.py
+@@ -2,8 +2,6 @@
+ 
+ from __future__ import annotations
+ 
+-from typing import Optional
+-
+ from app.core.constants import InventoryStatus
+ from app.models.base import BaseDocument, PyObjectId
+ 
+@@ -16,6 +14,6 @@ class RoomInventoryDoc(BaseDocument):
+     floor_no: int
+     capacity: int
+     status: InventoryStatus = InventoryStatus.AVAILABLE
+-    allotment_id: Optional[str] = None
++    allotment_id: str | None = None
+     is_live: bool = True
+     version: int = 0
+diff --git a/backend/app/models/user.py b/backend/app/models/user.py
+index 8ba947a..6ab877a 100644
+--- a/backend/app/models/user.py
++++ b/backend/app/models/user.py
+@@ -3,7 +3,6 @@
+ from __future__ import annotations
+ 
+ from datetime import datetime
+-from typing import Optional
+ 
+ from app.core.constants import Role, UserStatus
+ from app.models.base import BaseDocument, PyObjectId
+@@ -11,21 +10,21 @@ from app.models.base import BaseDocument, PyObjectId
+ 
+ class UserDoc(BaseDocument):
+     id: PyObjectId = ""  # type: ignore[assignment]
+-    roll_no: Optional[str] = None
++    roll_no: str | None = None
+     email: str  # always lowercase
+     name: str
+-    password_hash: Optional[str] = None
++    password_hash: str | None = None
+     role: Role = Role.STUDENT
+     hostel_ids: list[str] = []
+     managed_hostel_ids: list[str] = []
+     status: UserStatus = UserStatus.INVITED
+     gender: str = ""
+-    year: Optional[int] = None
+-    program: Optional[str] = None
++    year: int | None = None
++    program: str | None = None
+     accessibility_verified: bool = False
+     failed_logins: int = 0
+-    locked_until: Optional[datetime] = None
++    locked_until: datetime | None = None
+     token_version: int = 0
+-    activation_token_hash: Optional[str] = None
+-    activation_expires_at: Optional[datetime] = None
+-    last_login_at: Optional[datetime] = None
++    activation_token_hash: str | None = None
++    activation_expires_at: datetime | None = None
++    last_login_at: datetime | None = None
+diff --git a/backend/app/services/insights_service.py b/backend/app/services/insights_service.py
+index 5aaf7c9..6bb943d 100644
+--- a/backend/app/services/insights_service.py
++++ b/backend/app/services/insights_service.py
+@@ -17,7 +17,12 @@ MIN_APPLICATIONS_FOR_DEMAND = 3
+ 
+ # Applications that express real demand (drafts and withdrawn ones do not).
+ DEMAND_STATUSES = (
+-    "SUBMITTED", "ALLOTTED", "WAITLISTED", "CONFIRMED", "FORFEITED", "UNALLOTTED",
++    "SUBMITTED",
++    "ALLOTTED",
++    "WAITLISTED",
++    "CONFIRMED",
++    "FORFEITED",
++    "UNALLOTTED",
+ )
+ 
+ 
+@@ -60,12 +65,14 @@ def compute_room_demand(
+     for size in sorted(groups_by_size):
+         rooms = sum(1 for inv in inventory if _fits(fill_rule, size, int(inv.get("capacity", 0))))
+         groups = groups_by_size[size]
+-        by_size.append({
+-            "group_size": size,
+-            "groups": groups,
+-            "matching_rooms": rooms,
+-            "groups_per_room": round(groups / rooms, 2) if rooms else None,
+-        })
++        by_size.append(
++            {
++                "group_size": size,
++                "groups": groups,
++                "matching_rooms": rooms,
++                "groups_per_room": round(groups / rooms, 2) if rooms else None,
++            }
++        )
+ 
+     if n_apps < min_applications:
+         return {
+@@ -126,7 +133,11 @@ def compute_room_demand(
+ def cascade_sort_key(app: dict):
+     """Same ordering run_cascade uses: reinserts first, then original Round-1 order."""
+     oi = app.get("order_index")
+-    return (not bool(app.get("reinsert", False)), oi if oi is not None else 10**9, str(app.get("_id")))
++    return (
++        not bool(app.get("reinsert", False)),
++        oi if oi is not None else 10**9,
++        str(app.get("_id")),
++    )
+ 
+ 
+ def compute_waitlist_position(
+diff --git a/backend/app/services/overview_service.py b/backend/app/services/overview_service.py
+index 2cdbe70..6f1d36b 100644
+--- a/backend/app/services/overview_service.py
++++ b/backend/app/services/overview_service.py
+@@ -9,8 +9,13 @@ from bson import ObjectId
+ from app.core import clock as _clock
+ 
+ ACTIVE_CYCLE_STATES = (
+-    "DRAFT", "SCHEDULED", "APPLICATIONS_OPEN", "APPLICATIONS_CLOSED", "ALLOCATING",
+-    "ALLOTMENT_ACTIVE", "CLOSED",
++    "DRAFT",
++    "SCHEDULED",
++    "APPLICATIONS_OPEN",
++    "APPLICATIONS_CLOSED",
++    "ALLOCATING",
++    "ALLOTMENT_ACTIVE",
++    "CLOSED",
+ )
+ EXPIRING_SOON_HOURS = 6
+ CLOSING_SOON_HOURS = 24
+@@ -18,10 +23,12 @@ CLOSING_SOON_HOURS = 24
+ 
+ async def _count_by(db, collection: str, match: dict, field: str) -> dict[str, dict[str, int]]:
+     """{cycle_id: {value_of_field: count}} for documents matching ``match``."""
+-    cursor = await db[collection].aggregate([
+-        {"$match": match},
+-        {"$group": {"_id": {"c": "$cycle_id", "v": f"${field}"}, "n": {"$sum": 1}}},
+-    ])
++    cursor = await db[collection].aggregate(
++        [
++            {"$match": match},
++            {"$group": {"_id": {"c": "$cycle_id", "v": f"${field}"}, "n": {"$sum": 1}}},
++        ]
++    )
+     out: dict[str, dict[str, int]] = {}
+     async for row in cursor:
+         out.setdefault(row["_id"]["c"], {})[str(row["_id"]["v"])] = row["n"]
+@@ -44,26 +51,58 @@ async def build_overview(db, hostel_ids: list[str] | None) -> dict:
+     hostels = {
+         str(h["_id"]): h.get("name", "")
+         async for h in db["hostels"].find(
+-            {"_id": {"$in": [ObjectId(c["hostel_id"]) for c in cycles if ObjectId.is_valid(c["hostel_id"])]}},
++            {
++                "_id": {
++                    "$in": [
++                        ObjectId(c["hostel_id"])
++                        for c in cycles
++                        if ObjectId.is_valid(c["hostel_id"])
++                    ]
++                }
++            },
+             {"name": 1},
+         )
+     }
+ 
+     soon = now + timedelta(hours=EXPIRING_SOON_HOURS)
+-    expiring = await db["allotments"].find({
+-        **in_cycles, "status": "HELD", "expires_at": {"$gt": now, "$lte": soon},
+-    }).sort("expires_at", 1).to_list(length=50)
++    expiring = (
++        await db["allotments"]
++        .find(
++            {
++                **in_cycles,
++                "status": "HELD",
++                "expires_at": {"$gt": now, "$lte": soon},
++            }
++        )
++        .sort("expires_at", 1)
++        .to_list(length=50)
++    )
+     rooms = {
+         str(r["_id"]): r.get("room_no", "")
+         async for r in db["rooms"].find(
+-            {"_id": {"$in": [ObjectId(a["room_id"]) for a in expiring if ObjectId.is_valid(a.get("room_id", ""))]}},
++            {
++                "_id": {
++                    "$in": [
++                        ObjectId(a["room_id"])
++                        for a in expiring
++                        if ObjectId.is_valid(a.get("room_id", ""))
++                    ]
++                }
++            },
+             {"room_no": 1},
+         )
+     }
+     cycle_names = {str(c["_id"]): c.get("name", "") for c in cycles}
+ 
+     rows = []
+-    totals = {"applications": 0, "held": 0, "confirmed": 0, "waitlisted": 0, "rooms": 0, "rooms_free": 0}
++    totals = {
++        "applications": 0,
++        "held": 0,
++        "confirmed": 0,
++        "waitlisted": 0,
++        "rooms": 0,
++        "rooms_free": 0,
++    }
+     for c in cycles:
+         cid = str(c["_id"])
+         a = apps.get(cid, {})
+@@ -100,7 +139,8 @@ async def build_overview(db, hostel_ids: list[str] | None) -> dict:
+     closing_soon = [
+         {"cycle_id": r["cycle_id"], "name": r["name"], "apply_close_at": r["apply_close_at"]}
+         for r in rows
+-        if r["status"] == "APPLICATIONS_OPEN" and r["apply_close_at"]
++        if r["status"] == "APPLICATIONS_OPEN"
++        and r["apply_close_at"]
+         and now < r["apply_close_at"] <= now + timedelta(hours=CLOSING_SOON_HOURS)
+     ]
+     expiring_holds = [
+@@ -110,7 +150,9 @@ async def build_overview(db, hostel_ids: list[str] | None) -> dict:
+             "cycle_name": cycle_names.get(x["cycle_id"], ""),
+             "room_no": rooms.get(str(x.get("room_id")), ""),
+             "expires_at": x["expires_at"],
+-            "pending_members": sum(1 for m in x.get("members", []) if m.get("accept_status") == "PENDING"),
++            "pending_members": sum(
++                1 for m in x.get("members", []) if m.get("accept_status") == "PENDING"
++            ),
+             "member_count": len(x.get("members", [])),
+         }
+         for x in expiring[:10]
+diff --git a/backend/pyproject.toml b/backend/pyproject.toml
+index 4758e8a..db689fa 100644
+--- a/backend/pyproject.toml
++++ b/backend/pyproject.toml
+@@ -1,10 +1,12 @@
+ [tool.ruff]
+ line-length = 100
++target-version = "py311"
++
++[tool.ruff.lint]
+ select = ["E", "F", "I", "UP"]
+ ignore = ["E501"]
+-target-version = "py311"
+ 
+-[tool.ruff.isort]
++[tool.ruff.lint.isort]
+ known-first-party = ["app"]
+ 
+ [tool.black]
+diff --git a/backend/requirements.txt b/backend/requirements.txt
+index 239045f..234276e 100644
+--- a/backend/requirements.txt
++++ b/backend/requirements.txt
+@@ -14,4 +14,4 @@ pytest==8.2.0
+ pytest-asyncio==0.23.6
+ hypothesis==6.100.1
+ ruff==0.4.4
+-black==24.4.2
++black==26.10.1
+diff --git a/backend/scripts/check_invariants.py b/backend/scripts/check_invariants.py
+index 941a096..e2cca55 100644
+--- a/backend/scripts/check_invariants.py
++++ b/backend/scripts/check_invariants.py
+@@ -1,5 +1,6 @@
+ #!/usr/bin/env python3
+ """Check database invariants once; exits 0 (ok) or 1 (violations found)."""
++
+ import asyncio
+ import os
+ import sys
+diff --git a/backend/scripts/create_super_admin.py b/backend/scripts/create_super_admin.py
+index 631ea1e..6265549 100644
+--- a/backend/scripts/create_super_admin.py
++++ b/backend/scripts/create_super_admin.py
+@@ -1,5 +1,6 @@
+ #!/usr/bin/env python3
+ """Bootstrap a super admin user. Run once after first deploy (safe & idempotent)."""
++
+ import asyncio
+ import os
+ import sys
+@@ -23,13 +24,18 @@ async def main() -> None:
+         else "iitbhilai.demo"
+     )
+     email = (
+-        os.environ.get("BOOTSTRAP_SUPER_ADMIN_EMAIL")
+-        or settings.BOOTSTRAP_SUPER_ADMIN_EMAIL
+-        or f"admin@{default_domain}"
+-    ).strip().lower()
++        (
++            os.environ.get("BOOTSTRAP_SUPER_ADMIN_EMAIL")
++            or settings.BOOTSTRAP_SUPER_ADMIN_EMAIL
++            or f"admin@{default_domain}"
++        )
++        .strip()
++        .lower()
++    )
+     password = os.environ.get("BOOTSTRAP_SUPER_ADMIN_PASSWORD")
+     if not password:
+         import getpass
++
+         password = getpass.getpass("Super admin password: ")
+     if not password or len(password) < 12:
+         print("ERROR: Password must be at least 12 characters.", file=sys.stderr)
+@@ -46,37 +52,44 @@ async def main() -> None:
+ 
+         existing = await user_repo.find_user_by_email(db, email)
+         if not existing:
+-            uid = await user_repo.create_user(db, {
+-                "roll_no": None,
+-                "email": email,
+-                "name": "Super Admin",
+-                "password_hash": pw_hash,
+-                "role": "SUPER_ADMIN",
+-                "hostel_ids": [],
+-                "managed_hostel_ids": [],
+-                "status": "ACTIVE",
+-                "gender": "",
+-                "year": None,
+-                "program": None,
+-                "accessibility_verified": False,
+-                "failed_logins": 0,
+-                "locked_until": None,
+-                "token_version": 0,
+-                "activation_token_hash": None,
+-                "activation_expires_at": None,
+-                "last_login_at": None,
+-            })
++            uid = await user_repo.create_user(
++                db,
++                {
++                    "roll_no": None,
++                    "email": email,
++                    "name": "Super Admin",
++                    "password_hash": pw_hash,
++                    "role": "SUPER_ADMIN",
++                    "hostel_ids": [],
++                    "managed_hostel_ids": [],
++                    "status": "ACTIVE",
++                    "gender": "",
++                    "year": None,
++                    "program": None,
++                    "accessibility_verified": False,
++                    "failed_logins": 0,
++                    "locked_until": None,
++                    "token_version": 0,
++                    "activation_token_hash": None,
++                    "activation_expires_at": None,
++                    "last_login_at": None,
++                },
++            )
+             print(f"Created super admin: {email} (id={uid})")
+         else:
+             uid = str(existing["_id"])
+-            await user_repo.update_user(db, uid, {
+-                "role": "SUPER_ADMIN",
+-                "status": "ACTIVE",
+-                "password_hash": pw_hash,
+-                "failed_logins": 0,
+-                "locked_until": None,
+-                "updated_at": now,
+-            })
++            await user_repo.update_user(
++                db,
++                uid,
++                {
++                    "role": "SUPER_ADMIN",
++                    "status": "ACTIVE",
++                    "password_hash": pw_hash,
++                    "failed_logins": 0,
++                    "locked_until": None,
++                    "updated_at": now,
++                },
++            )
+             print(f"User {email} already existed — updated role to SUPER_ADMIN, status to ACTIVE.")
+     finally:
+         await close_db()
+diff --git a/backend/scripts/load_demo_data.py b/backend/scripts/load_demo_data.py
+index 04edc11..b3a4e25 100644
+--- a/backend/scripts/load_demo_data.py
++++ b/backend/scripts/load_demo_data.py
+@@ -4,8 +4,8 @@ from __future__ import annotations
+ 
+ import asyncio
+ import os
+-import sys
+ import random
++import sys
+ 
+ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+ 
+@@ -14,7 +14,9 @@ from app.core.security import hash_password
+ from app.db.client import close_db, connect_db, get_db
+ from app.db.indexes import create_indexes
+ from app.db.validators import create_validators
+-from app.repositories import catalogue as cat_repo, core_repos as repo, users as user_repo
++from app.repositories import catalogue as cat_repo
++from app.repositories import core_repos as repo
++from app.repositories import users as user_repo
+ 
+ HOSTELS = [
+     {
+@@ -49,20 +51,55 @@ HOSTELS = [
+ 
+ # Rooms per floor: (from, to, capacity) — giving ~25 beds/hostel = 100 total
+ FLOOR_ROOMS = [
+-    [(101, 102, 1), (103, 106, 2)],       # floor 1: 2 singles + 4 doubles = 10 beds
+-    [(201, 202, 1), (203, 206, 2)],       # floor 2
+-    [(301, 302, 2), (303, 304, 3)],       # floor 3: 4 doubles + 6 triple = 14 beds
+-    [(401, 402, 2), (403, 404, 3)],       # floor 4
+-    [(501, 501, 4), (502, 503, 2)],       # floor 5: 1 quad + 2 doubles = 8 beds
++    [(101, 102, 1), (103, 106, 2)],  # floor 1: 2 singles + 4 doubles = 10 beds
++    [(201, 202, 1), (203, 206, 2)],  # floor 2
++    [(301, 302, 2), (303, 304, 3)],  # floor 3: 4 doubles + 6 triple = 14 beds
++    [(401, 402, 2), (403, 404, 3)],  # floor 4
++    [(501, 501, 4), (502, 503, 2)],  # floor 5: 1 quad + 2 doubles = 8 beds
+ ]
+ 
+ rng = random.Random(42)
+ NAMES = [
+-    "Aarav", "Aditya", "Amit", "Ananya", "Arjun", "Ayesha", "Deepak", "Divya",
+-    "Gaurav", "Harsha", "Ishaan", "Jaya", "Kiran", "Lakshmi", "Manish", "Meera",
+-    "Nikhil", "Nisha", "Pankaj", "Priya", "Rahul", "Riya", "Rohit", "Sakshi",
+-    "Sandeep", "Shreya", "Siddharth", "Simran", "Sunil", "Swati", "Tarun", "Uma",
+-    "Varun", "Vidya", "Vikram", "Vinita", "Vishal", "Yamini", "Zaheer", "Zara",
++    "Aarav",
++    "Aditya",
++    "Amit",
++    "Ananya",
++    "Arjun",
++    "Ayesha",
++    "Deepak",
++    "Divya",
++    "Gaurav",
++    "Harsha",
++    "Ishaan",
++    "Jaya",
++    "Kiran",
++    "Lakshmi",
++    "Manish",
++    "Meera",
++    "Nikhil",
++    "Nisha",
++    "Pankaj",
++    "Priya",
++    "Rahul",
++    "Riya",
++    "Rohit",
++    "Sakshi",
++    "Sandeep",
++    "Shreya",
++    "Siddharth",
++    "Simran",
++    "Sunil",
++    "Swati",
++    "Tarun",
++    "Uma",
++    "Varun",
++    "Vidya",
++    "Vikram",
++    "Vinita",
++    "Vishal",
++    "Yamini",
++    "Zaheer",
++    "Zara",
+ ]
+ 
+ 
+@@ -86,24 +123,30 @@ async def main():
+         hid = await cat_repo.create_hostel(db, h_data)
+         hostel_ids[h_data["code"]] = hid
+         for floor_no in range(1, 6):
+-            fid = await cat_repo.create_floor(db, {
+-                "hostel_id": hid,
+-                "floor_no": floor_no,
+-                "label": f"Floor {floor_no}",
+-                "active": True,
+-            })
++            fid = await cat_repo.create_floor(
++                db,
++                {
++                    "hostel_id": hid,
++                    "floor_no": floor_no,
++                    "label": f"Floor {floor_no}",
++                    "active": True,
++                },
++            )
+             rooms_config = FLOOR_ROOMS[floor_no - 1]
+-            for (from_no, to_no, cap) in rooms_config:
++            for from_no, to_no, cap in rooms_config:
+                 for room_no_int in range(from_no, to_no + 1):
+-                    await cat_repo.create_room(db, {
+-                        "hostel_id": hid,
+-                        "floor_id": fid,
+-                        "floor_no": floor_no,
+-                        "room_no": str(room_no_int),
+-                        "capacity": cap,
+-                        "features": [],
+-                        "status": "ACTIVE",
+-                    })
++                    await cat_repo.create_room(
++                        db,
++                        {
++                            "hostel_id": hid,
++                            "floor_id": fid,
++                            "floor_no": floor_no,
++                            "room_no": str(room_no_int),
++                            "capacity": cap,
++                            "features": [],
++                            "status": "ACTIVE",
++                        },
++                    )
+         print(f"  Created hostel {h_data['code']} with 5 floors")
+ 
+     email_domain = (
+@@ -130,21 +173,24 @@ async def main():
+             await user_repo.update_user(db, str(existing_by_roll["_id"]), {"email": email})
+             updated_count += 1
+             continue
+-        uid = await user_repo.create_user(db, {
+-            "roll_no": roll_no,
+-            "email": email,
+-            "name": name,
+-            "password_hash": hash_password("demo_password_123"),
+-            "role": "STUDENT",
+-            "hostel_ids": [hid],
+-            "managed_hostel_ids": [],
+-            "status": "ACTIVE",
+-            "gender": gender,
+-            "year": year,
+-            "program": "B.Tech",
+-            "token_version": 0,
+-            "activation_token_hash": None,
+-        })
++        uid = await user_repo.create_user(
++            db,
++            {
++                "roll_no": roll_no,
++                "email": email,
++                "name": name,
++                "password_hash": hash_password("demo_password_123"),
++                "role": "STUDENT",
++                "hostel_ids": [hid],
++                "managed_hostel_ids": [],
++                "status": "ACTIVE",
++                "gender": gender,
++                "year": year,
++                "program": "B.Tech",
++                "token_version": 0,
++                "activation_token_hash": None,
++            },
++        )
+         await repo.create_credit_account(db, uid, settings.C_INIT)
+         created_count += 1
+ 
+diff --git a/backend/scripts/verify_allocation.py b/backend/scripts/verify_allocation.py
+index caaaf3f..258685c 100644
+--- a/backend/scripts/verify_allocation.py
++++ b/backend/scripts/verify_allocation.py
+@@ -1,5 +1,6 @@
+ #!/usr/bin/env python3
+ """Verify an allocation run: check seed commitment, input hash, and Round-1 output hash."""
++
+ import argparse
+ import asyncio
+ import os
+diff --git a/backend/tests/conftest.py b/backend/tests/conftest.py
+index 048fb74..7977fd0 100644
+--- a/backend/tests/conftest.py
++++ b/backend/tests/conftest.py
+@@ -5,7 +5,7 @@ from __future__ import annotations
+ import os
+ import sys
+ import uuid
+-from datetime import datetime, timezone
++from datetime import UTC, datetime
+ from unittest.mock import AsyncMock, MagicMock
+ 
+ import pytest
+@@ -20,9 +20,10 @@ if _BACKEND_DIR not in sys.path:
+ 
+ # ── Pure / Unit Fixtures ─────────────────────────────────────────────────────
+ 
++
+ @pytest.fixture
+ def fake_now():
+-    return datetime(2025, 6, 1, 12, 0, 0, tzinfo=timezone.utc)
++    return datetime(2025, 6, 1, 12, 0, 0, tzinfo=UTC)
+ 
+ 
+ @pytest.fixture
+@@ -50,10 +51,25 @@ def mock_db():
+     """Lightweight mock database for pure unit helpers."""
+     db = MagicMock()
+     for coll in [
+-        "users", "cycles", "rooms", "groups", "allotments", "applications",
+-        "credit_accounts", "credit_ledger", "notifications", "audit_logs",
+-        "idempotency_keys", "allocation_runs", "memberships", "refresh_tokens",
+-        "hostels", "floors", "room_inventory", "role_grants", "outbox",
++        "users",
++        "cycles",
++        "rooms",
++        "groups",
++        "allotments",
++        "applications",
++        "credit_accounts",
++        "credit_ledger",
++        "notifications",
++        "audit_logs",
++        "idempotency_keys",
++        "allocation_runs",
++        "memberships",
++        "refresh_tokens",
++        "hostels",
++        "floors",
++        "room_inventory",
++        "role_grants",
++        "outbox",
+     ]:
+         col = AsyncMock()
+         col.find_one = AsyncMock(return_value=None)
+@@ -81,15 +97,16 @@ def sample_allotment(sample_group_id, sample_room_id, sample_cycle_id, sample_st
+                 "accepted_at": None,
+             }
+         ],
+-        "expires_at": datetime(2025, 6, 2, 12, 0, 0, tzinfo=timezone.utc),
++        "expires_at": datetime(2025, 6, 2, 12, 0, 0, tzinfo=UTC),
+         "grace_used": False,
+-        "created_at": datetime(2025, 6, 1, 12, 0, 0, tzinfo=timezone.utc),
+-        "updated_at": datetime(2025, 6, 1, 12, 0, 0, tzinfo=timezone.utc),
++        "created_at": datetime(2025, 6, 1, 12, 0, 0, tzinfo=UTC),
++        "updated_at": datetime(2025, 6, 1, 12, 0, 0, tzinfo=UTC),
+     }
+ 
+ 
+ # ── Real MongoDB rs0 + FastAPI AsyncClient Fixtures ──────────────────────────
+ 
++
+ @pytest_asyncio.fixture
+ async def live_env():
+     """
+diff --git a/backend/tests/integration/test_allotments.py b/backend/tests/integration/test_allotments.py
+index f76ba1a..7f3a91f 100644
+--- a/backend/tests/integration/test_allotments.py
++++ b/backend/tests/integration/test_allotments.py
+@@ -8,11 +8,18 @@ from bson import ObjectId
+ from tests.conftest import auth_headers, seed_user
+ 
+ 
+-async def _setup_hostel_and_rooms(client, admin_hdrs, *, code: str, room_numbers: str, default_cap: int = 2):
++async def _setup_hostel_and_rooms(
++    client, admin_hdrs, *, code: str, room_numbers: str, default_cap: int = 2
++):
+     r_h = await client.post(
+         "/api/v1/admin/hostels",
+         headers=admin_hdrs,
+-        json={"name": f"Hostel {code}", "code": code, "allowed_gender": "M", "allowed_years": [1, 2]},
++        json={
++            "name": f"Hostel {code}",
++            "code": code,
++            "allowed_gender": "M",
++            "allowed_years": [1, 2],
++        },
+     )
+     assert r_h.status_code == 200, r_h.text
+     hostel_id = r_h.json()["_id"]
+@@ -29,7 +36,10 @@ async def _setup_hostel_and_rooms(client, admin_hdrs, *, code: str, room_numbers
+     dry = await client.post(
+         f"/api/v1/admin/floors/{floor_id}/rooms/from-list?dry_run=true",
+         headers=admin_hdrs,
+-        json={"room_numbers": f"{room_numbers}, {room_numbers.split(',')[0].strip()}", "capacity": default_cap},
++        json={
++            "room_numbers": f"{room_numbers}, {room_numbers.split(',')[0].strip()}",
++            "capacity": default_cap,
++        },
+     )
+     assert dry.status_code == 200, dry.text
+     assert len(dry.json()["duplicates_in_input"]) >= 1
+@@ -51,10 +61,16 @@ async def test_full_lifecycle_accept_all_confirms_without_payment(live_env):
+     await seed_user(db, email="admin@test.edu", role="SUPER_ADMIN", name="Super Admin")
+     admin_hdrs = await auth_headers(client, "admin@test.edu")
+ 
+-    hostel_id, _ = await _setup_hostel_and_rooms(client, admin_hdrs, code="H1", room_numbers="101:2, 102:1")
++    hostel_id, _ = await _setup_hostel_and_rooms(
++        client, admin_hdrs, code="H1", room_numbers="101:2, 102:1"
++    )
+ 
+-    await seed_user(db, email="s1@test.edu", roll_no="B22001", role="STUDENT", hostel_ids=[hostel_id], credits=4)
+-    await seed_user(db, email="s2@test.edu", roll_no="B22002", role="STUDENT", hostel_ids=[hostel_id], credits=4)
++    await seed_user(
++        db, email="s1@test.edu", roll_no="B22001", role="STUDENT", hostel_ids=[hostel_id], credits=4
++    )
++    await seed_user(
++        db, email="s2@test.edu", roll_no="B22002", role="STUDENT", hostel_ids=[hostel_id], credits=4
++    )
+     await seed_user(db, email="auditor@test.edu", role="AUDITOR")
+     h_s1 = await auth_headers(client, "s1@test.edu")
+     h_s2 = await auth_headers(client, "s2@test.edu")
+@@ -125,8 +141,14 @@ async def test_full_lifecycle_accept_all_confirms_without_payment(live_env):
+     # Close window -> Preview -> Run Allocation
+     cw = await client.post(f"/api/v1/admin/cycles/{cycle_id}/close-window", headers=admin_hdrs)
+     assert cw.status_code == 200
+-    prev = await client.post(f"/api/v1/admin/cycles/{cycle_id}/preview-allocation", headers=admin_hdrs)
+-    assert prev.status_code == 200 and prev.json()["would_allot"] == 1 and prev.json()["dry_run"] is True
++    prev = await client.post(
++        f"/api/v1/admin/cycles/{cycle_id}/preview-allocation", headers=admin_hdrs
++    )
++    assert (
++        prev.status_code == 200
++        and prev.json()["would_allot"] == 1
++        and prev.json()["dry_run"] is True
++    )
+ 
+     alloc = await client.post(f"/api/v1/admin/cycles/{cycle_id}/allocate", headers=admin_hdrs)
+     assert alloc.status_code == 200
+@@ -158,7 +180,9 @@ async def test_full_lifecycle_accept_all_confirms_without_payment(live_env):
+     assert "payment_status" not in acc2.json()
+ 
+     # Check room inventory is CONFIRMED
+-    inv_doc = await db["room_inventory"].find_one({"cycle_id": cycle_id, "room_id": cap2_room["room_id"]})
++    inv_doc = await db["room_inventory"].find_one(
++        {"cycle_id": cycle_id, "room_id": cap2_room["room_id"]}
++    )
+     assert inv_doc["status"] == "CONFIRMED"
+ 
+     # Auditor verifies allocation hashes (must succeed even AFTER confirmation)
+@@ -189,7 +213,9 @@ async def test_full_lifecycle_accept_all_confirms_without_payment(live_env):
+         headers=admin_hdrs,
+         json={"name": "Cycle 2026-B", "hostel_id": hostel_id, "freeze_hours": 48},
+     )
+-    open2 = await client.post(f"/api/v1/admin/cycles/{c2_resp.json()['_id']}/open", headers=admin_hdrs)
++    open2 = await client.post(
++        f"/api/v1/admin/cycles/{c2_resp.json()['_id']}/open", headers=admin_hdrs
++    )
+     assert open2.status_code == 200
+ 
+ 
+@@ -199,24 +225,44 @@ async def test_decline_triggers_cascade_and_credit_settlement(live_env):
+     client, db, _ = live_env
+     await seed_user(db, email="admin@test.edu", role="SUPER_ADMIN")
+     admin_hdrs = await auth_headers(client, "admin@test.edu")
+-    hostel_id, _ = await _setup_hostel_and_rooms(client, admin_hdrs, code="HCASC", room_numbers="101:1")
++    hostel_id, _ = await _setup_hostel_and_rooms(
++        client, admin_hdrs, code="HCASC", room_numbers="101:1"
++    )
+ 
+     # s_acc has Tier-0 accessibility so guaranteed to win Round 1 over s_wait
+     await seed_user(
+-        db, email="acc@test.edu", roll_no="B22010", hostel_ids=[hostel_id], accessibility_verified=True, credits=3
++        db,
++        email="acc@test.edu",
++        roll_no="B22010",
++        hostel_ids=[hostel_id],
++        accessibility_verified=True,
++        credits=3,
+     )
+     await seed_user(
+-        db, email="wait@test.edu", roll_no="B22011", hostel_ids=[hostel_id], accessibility_verified=False, credits=5
++        db,
++        email="wait@test.edu",
++        roll_no="B22011",
++        hostel_ids=[hostel_id],
++        accessibility_verified=False,
++        credits=5,
+     )
+     h_acc = await auth_headers(client, "acc@test.edu")
+     h_wait = await auth_headers(client, "wait@test.edu")
+ 
+-    c_id = (await client.post("/api/v1/admin/cycles", headers=admin_hdrs, json={"name": "C1", "hostel_id": hostel_id})).json()["_id"]
++    c_id = (
++        await client.post(
++            "/api/v1/admin/cycles", headers=admin_hdrs, json={"name": "C1", "hostel_id": hostel_id}
++        )
++    ).json()["_id"]
+     await client.post(f"/api/v1/admin/cycles/{c_id}/open", headers=admin_hdrs)
+     room_id = (await client.get(f"/api/v1/cycles/{c_id}/rooms", headers=h_acc)).json()[0]["room_id"]
+ 
+     # Second cycle open attempt on same room fails with ROOM_IN_LIVE_RELEASE
+-    c_dup = (await client.post("/api/v1/admin/cycles", headers=admin_hdrs, json={"name": "Dup", "hostel_id": hostel_id})).json()["_id"]
++    c_dup = (
++        await client.post(
++            "/api/v1/admin/cycles", headers=admin_hdrs, json={"name": "Dup", "hostel_id": hostel_id}
++        )
++    ).json()["_id"]
+     open_dup = await client.post(f"/api/v1/admin/cycles/{c_dup}/open", headers=admin_hdrs)
+     assert open_dup.status_code == 409
+     assert open_dup.json()["error"]["code"] == "ROOM_IN_LIVE_RELEASE"
+@@ -228,7 +274,10 @@ async def test_decline_triggers_cascade_and_credit_settlement(live_env):
+         sub = await client.post(
+             f"/api/v1/groups/{gid}/application/submit",
+             headers=hdrs,
+-            json={"ranked_choices": [{"kind": "ROOM", "room_id": room_id, "rank": 1}], "fallback": "NONE"},
++            json={
++                "ranked_choices": [{"kind": "ROOM", "room_id": room_id, "rank": 1}],
++                "fallback": "NONE",
++            },
+         )
+         assert sub.status_code == 200
+ 
+@@ -252,7 +301,9 @@ async def test_decline_triggers_cascade_and_credit_settlement(live_env):
+     assert a_wait_after.json()["round_no"] == 2
+ 
+     # Waitlisted winner accepts -> CONFIRMED
+-    acc_wait = await client.post(f"/api/v1/allotments/{a_wait_after.json()['_id']}/accept", headers=h_wait)
++    acc_wait = await client.post(
++        f"/api/v1/allotments/{a_wait_after.json()['_id']}/accept", headers=h_wait
++    )
+     assert acc_wait.json()["status"] == "CONFIRMED"
+ 
+     # Settle -> decliner loses 2 credits (3 -> 1), cascade winner rank 1 loses 3 (5 -> 2)
+@@ -268,23 +319,36 @@ async def test_cancel_and_admin_revoke_outcomes(live_env):
+     client, db, _ = live_env
+     await seed_user(db, email="admin@test.edu", role="SUPER_ADMIN")
+     admin_hdrs = await auth_headers(client, "admin@test.edu")
+-    hostel_id, _ = await _setup_hostel_and_rooms(client, admin_hdrs, code="HREV", room_numbers="101:1, 102:1")
++    hostel_id, _ = await _setup_hostel_and_rooms(
++        client, admin_hdrs, code="HREV", room_numbers="101:1, 102:1"
++    )
+ 
+     await seed_user(db, email="sc@test.edu", roll_no="B22021", hostel_ids=[hostel_id], credits=4)
+     await seed_user(db, email="sr@test.edu", roll_no="B22022", hostel_ids=[hostel_id], credits=4)
+     h_c = await auth_headers(client, "sc@test.edu")
+     h_r = await auth_headers(client, "sr@test.edu")
+ 
+-    c_id = (await client.post("/api/v1/admin/cycles", headers=admin_hdrs, json={"name": "RevokeTest", "hostel_id": hostel_id})).json()["_id"]
++    c_id = (
++        await client.post(
++            "/api/v1/admin/cycles",
++            headers=admin_hdrs,
++            json={"name": "RevokeTest", "hostel_id": hostel_id},
++        )
++    ).json()["_id"]
+     await client.post(f"/api/v1/admin/cycles/{c_id}/open", headers=admin_hdrs)
+     rooms = (await client.get(f"/api/v1/cycles/{c_id}/rooms", headers=h_c)).json()
+ 
+     for idx, hdrs in enumerate((h_c, h_r)):
+-        gid = (await client.post(f"/api/v1/cycles/{c_id}/groups", headers=hdrs, json={"solo": True})).json()["_id"]
++        gid = (
++            await client.post(f"/api/v1/cycles/{c_id}/groups", headers=hdrs, json={"solo": True})
++        ).json()["_id"]
+         await client.post(
+             f"/api/v1/groups/{gid}/application/submit",
+             headers=hdrs,
+-            json={"ranked_choices": [{"kind": "ROOM", "room_id": rooms[idx]["room_id"], "rank": 1}], "fallback": "NONE"},
++            json={
++                "ranked_choices": [{"kind": "ROOM", "room_id": rooms[idx]["room_id"], "rank": 1}],
++                "fallback": "NONE",
++            },
+         )
+ 
+     await client.post(f"/api/v1/admin/cycles/{c_id}/close-window", headers=admin_hdrs)
+@@ -353,24 +417,49 @@ async def test_worker_grace_expiry_cascade_and_cycle_closure(live_env):
+     client, db, raw_client = live_env
+     await seed_user(db, email="admin@test.edu", role="SUPER_ADMIN")
+     admin_hdrs = await auth_headers(client, "admin@test.edu")
+-    hostel_id, _ = await _setup_hostel_and_rooms(client, admin_hdrs, code="HWRK", room_numbers="101:1")
++    hostel_id, _ = await _setup_hostel_and_rooms(
++        client, admin_hdrs, code="HWRK", room_numbers="101:1"
++    )
+ 
+-    await seed_user(db, email="w_acc@test.edu", roll_no="B22031", hostel_ids=[hostel_id], accessibility_verified=True)
+-    await seed_user(db, email="w_wait@test.edu", roll_no="B22032", hostel_ids=[hostel_id], accessibility_verified=False)
++    await seed_user(
++        db,
++        email="w_acc@test.edu",
++        roll_no="B22031",
++        hostel_ids=[hostel_id],
++        accessibility_verified=True,
++    )
++    await seed_user(
++        db,
++        email="w_wait@test.edu",
++        roll_no="B22032",
++        hostel_ids=[hostel_id],
++        accessibility_verified=False,
++    )
+     h_acc = await auth_headers(client, "w_acc@test.edu")
+     h_wait = await auth_headers(client, "w_wait@test.edu")
+ 
+-    c_id = (await client.post("/api/v1/admin/cycles", headers=admin_hdrs, json={"name": "WorkerCycle", "hostel_id": hostel_id, "freeze_hours": 1})).json()["_id"]
++    c_id = (
++        await client.post(
++            "/api/v1/admin/cycles",
++            headers=admin_hdrs,
++            json={"name": "WorkerCycle", "hostel_id": hostel_id, "freeze_hours": 1},
++        )
++    ).json()["_id"]
+     await client.post(f"/api/v1/admin/cycles/{c_id}/open", headers=admin_hdrs)
+     rooms = (await client.get(f"/api/v1/cycles/{c_id}/rooms", headers=h_acc)).json()
+     rid = rooms[0]["room_id"]
+ 
+     for hdrs in (h_acc, h_wait):
+-        gid = (await client.post(f"/api/v1/cycles/{c_id}/groups", headers=hdrs, json={"solo": True})).json()["_id"]
++        gid = (
++            await client.post(f"/api/v1/cycles/{c_id}/groups", headers=hdrs, json={"solo": True})
++        ).json()["_id"]
+         await client.post(
+             f"/api/v1/groups/{gid}/application/submit",
+             headers=hdrs,
+-            json={"ranked_choices": [{"kind": "ROOM", "room_id": rid, "rank": 1}], "fallback": "NONE"},
++            json={
++                "ranked_choices": [{"kind": "ROOM", "room_id": rid, "rank": 1}],
++                "fallback": "NONE",
++            },
+         )
+ 
+     await client.post(f"/api/v1/admin/cycles/{c_id}/close-window", headers=admin_hdrs)
+diff --git a/backend/tests/integration/test_exports.py b/backend/tests/integration/test_exports.py
+index d056e9c..c91fa8e 100644
+--- a/backend/tests/integration/test_exports.py
++++ b/backend/tests/integration/test_exports.py
+@@ -28,7 +28,9 @@ async def test_allotment_roster_csv(live_env):
+     await _submit(client, cycle_id, students[0], [by_no["101"]])
+     await _submit(client, cycle_id, students[1], [by_no["102"]])
+     await client.post(f"/api/v1/admin/cycles/{cycle_id}/close-window", headers=admin)
+-    assert (await client.post(f"/api/v1/admin/cycles/{cycle_id}/allocate", headers=admin)).status_code == 200
++    assert (
++        await client.post(f"/api/v1/admin/cycles/{cycle_id}/allocate", headers=admin)
++    ).status_code == 200
+ 
+     resp = await client.get(f"/api/v1/admin/cycles/{cycle_id}/allotments.csv", headers=admin)
+     assert resp.status_code == 200
+@@ -41,7 +43,9 @@ async def test_allotment_roster_csv(live_env):
+     assert rows[1]["roll_no"] == "B23001"
+ 
+     only_confirmed = await client.get(
+-        f"/api/v1/admin/cycles/{cycle_id}/allotments.csv", params={"status": "confirmed"}, headers=admin
++        f"/api/v1/admin/cycles/{cycle_id}/allotments.csv",
++        params={"status": "confirmed"},
++        headers=admin,
+     )
+     assert _parse(only_confirmed) == []
+ 
+@@ -50,14 +54,18 @@ async def test_allotment_roster_csv(live_env):
+ async def test_allotment_csv_requires_staff_in_scope(live_env):
+     client, db, _ = live_env
+     _, _, cycle_id, students, _ = await _open_cycle_with_solo_apps(client, db, 1, "101:1")
+-    assert (await client.get(f"/api/v1/admin/cycles/{cycle_id}/allotments.csv", headers=students[0])).status_code == 403
++    assert (
++        await client.get(f"/api/v1/admin/cycles/{cycle_id}/allotments.csv", headers=students[0])
++    ).status_code == 403
+ 
+     await seed_user(db, email="warden@test.edu", role="WARDEN", managed_hostel_ids=[])
+     warden = await auth_headers(client, "warden@test.edu")
+     resp = await client.get(f"/api/v1/admin/cycles/{cycle_id}/allotments.csv", headers=warden)
+     assert resp.status_code == 403
+     assert resp.json()["error"]["code"] == "HOSTEL_SCOPE_DENIED"
+-    assert (await client.get("/api/v1/admin/cycles/bad-id/allotments.csv", headers=warden)).status_code == 404
++    assert (
++        await client.get("/api/v1/admin/cycles/bad-id/allotments.csv", headers=warden)
++    ).status_code == 404
+ 
+ 
+ @pytest.mark.asyncio
+@@ -65,7 +73,9 @@ async def test_audit_log_csv(live_env):
+     client, db, _ = live_env
+     await seed_user(db, email="auditor@test.edu", role="AUDITOR")
+     hdrs = await auth_headers(client, "auditor@test.edu")
+-    resp = await client.get("/api/v1/admin/audit-logs.csv", params={"action": "LOGIN_SUCCESS"}, headers=hdrs)
++    resp = await client.get(
++        "/api/v1/admin/audit-logs.csv", params={"action": "LOGIN_SUCCESS"}, headers=hdrs
++    )
+     assert resp.status_code == 200
+     rows = _parse(resp)
+     assert len(rows) == 1
+diff --git a/backend/tests/integration/test_hold_reminders.py b/backend/tests/integration/test_hold_reminders.py
+index 53a4a30..2a971ab 100644
+--- a/backend/tests/integration/test_hold_reminders.py
++++ b/backend/tests/integration/test_hold_reminders.py
+@@ -2,14 +2,14 @@
+ 
+ from __future__ import annotations
+ 
+-from datetime import datetime, timedelta, timezone
++from datetime import UTC, datetime, timedelta
+ 
+ import pytest
+ from bson import ObjectId
+ 
+ from app import worker
+ 
+-NOW = datetime(2026, 11, 1, 12, 0, tzinfo=timezone.utc)
++NOW = datetime(2026, 11, 1, 12, 0, tzinfo=UTC)
+ 
+ 
+ async def _insert_hold(db, *, expires_in: timedelta, members: list[tuple[str, str]], status="HELD"):
+@@ -35,7 +35,9 @@ async def _insert_hold(db, *, expires_in: timedelta, members: list[tuple[str, st
+ async def test_reminds_only_pending_members_once(live_env):
+     _, db, _ = live_env
+     hold = await _insert_hold(
+-        db, expires_in=timedelta(hours=3), members=[("u1", "ACCEPTED"), ("u2", "PENDING"), ("u3", "PENDING")]
++        db,
++        expires_in=timedelta(hours=3),
++        members=[("u1", "ACCEPTED"), ("u2", "PENDING"), ("u3", "PENDING")],
+     )
+ 
+     sent = await worker.run_hold_reminders(db, now=NOW, reminder_hours=6)
+@@ -46,7 +48,9 @@ async def test_reminds_only_pending_members_once(live_env):
+     assert notes[0]["allotment_id"] == str(hold["_id"])
+ 
+     # A second pass (or a second worker) must not send duplicates
+-    assert await worker.run_hold_reminders(db, now=NOW + timedelta(minutes=30), reminder_hours=6) == 0
++    assert (
++        await worker.run_hold_reminders(db, now=NOW + timedelta(minutes=30), reminder_hours=6) == 0
++    )
+     stored = await db["allotments"].find_one({"_id": hold["_id"]})
+     assert stored["reminder_sent_at"] is not None
+ 
+@@ -56,7 +60,9 @@ async def test_skips_holds_outside_window_or_not_held(live_env):
+     _, db, _ = live_env
+     await _insert_hold(db, expires_in=timedelta(hours=20), members=[("far", "PENDING")])
+     await _insert_hold(db, expires_in=timedelta(minutes=-5), members=[("past", "PENDING")])
+-    await _insert_hold(db, expires_in=timedelta(hours=1), members=[("done", "PENDING")], status="CONFIRMED")
++    await _insert_hold(
++        db, expires_in=timedelta(hours=1), members=[("done", "PENDING")], status="CONFIRMED"
++    )
+ 
+     assert await worker.run_hold_reminders(db, now=NOW, reminder_hours=6) == 0
+     assert await db["notifications"].count_documents({}) == 0
+diff --git a/backend/tests/integration/test_insights_api.py b/backend/tests/integration/test_insights_api.py
+index c73f631..a6637d4 100644
+--- a/backend/tests/integration/test_insights_api.py
++++ b/backend/tests/integration/test_insights_api.py
+@@ -12,11 +12,16 @@ async def _open_cycle_with_solo_apps(client, db, n_students: int, rooms: str):
+     await seed_user(db, email="admin@test.edu", role="SUPER_ADMIN")
+     admin = await auth_headers(client, "admin@test.edu")
+     hostel_id, _ = await _setup_hostel_and_rooms(client, admin, code="HINS", room_numbers=rooms)
+-    cycle_id = (await client.post(
+-        "/api/v1/admin/cycles", headers=admin,
+-        json={"name": "Insights", "hostel_id": hostel_id, "freeze_hours": 24},
+-    )).json()["_id"]
+-    assert (await client.post(f"/api/v1/admin/cycles/{cycle_id}/open", headers=admin)).status_code == 200
++    cycle_id = (
++        await client.post(
++            "/api/v1/admin/cycles",
++            headers=admin,
++            json={"name": "Insights", "hostel_id": hostel_id, "freeze_hours": 24},
++        )
++    ).json()["_id"]
++    assert (
++        await client.post(f"/api/v1/admin/cycles/{cycle_id}/open", headers=admin)
++    ).status_code == 200
+ 
+     students = []
+     for i in range(n_students):
+@@ -28,12 +33,16 @@ async def _open_cycle_with_solo_apps(client, db, n_students: int, rooms: str):
+ 
+ 
+ async def _submit(client, cycle_id, hdrs, room_ids):
+-    gid = (await client.post(f"/api/v1/cycles/{cycle_id}/groups", headers=hdrs, json={"solo": True})).json()["_id"]
++    gid = (
++        await client.post(f"/api/v1/cycles/{cycle_id}/groups", headers=hdrs, json={"solo": True})
++    ).json()["_id"]
+     resp = await client.post(
+         f"/api/v1/groups/{gid}/application/submit",
+         headers=hdrs,
+         json={
+-            "ranked_choices": [{"kind": "ROOM", "room_id": r, "rank": i + 1} for i, r in enumerate(room_ids)],
++            "ranked_choices": [
++                {"kind": "ROOM", "room_id": r, "rank": i + 1} for i, r in enumerate(room_ids)
++            ],
+             "fallback": "NONE",
+         },
+     )
+@@ -43,7 +52,9 @@ async def _submit(client, cycle_id, hdrs, room_ids):
+ @pytest.mark.asyncio
+ async def test_room_demand_is_hidden_until_enough_applications(live_env):
+     client, db, _ = live_env
+-    _, _, cycle_id, students, rooms = await _open_cycle_with_solo_apps(client, db, 3, "101:1, 102:1, 103:1")
++    _, _, cycle_id, students, rooms = await _open_cycle_with_solo_apps(
++        client, db, 3, "101:1, 102:1, 103:1"
++    )
+     by_no = {r["room_no"]: r["room_id"] for r in rooms}
+ 
+     await _submit(client, cycle_id, students[0], [by_no["101"], by_no["102"]])
+@@ -60,7 +71,9 @@ async def test_room_demand_is_hidden_until_enough_applications(live_env):
+     assert d["rooms"][by_no["101"]]["first_choice"] == 2
+     assert d["rooms"][by_no["101"]]["level"] == "HIGH"
+     assert d["rooms"][by_no["103"]]["level"] == "NONE"
+-    assert d["by_size"] == [{"group_size": 1, "groups": 3, "matching_rooms": 3, "groups_per_room": 1.0}]
++    assert d["by_size"] == [
++        {"group_size": 1, "groups": 3, "matching_rooms": 3, "groups_per_room": 1.0}
++    ]
+ 
+ 
+ @pytest.mark.asyncio
+@@ -84,13 +97,18 @@ async def test_waitlist_position_after_allocation(live_env):
+     # No group yet -> clean 404 for a student who never applied
+     await seed_user(db, email="late@test.edu", roll_no="L1", hostel_ids=[rooms[0]["hostel_id"]])
+     late = await auth_headers(client, "late@test.edu")
+-    assert (await client.get(f"/api/v1/cycles/{cycle_id}/waitlist/me", headers=late)).status_code == 404
++    assert (
++        await client.get(f"/api/v1/cycles/{cycle_id}/waitlist/me", headers=late)
++    ).status_code == 404
+ 
+     await client.post(f"/api/v1/admin/cycles/{cycle_id}/close-window", headers=admin)
+-    assert (await client.post(f"/api/v1/admin/cycles/{cycle_id}/allocate", headers=admin)).status_code == 200
++    assert (
++        await client.post(f"/api/v1/admin/cycles/{cycle_id}/allocate", headers=admin)
++    ).status_code == 200
+ 
+     results = [
+-        (await client.get(f"/api/v1/cycles/{cycle_id}/waitlist/me", headers=h)).json() for h in students
++        (await client.get(f"/api/v1/cycles/{cycle_id}/waitlist/me", headers=h)).json()
++        for h in students
+     ]
+     waiting = sorted((r for r in results if r["on_waitlist"]), key=lambda r: r["position"])
+     held = [r for r in results if not r["on_waitlist"]]
+diff --git a/backend/tests/integration/test_notifications.py b/backend/tests/integration/test_notifications.py
+index b5d0f43..8414ddb 100644
+--- a/backend/tests/integration/test_notifications.py
++++ b/backend/tests/integration/test_notifications.py
+@@ -11,13 +11,16 @@ from tests.conftest import auth_headers, seed_user
+ 
+ async def _seed_notifications(db, user_id: str, types: list[str]) -> None:
+     for t in types:
+-        await repo.create_notification(db, {
+-            "user_id": user_id,
+-            "type": t,
+-            "title": f"{t} title",
+-            "body": "body",
+-            "read": False,
+-        })
++        await repo.create_notification(
++            db,
++            {
++                "user_id": user_id,
++                "type": t,
++                "title": f"{t} title",
++                "body": "body",
++                "read": False,
++            },
++        )
+ 
+ 
+ @pytest.mark.asyncio
+@@ -25,7 +28,9 @@ async def test_mark_all_read_only_touches_own_notifications(live_env):
+     client, db, _ = live_env
+     me = await seed_user(db, email="me@test.edu", roll_no="R1")
+     other = await seed_user(db, email="other@test.edu", roll_no="R2")
+-    await _seed_notifications(db, str(me["_id"]), ["GROUP_INVITE", "ALLOTMENT_HELD", "ALLOTMENT_HELD"])
++    await _seed_notifications(
++        db, str(me["_id"]), ["GROUP_INVITE", "ALLOTMENT_HELD", "ALLOTMENT_HELD"]
++    )
+     await _seed_notifications(db, str(other["_id"]), ["GROUP_INVITE"])
+     hdrs = await auth_headers(client, "me@test.edu")
+ 
+diff --git a/backend/tests/security/test_rbac.py b/backend/tests/security/test_rbac.py
+index 9ac9575..90efccc 100644
+--- a/backend/tests/security/test_rbac.py
++++ b/backend/tests/security/test_rbac.py
+@@ -20,7 +20,9 @@ async def test_unauthenticated_guards_and_no_pay_endpoint(live_env):
+     assert (await client.post(f"/api/v1/admin/cycles/{fake}/open")).status_code == 401
+     assert (await client.post(f"/api/v1/admin/cycles/{fake}/allocate")).status_code == 401
+     assert (await client.post(f"/api/v1/admin/cycles/{fake}/settle")).status_code == 401
+-    assert (await client.post("/api/v1/admin/role-grants", json={"email": "x@y.edu", "role": "ADMIN"})).status_code == 401
++    assert (
++        await client.post("/api/v1/admin/role-grants", json={"email": "x@y.edu", "role": "ADMIN"})
++    ).status_code == 401
+     assert (await client.post(f"/api/v1/allotments/{fake}/pay")).status_code == 404
+ 
+ 
+@@ -31,10 +33,26 @@ async def test_student_idor_blocked(live_env):
+     await seed_user(db, email="sa@sec.edu", role="SUPER_ADMIN")
+     h_sa = await auth_headers(client, "sa@sec.edu")
+ 
+-    hid_a = (await client.post("/api/v1/admin/hostels", headers=h_sa, json={"name": "Hostel A", "code": "HA"})).json()["_id"]
+-    hid_b = (await client.post("/api/v1/admin/hostels", headers=h_sa, json={"name": "Hostel B", "code": "HB"})).json()["_id"]
+-    fid_a = (await client.post(f"/api/v1/admin/hostels/{hid_a}/floors", headers=h_sa, json={"floor_no": 1})).json()["_id"]
+-    await client.post(f"/api/v1/admin/floors/{fid_a}/rooms/from-list", headers=h_sa, json={"room_numbers": "101", "capacity": 1})
++    hid_a = (
++        await client.post(
++            "/api/v1/admin/hostels", headers=h_sa, json={"name": "Hostel A", "code": "HA"}
++        )
++    ).json()["_id"]
++    hid_b = (
++        await client.post(
++            "/api/v1/admin/hostels", headers=h_sa, json={"name": "Hostel B", "code": "HB"}
++        )
++    ).json()["_id"]
++    fid_a = (
++        await client.post(
++            f"/api/v1/admin/hostels/{hid_a}/floors", headers=h_sa, json={"floor_no": 1}
++        )
++    ).json()["_id"]
++    await client.post(
++        f"/api/v1/admin/floors/{fid_a}/rooms/from-list",
++        headers=h_sa,
++        json={"room_numbers": "101", "capacity": 1},
++    )
+ 
+     await seed_user(db, email="stu_a@sec.edu", roll_no="S01", hostel_ids=[hid_a])
+     await seed_user(db, email="stu_a2@sec.edu", roll_no="S02", hostel_ids=[hid_a])
+@@ -43,14 +61,20 @@ async def test_student_idor_blocked(live_env):
+     h_a2 = await auth_headers(client, "stu_a2@sec.edu")
+     h_b = await auth_headers(client, "stu_b@sec.edu")
+ 
+-    cid = (await client.post("/api/v1/admin/cycles", headers=h_sa, json={"name": "CycleA", "hostel_id": hid_a})).json()["_id"]
++    cid = (
++        await client.post(
++            "/api/v1/admin/cycles", headers=h_sa, json={"name": "CycleA", "hostel_id": hid_a}
++        )
++    ).json()["_id"]
+     await client.post(f"/api/v1/admin/cycles/{cid}/open", headers=h_sa)
+     rid = (await client.get(f"/api/v1/cycles/{cid}/rooms", headers=h_a)).json()[0]["room_id"]
+ 
+     # Student B (hostel B) cannot view hostel A cycle (404 avoids leaking existence)
+     assert (await client.get(f"/api/v1/cycles/{cid}", headers=h_b)).status_code == 404
+ 
+-    gid_a = (await client.post(f"/api/v1/cycles/{cid}/groups", headers=h_a, json={"solo": True})).json()["_id"]
++    gid_a = (
++        await client.post(f"/api/v1/cycles/{cid}/groups", headers=h_a, json={"solo": True})
++    ).json()["_id"]
+     await client.post(
+         f"/api/v1/groups/{gid_a}/application/submit",
+         headers=h_a,
+@@ -58,7 +82,9 @@ async def test_student_idor_blocked(live_env):
+     )
+ 
+     # Another student in same hostel cannot read/edit Student A's application
+-    assert (await client.get(f"/api/v1/groups/{gid_a}/application", headers=h_a2)).status_code == 404
++    assert (
++        await client.get(f"/api/v1/groups/{gid_a}/application", headers=h_a2)
++    ).status_code == 404
+     assert (
+         await client.put(
+             f"/api/v1/groups/{gid_a}/application",
+@@ -69,11 +95,17 @@ async def test_student_idor_blocked(live_env):
+ 
+     await client.post(f"/api/v1/admin/cycles/{cid}/close-window", headers=h_sa)
+     await client.post(f"/api/v1/admin/cycles/{cid}/allocate", headers=h_sa)
+-    allotment_id = (await client.get(f"/api/v1/cycles/{cid}/allotments/mine", headers=h_a)).json()["_id"]
++    allotment_id = (await client.get(f"/api/v1/cycles/{cid}/allotments/mine", headers=h_a)).json()[
++        "_id"
++    ]
+ 
+     # Student A2 cannot accept or decline Student A's allotment
+-    assert (await client.post(f"/api/v1/allotments/{allotment_id}/accept", headers=h_a2)).status_code == 404
+-    assert (await client.post(f"/api/v1/allotments/{allotment_id}/decline", headers=h_a2)).status_code == 404
++    assert (
++        await client.post(f"/api/v1/allotments/{allotment_id}/accept", headers=h_a2)
++    ).status_code == 404
++    assert (
++        await client.post(f"/api/v1/allotments/{allotment_id}/decline", headers=h_a2)
++    ).status_code == 404
+ 
+ 
+ @pytest.mark.asyncio
+@@ -116,8 +148,16 @@ async def test_hostel_scope_rbac_role_hierarchy_and_last_super_admin(live_env):
+     sa = await seed_user(db, email="sa@sec.edu", role="SUPER_ADMIN")
+     h_sa = await auth_headers(client, "sa@sec.edu")
+ 
+-    hid_a = (await client.post("/api/v1/admin/hostels", headers=h_sa, json={"name": "North", "code": "N1"})).json()["_id"]
+-    hid_b = (await client.post("/api/v1/admin/hostels", headers=h_sa, json={"name": "South", "code": "S1"})).json()["_id"]
++    hid_a = (
++        await client.post(
++            "/api/v1/admin/hostels", headers=h_sa, json={"name": "North", "code": "N1"}
++        )
++    ).json()["_id"]
++    hid_b = (
++        await client.post(
++            "/api/v1/admin/hostels", headers=h_sa, json={"name": "South", "code": "S1"}
++        )
++    ).json()["_id"]
+ 
+     await seed_user(db, email="adm_a@sec.edu", role="ADMIN", managed_hostel_ids=[hid_a])
+     await seed_user(db, email="aud@sec.edu", role="AUDITOR")
+@@ -168,8 +208,14 @@ async def test_hostel_scope_rbac_role_hierarchy_and_last_super_admin(live_env):
+ 
+     # AUDITOR can access fairness/audit reports but cannot mutate hostels/cycles
+     assert (await client.get("/api/v1/reports/fairness", headers=h_aud)).status_code == 200
+-    assert (await client.post("/api/v1/admin/hostels", headers=h_aud, json={"name": "X", "code": "X"})).status_code == 403
+-    assert (await client.post("/api/v1/admin/cycles", headers=h_aud, json={"name": "X", "hostel_id": hid_a})).status_code == 403
++    assert (
++        await client.post("/api/v1/admin/hostels", headers=h_aud, json={"name": "X", "code": "X"})
++    ).status_code == 403
++    assert (
++        await client.post(
++            "/api/v1/admin/cycles", headers=h_aud, json={"name": "X", "hostel_id": hid_a}
++        )
++    ).status_code == 403
+ 
+     # Cannot disable the last active SUPER_ADMIN
+     dis = await client.put(f"/api/v1/admin/users/{sa['_id']}/disable", headers=h_sa)
+diff --git a/backend/tests/unit/test_allocator.py b/backend/tests/unit/test_allocator.py
+index d54ba68..71790a3 100644
+--- a/backend/tests/unit/test_allocator.py
++++ b/backend/tests/unit/test_allocator.py
+@@ -63,8 +63,22 @@ def test_compute_weight_policies():
+ def test_tier0_accessibility_beats_high_credit_tier1():
+     rooms = {"r1": RoomIn("H1", 1, "101", 1)}
+     apps = [
+-        AppIn("a_high", tier=1, group_size=1, choices=[Choice("ROOM", room_id="r1")], fallback=Fallback.NONE, weight=11.0),
+-        AppIn("a_acc", tier=0, group_size=1, choices=[Choice("ROOM", room_id="r1")], fallback=Fallback.NONE, weight=1.0),
++        AppIn(
++            "a_high",
++            tier=1,
++            group_size=1,
++            choices=[Choice("ROOM", room_id="r1")],
++            fallback=Fallback.NONE,
++            weight=11.0,
++        ),
++        AppIn(
++            "a_acc",
++            tier=0,
++            group_size=1,
++            choices=[Choice("ROOM", room_id="r1")],
++            fallback=Fallback.NONE,
++            weight=1.0,
++        ),
+     ]
+     for s in [b"seed1", b"seed2", b"seed3", b"seed4"]:
+         res = allocate(apps, rooms, {"r1"}, s, Policy())
+@@ -76,7 +90,14 @@ def test_tier0_accessibility_beats_high_credit_tier1():
+ def test_exact_vs_at_most_fill_rule():
+     rooms = {"r_cap3": RoomIn("H1", 1, "201", 3)}
+     apps = [
+-        AppIn("a_pair", tier=1, group_size=2, choices=[Choice("ROOM", room_id="r_cap3")], fallback=Fallback.NONE, weight=5.0),
++        AppIn(
++            "a_pair",
++            tier=1,
++            group_size=2,
++            choices=[Choice("ROOM", room_id="r_cap3")],
++            fallback=Fallback.NONE,
++            weight=5.0,
++        ),
+     ]
+     res_exact = allocate(apps, rooms, {"r_cap3"}, b"s1", Policy(fill_rule="EXACT"))
+     assert len(res_exact.allotments) == 0
+@@ -113,8 +134,22 @@ def test_fallback_any_eligible_vs_none():
+         "r102": RoomIn("H1", 1, "102", 1),
+     }
+     apps = [
+-        AppIn("a1", tier=1, group_size=1, choices=[Choice("ROOM", room_id="r101", hostel_id="H1")], fallback=Fallback.NONE, weight=10.0),
+-        AppIn("a2", tier=1, group_size=1, choices=[Choice("ROOM", room_id="r101", hostel_id="H1")], fallback=Fallback.ANY_ELIGIBLE, weight=10.0),
++        AppIn(
++            "a1",
++            tier=1,
++            group_size=1,
++            choices=[Choice("ROOM", room_id="r101", hostel_id="H1")],
++            fallback=Fallback.NONE,
++            weight=10.0,
++        ),
++        AppIn(
++            "a2",
++            tier=1,
++            group_size=1,
++            choices=[Choice("ROOM", room_id="r101", hostel_id="H1")],
++            fallback=Fallback.ANY_ELIGIBLE,
++            weight=10.0,
++        ),
+     ]
+     res = allocate(apps, rooms, {"r101", "r102"}, b"fixed_seed", Policy())
+     allotted_map = {a.app_id: a for a in res.allotments}
+@@ -126,9 +161,36 @@ def test_fallback_any_eligible_vs_none():
+ def test_assign_in_order_preserves_round1_order_and_reinsert_priority():
+     rooms = {"r1": RoomIn("H1", 1, "101", 1)}
+     apps = [
+-        AppIn("later", tier=1, group_size=1, choices=[Choice("ROOM", room_id="r1")], fallback=Fallback.NONE, weight=100.0, reinsert=False, order_index=7),
+-        AppIn("earlier", tier=1, group_size=1, choices=[Choice("ROOM", room_id="r1")], fallback=Fallback.NONE, weight=1.0, reinsert=False, order_index=2),
+-        AppIn("revoked", tier=1, group_size=1, choices=[Choice("ROOM", room_id="r1")], fallback=Fallback.NONE, weight=1.0, reinsert=True, order_index=9),
++        AppIn(
++            "later",
++            tier=1,
++            group_size=1,
++            choices=[Choice("ROOM", room_id="r1")],
++            fallback=Fallback.NONE,
++            weight=100.0,
++            reinsert=False,
++            order_index=7,
++        ),
++        AppIn(
++            "earlier",
++            tier=1,
++            group_size=1,
++            choices=[Choice("ROOM", room_id="r1")],
++            fallback=Fallback.NONE,
++            weight=1.0,
++            reinsert=False,
++            order_index=2,
++        ),
++        AppIn(
++            "revoked",
++            tier=1,
++            group_size=1,
++            choices=[Choice("ROOM", room_id="r1")],
++            fallback=Fallback.NONE,
++            weight=1.0,
++            reinsert=True,
++            order_index=9,
++        ),
+     ]
+     res = assign_in_order(apps, rooms, {"r1"}, Policy())
+     assert len(res.allotments) == 1
+@@ -138,8 +200,7 @@ def test_assign_in_order_preserves_round1_order_and_reinsert_priority():
+ 
+ def test_run_allocation_pure_is_deterministic():
+     apps = [
+-        {"group_id": f"g{i}", "choices": ["r1", "r2"], "weight": float(1 + i)}
+-        for i in range(5)
++        {"group_id": f"g{i}", "choices": ["r1", "r2"], "weight": float(1 + i)} for i in range(5)
+     ]
+     rooms = [
+         {"room_id": "r1", "hostel_id": "h1", "floor_no": 1, "room_no": "101", "capacity": 1},
+diff --git a/backend/tests/unit/test_csv_export.py b/backend/tests/unit/test_csv_export.py
+index cc9b985..c5a83ff 100644
+--- a/backend/tests/unit/test_csv_export.py
++++ b/backend/tests/unit/test_csv_export.py
+@@ -2,13 +2,13 @@
+ 
+ from __future__ import annotations
+ 
+-from datetime import datetime, timezone
++from datetime import UTC, datetime
+ 
+ from app.core.csv_export import build_csv, sanitize_cell
+ 
+ 
+ def test_formula_like_cells_are_neutralised():
+-    assert sanitize_cell("=HYPERLINK(\"http://x\")") == "'=HYPERLINK(\"http://x\")"
++    assert sanitize_cell('=HYPERLINK("http://x")') == '\'=HYPERLINK("http://x")'
+     assert sanitize_cell("+1+1") == "'+1+1"
+     assert sanitize_cell("@SUM(A1)") == "'@SUM(A1)"
+     assert sanitize_cell("-cmd") == "'-cmd"
+@@ -20,7 +20,7 @@ def test_plain_values_pass_through():
+     assert sanitize_cell("-1.5") == "-1.5"
+     assert sanitize_cell(None) == ""
+     assert sanitize_cell(True) == "yes"
+-    assert sanitize_cell(datetime(2026, 1, 2, 3, 4, tzinfo=timezone.utc)) == "2026-01-02T03:04:00+00:00"
++    assert sanitize_cell(datetime(2026, 1, 2, 3, 4, tzinfo=UTC)) == "2026-01-02T03:04:00+00:00"
+ 
+ 
+ def test_build_csv_quotes_commas_and_newlines():
+diff --git a/backend/tests/unit/test_fairness.py b/backend/tests/unit/test_fairness.py
+index 26c3a46..299ec47 100644
+--- a/backend/tests/unit/test_fairness.py
++++ b/backend/tests/unit/test_fairness.py
+@@ -47,13 +47,31 @@ def test_group_weight_variants():
+ 
+ def test_settlement_deltas_no_payment():
+     p = DEFAULT_POLICY
+-    assert delta_for_outcome(p, "CONFIRMED", rank_obtained=1, n_choices=5) == (-3, "SETTLEMENT_CONFIRMED")
+-    assert delta_for_outcome(p, "CONFIRMED", rank_obtained=2, n_choices=5) == (-2, "SETTLEMENT_CONFIRMED")
+-    assert delta_for_outcome(p, "CONFIRMED", rank_obtained=3, n_choices=5) == (-1, "SETTLEMENT_CONFIRMED")
+-    assert delta_for_outcome(p, "CONFIRMED", rank_obtained=4, n_choices=5) == (0, "SETTLEMENT_CONFIRMED")
+-    assert delta_for_outcome(p, "CONFIRMED", rank_obtained=5, n_choices=5) == (0, "SETTLEMENT_CONFIRMED")
++    assert delta_for_outcome(p, "CONFIRMED", rank_obtained=1, n_choices=5) == (
++        -3,
++        "SETTLEMENT_CONFIRMED",
++    )
++    assert delta_for_outcome(p, "CONFIRMED", rank_obtained=2, n_choices=5) == (
++        -2,
++        "SETTLEMENT_CONFIRMED",
++    )
++    assert delta_for_outcome(p, "CONFIRMED", rank_obtained=3, n_choices=5) == (
++        -1,
++        "SETTLEMENT_CONFIRMED",
++    )
++    assert delta_for_outcome(p, "CONFIRMED", rank_obtained=4, n_choices=5) == (
++        0,
++        "SETTLEMENT_CONFIRMED",
++    )
++    assert delta_for_outcome(p, "CONFIRMED", rank_obtained=5, n_choices=5) == (
++        0,
++        "SETTLEMENT_CONFIRMED",
++    )
+     # Fallback room (rank_obtained > n_choices) -> default (+1)
+-    assert delta_for_outcome(p, "CONFIRMED", rank_obtained=6, n_choices=5) == (1, "SETTLEMENT_CONFIRMED")
++    assert delta_for_outcome(p, "CONFIRMED", rank_obtained=6, n_choices=5) == (
++        1,
++        "SETTLEMENT_CONFIRMED",
++    )
+     assert delta_for_outcome(p, "UNALLOTTED") == (2, "SETTLEMENT_UNALLOTTED")
+     assert delta_for_outcome(p, "FORFEITED") == (-2, "SETTLEMENT_FORFEITED")
+     assert delta_for_outcome(p, "LATE_CANCELLED") == (-1, "SETTLEMENT_LATE_CANCELLED")
+@@ -82,9 +100,11 @@ def test_credit_bands_and_streaks():
+     assert bands["3-5"] == 1.0
+     assert bands["6-10"] == 0.5
+ 
+-    gvs = group_vs_solo_success([
+-        {"group_size": 1, "got_room": True},
+-        {"group_size": 3, "got_room": False},
+-    ])
++    gvs = group_vs_solo_success(
++        [
++            {"group_size": 1, "got_room": True},
++            {"group_size": 3, "got_room": False},
++        ]
++    )
+     assert gvs == {"solo": 1.0, "group": 0.0}
+     assert longest_losing_streak([True, False, False, False, True, False]) == 3
+diff --git a/backend/tests/unit/test_insights.py b/backend/tests/unit/test_insights.py
+index c983995..36abef7 100644
+--- a/backend/tests/unit/test_insights.py
++++ b/backend/tests/unit/test_insights.py
+@@ -17,8 +17,11 @@ def _app(choices, size=2, status="SUBMITTED"):
+         "status": status,
+         "group_size": size,
+         "ranked_choices": [
+-            {"kind": "ROOM", "room_id": rid, "rank": i + 1} if not str(rid).startswith("F")
+-            else {"kind": "FLOOR", "floor_no": int(rid[1:]), "rank": i + 1}
++            (
++                {"kind": "ROOM", "room_id": rid, "rank": i + 1}
++                if not str(rid).startswith("F")
++                else {"kind": "FLOOR", "floor_no": int(rid[1:]), "rank": i + 1}
++            )
+             for i, rid in enumerate(choices)
+         ],
+     }
+@@ -45,7 +48,13 @@ def test_demand_counts_first_choice_top3_and_levels():
+ def test_rooms_nobody_wants_are_none():
+     apps = [_app(["r101"]) for _ in range(3)]
+     d = compute_room_demand(apps, INVENTORY)
+-    assert d["rooms"]["r102"] == {"first_choice": 0, "top3": 0, "mentions": 0, "score": 0, "level": "NONE"}
++    assert d["rooms"]["r102"] == {
++        "first_choice": 0,
++        "top3": 0,
++        "mentions": 0,
++        "score": 0,
++        "level": "NONE",
++    }
+ 
+ 
+ def test_drafts_and_withdrawn_are_ignored_and_small_samples_hidden():
+@@ -60,7 +69,9 @@ def test_drafts_and_withdrawn_are_ignored_and_small_samples_hidden():
+     assert d["insufficient_data"] is True
+     assert d["rooms"] == {} and d["floors"] == {}
+     # Size-level competition is still reported
+-    assert d["by_size"] == [{"group_size": 2, "groups": 2, "matching_rooms": 2, "groups_per_room": 1.0}]
++    assert d["by_size"] == [
++        {"group_size": 2, "groups": 2, "matching_rooms": 2, "groups_per_room": 1.0}
++    ]
+ 
+ 
+ def test_by_size_respects_fill_rule():
+@@ -73,8 +84,13 @@ def test_by_size_respects_fill_rule():
+ 
+ 
+ def _w(_id, order_index, size=2, reinsert=False):
+-    return {"_id": _id, "order_index": order_index, "group_size": size, "reinsert": reinsert,
+-            "status": "WAITLISTED"}
++    return {
++        "_id": _id,
++        "order_index": order_index,
++        "group_size": size,
++        "reinsert": reinsert,
++        "status": "WAITLISTED",
++    }
+ 
+ 
+ def test_waitlist_position_follows_cascade_order():
+diff --git a/backend/tests/unit/test_room_parser.py b/backend/tests/unit/test_room_parser.py
+index e999f3d..d55f241 100644
+--- a/backend/tests/unit/test_room_parser.py
++++ b/backend/tests/unit/test_room_parser.py
+@@ -27,7 +27,9 @@ def test_parse_room_entries_capacity_overrides():
+ 
+ 
+ def test_parse_room_entries_flags_invalid_tokens():
+-    parsed, dups, invalid = parse_room_entries("201, bad@@room, 202:9, 203:0, 204:abc", default_capacity=2)
++    parsed, dups, invalid = parse_room_entries(
++        "201, bad@@room, 202:9, 203:0, 204:abc", default_capacity=2
++    )
+     assert parsed == [{"room_no": "201", "capacity": 2}]
+     assert dups == []
+     assert len(invalid) == 4
+diff --git a/simulator/simulator/__init__.py b/simulator/simulator/__init__.py
+index 564c7a9..15436e8 100644
+--- a/simulator/simulator/__init__.py
++++ b/simulator/simulator/__init__.py
+@@ -5,8 +5,6 @@ from __future__ import annotations
+ import os
+ import sys
+ 
+-_BACKEND_DIR = os.path.abspath(
+-    os.path.join(os.path.dirname(__file__), "..", "..", "backend")
+-)
++_BACKEND_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "backend"))
+ if _BACKEND_DIR not in sys.path:
+     sys.path.insert(0, _BACKEND_DIR)
+diff --git a/simulator/simulator/__main__.py b/simulator/simulator/__main__.py
+index 1368e19..25aa588 100644
+--- a/simulator/simulator/__main__.py
++++ b/simulator/simulator/__main__.py
+@@ -1,2 +1,3 @@
+ from .run import main
++
+ main()
+diff --git a/simulator/simulator/behaviour.py b/simulator/simulator/behaviour.py
+index b12f0a5..176ce15 100644
+--- a/simulator/simulator/behaviour.py
++++ b/simulator/simulator/behaviour.py
+@@ -3,23 +3,22 @@
+ from __future__ import annotations
+ 
+ import random
+-from typing import Dict, List
+ 
+ from .generators import SimGroup
+ 
+ 
+ def simulate_confirmations(
+-    allotted_rooms: Dict[str, str],  # group_id -> room_id
+-    groups: List[SimGroup],
++    allotted_rooms: dict[str, str],  # group_id -> room_id
++    groups: list[SimGroup],
+     p_confirm: float,
+     seed: int,
+-) -> Dict[str, str]:
++) -> dict[str, str]:
+     """
+     All members of a HELD allotment must accept within the hold window.
+     Returns group_id -> "CONFIRMED" | "DECLINED" | "EXPIRED".
+     """
+     rng = random.Random(seed)
+-    outcomes: Dict[str, str] = {}
++    outcomes: dict[str, str] = {}
+     group_map = {g.group_id: g for g in groups}
+ 
+     for gid in sorted(allotted_rooms.keys()):
+diff --git a/simulator/simulator/engine.py b/simulator/simulator/engine.py
+index 9544901..48f71b1 100644
+--- a/simulator/simulator/engine.py
++++ b/simulator/simulator/engine.py
+@@ -4,19 +4,21 @@ from __future__ import annotations
+ 
+ import hashlib
+ import random
+-from typing import Dict, List, Optional, Set, Tuple
+ 
+ from app.allocator.core import (
+     AllocationResult,
+     AppIn,
+     Policy,
+     RoomIn,
+-    allocate as core_allocate,
+     apply_carry_over,
+     assign_in_order,
+     clamp_credits,
+ )
++from app.allocator.core import (
++    allocate as core_allocate,
++)
+ from app.fairness.engine import delta_for_outcome
++
+ from .behaviour import simulate_confirmations
+ from .generators import (
+     SimCycleInput,
+@@ -42,7 +44,7 @@ def _build_core_inputs(
+     policy_name: str,
+     seed: int,
+     fill_rule: str = "EXACT",
+-) -> Tuple[List[AppIn], Dict[str, RoomIn], Set[str], Policy, bytes]:
++) -> tuple[list[AppIn], dict[str, RoomIn], set[str], Policy, bytes]:
+     if policy_name not in POLICIES:
+         raise ValueError(f"Unknown policy: {policy_name}")
+ 
+@@ -64,7 +66,7 @@ def _build_core_inputs(
+         rng.shuffle(arrival_ids)
+     arrival_order = {gid: idx for idx, gid in enumerate(arrival_ids)}
+ 
+-    rooms_dict: Dict[str, RoomIn] = {
++    rooms_dict: dict[str, RoomIn] = {
+         r.room_id: RoomIn(
+             hostel_id=r.hostel_id,
+             floor_no=r.floor_no,
+@@ -73,9 +75,9 @@ def _build_core_inputs(
+         )
+         for r in cycle_input.rooms
+     }
+-    free_room_ids: Set[str] = set(rooms_dict.keys())
++    free_room_ids: set[str] = set(rooms_dict.keys())
+ 
+-    apps_in: List[AppIn] = []
++    apps_in: list[AppIn] = []
+     for g in cycle_input.groups:
+         if not cycle_input.applications.get(g.group_id):
+             continue  # Production rejects submissions with no ranked choices.
+@@ -103,7 +105,7 @@ def _build_core_inputs(
+             )
+         )
+ 
+-    seed_bytes = hashlib.sha256(f"{cycle_input.cycle_id}:{seed}".encode("utf-8")).digest()
++    seed_bytes = hashlib.sha256(f"{cycle_input.cycle_id}:{seed}".encode()).digest()
+     policy_obj = Policy(fill_rule=fill_rule)
+     return apps_in, rooms_dict, free_room_ids, policy_obj, seed_bytes
+ 
+@@ -113,7 +115,7 @@ def allocate_detailed(
+     policy_name: str,
+     seed: int,
+     fill_rule: str = "EXACT",
+-) -> Tuple[AllocationResult, List[AppIn], Dict[str, RoomIn], Policy]:
++) -> tuple[AllocationResult, list[AppIn], dict[str, RoomIn], Policy]:
+     """Run Round-1 allocation through canonical backend allocator."""
+     apps_in, rooms_dict, free_room_ids, policy_obj, seed_bytes = _build_core_inputs(
+         cycle_input, policy_name, seed, fill_rule=fill_rule
+@@ -130,10 +132,10 @@ def allocate(
+     policy_name: str,
+     seed: int,
+     fill_rule: str = "EXACT",
+-) -> Dict[str, Optional[str]]:
++) -> dict[str, str | None]:
+     """Return group_id -> room_id (or None if waitlisted) using canonical allocator."""
+     result, _, _, _ = allocate_detailed(cycle_input, policy_name, seed, fill_rule=fill_rule)
+-    allotments: Dict[str, Optional[str]] = {g.group_id: None for g in cycle_input.groups}
++    allotments: dict[str, str | None] = {g.group_id: None for g in cycle_input.groups}
+     for a_out in result.allotments:
+         allotments[a_out.app_id] = a_out.room_id
+     return allotments
+@@ -144,7 +146,7 @@ def run_simulation(
+     policy_name: str,
+     seed: int,
+     p_confirm: float,
+-    policy_cfg: Optional[dict] = None,
++    policy_cfg: dict | None = None,
+ ) -> dict:
+     """
+     Simulate one full cycle:
+@@ -162,12 +164,12 @@ def run_simulation(
+     result, apps_in, rooms_dict, policy_obj = allocate_detailed(
+         cycle_input, policy_name, seed, fill_rule=fill_rule
+     )
+-    app_lookup: Dict[str, AppIn] = {a.id: a for a in apps_in}
+-    student_map: Dict[str, SimStudent] = {s.student_id: s for s in cycle_input.students}
++    app_lookup: dict[str, AppIn] = {a.id: a for a in apps_in}
++    student_map: dict[str, SimStudent] = {s.student_id: s for s in cycle_input.students}
+ 
+-    free_rooms: Set[str] = set(rooms_dict.keys())
+-    confirmed: Dict[str, dict] = {}
+-    forfeited: Set[str] = set()
++    free_rooms: set[str] = set(rooms_dict.keys())
++    confirmed: dict[str, dict] = {}
++    forfeited: set[str] = set()
+     n_round1_held = len(result.allotments)
+     n_declined = 0
+     n_offers = 0
+@@ -354,7 +356,7 @@ def simulate_multi_cycle(
+         ]
+     }
+ 
+-    per_student_got: Dict[str, List[bool]] = {s.student_id: [] for s in students}
++    per_student_got: dict[str, list[bool]] = {s.student_id: [] for s in students}
+     all_student_records = []
+     cycle_alloc_rates = []
+     cycle_confirm_rates = []
+diff --git a/simulator/simulator/evaluation.py b/simulator/simulator/evaluation.py
+index 7eabd68..116bb42 100644
+--- a/simulator/simulator/evaluation.py
++++ b/simulator/simulator/evaluation.py
+@@ -114,7 +114,7 @@ def summarize(rows):
+         metrics = {
+             key: mean_ci([r[key] for r in records])
+             for key, value in records[0].items()
+-            if isinstance(value, (int, float)) and key not in ("seed", "cycles")
++            if isinstance(value, int | float) and key not in ("seed", "cycles")
+         }
+         output.append(
+             {
+diff --git a/simulator/simulator/experiments.py b/simulator/simulator/experiments.py
+index f4ac0d2..28029eb 100644
+--- a/simulator/simulator/experiments.py
++++ b/simulator/simulator/experiments.py
+@@ -4,7 +4,6 @@ from __future__ import annotations
+ 
+ import csv
+ import os
+-from typing import Dict, List, Optional
+ 
+ try:
+     import yaml  # type: ignore
+@@ -13,7 +12,7 @@ except ImportError:
+ 
+ from .engine import simulate_multi_cycle
+ 
+-SCENARIOS: Dict[str, dict] = {
++SCENARIOS: dict[str, dict] = {
+     "S1_baseline_random": {"policy": "random"},
+     "S2_credit_weighted": {"policy": "credit_weighted"},
+     "S3_min_credit": {"policy": "min_credit"},
+@@ -28,12 +27,12 @@ SCENARIOS: Dict[str, dict] = {
+ def _parse_simple_yaml(path: str) -> dict:
+     """Fallback scalar YAML parser when PyYAML is not installed."""
+     out: dict = {}
+-    with open(path, "r", encoding="utf-8") as f:
++    with open(path, encoding="utf-8") as f:
+         for raw_line in f:
+             line = raw_line.split("#", 1)[0].strip()
+             if not line or ":" not in line:
+                 continue
+-            k, v = [p.strip() for p in line.split(":", 1)]
++            k, v = (p.strip() for p in line.split(":", 1))
+             low = v.lower()
+             if low in ("true", "false"):
+                 out[k] = low == "true"
+@@ -47,7 +46,7 @@ def _parse_simple_yaml(path: str) -> dict:
+ 
+ def _read_yaml_file(path: str) -> dict:
+     if yaml is not None:
+-        with open(path, "r", encoding="utf-8") as f:
++        with open(path, encoding="utf-8") as f:
+             return yaml.safe_load(f) or {}
+     return _parse_simple_yaml(path)
+ 
+@@ -68,14 +67,14 @@ def load_config(name_or_path: str = "base") -> dict:
+ 
+ 
+ def run_all_experiments(
+-    output_csv: Optional[str] = "results.csv",
++    output_csv: str | None = "results.csv",
+     *,
+-    config_path: Optional[str] = None,
+-    cycles_override: Optional[int] = None,
+-    seeds_override: Optional[int] = None,
+-    policy_filter: Optional[str] = None,
+-) -> List[dict]:
+-    all_results: List[dict] = []
++    config_path: str | None = None,
++    cycles_override: int | None = None,
++    seeds_override: int | None = None,
++    policy_filter: str | None = None,
++) -> list[dict]:
++    all_results: list[dict] = []
+ 
+     if policy_filter:
+         scenarios = {f"custom_{policy_filter}": {"policy": policy_filter}}
+diff --git a/simulator/simulator/generators.py b/simulator/simulator/generators.py
+index 3c30aad..74332bc 100644
+--- a/simulator/simulator/generators.py
++++ b/simulator/simulator/generators.py
+@@ -4,7 +4,6 @@ from __future__ import annotations
+ 
+ import random
+ from dataclasses import dataclass
+-from typing import Dict, List
+ 
+ from app.allocator.core import Choice
+ 
+@@ -34,18 +33,18 @@ class SimRoom:
+ class SimGroup:
+     group_id: str
+     hostel_id: str
+-    member_ids: List[str]
++    member_ids: list[str]
+     tier: int = 1
+ 
+ 
+ @dataclass
+ class SimCycleInput:
+     cycle_id: str
+-    students: List[SimStudent]
+-    rooms: List[SimRoom]
+-    groups: List[SimGroup]
+-    applications: Dict[str, List[Choice]]
+-    fallbacks: Dict[str, str]
++    students: list[SimStudent]
++    rooms: list[SimRoom]
++    groups: list[SimGroup]
++    applications: dict[str, list[Choice]]
++    fallbacks: dict[str, str]
+ 
+ 
+ _HOSTELS = [
+@@ -64,9 +63,9 @@ def generate_students(
+     c_max: int = 10,
+     p_tier0: float = 0.03,
+     skew_credits: bool = False,
+-) -> List[SimStudent]:
++) -> list[SimStudent]:
+     rng = random.Random(seed)
+-    students: List[SimStudent] = []
++    students: list[SimStudent] = []
+     for i in range(n):
+         gender = "M" if i < n // 2 else "F"
+         hostel_id = rng.choice(["H_M1", "H_M2"] if gender == "M" else ["H_F1", "H_F2"])
+@@ -92,9 +91,9 @@ def generate_students(
+     return students
+ 
+ 
+-def generate_rooms(n_beds: int, seed: int, room_mix=None) -> List[SimRoom]:
++def generate_rooms(n_beds: int, seed: int, room_mix=None) -> list[SimRoom]:
+     rng = random.Random(seed)
+-    rooms: List[SimRoom] = []
++    rooms: list[SimRoom] = []
+     capacities = [1, 2, 3, 4]
+     if n_beds < 0:
+         raise ValueError("n_beds must be nonnegative")
+@@ -130,19 +129,19 @@ def generate_rooms(n_beds: int, seed: int, room_mix=None) -> List[SimRoom]:
+ 
+ 
+ def generate_groups(
+-    students: List[SimStudent],
++    students: list[SimStudent],
+     p_group: float,
+     max_group_size: int,
+     seed: int,
+     target_group_share: float | None = None,
+-) -> List[SimGroup]:
++) -> list[SimGroup]:
+     """Form solo and same-hostel groups (matches single-hostel release scope R-RLS-1)."""
+     rng = random.Random(seed)
+-    by_hostel: Dict[str, List[SimStudent]] = {}
++    by_hostel: dict[str, list[SimStudent]] = {}
+     for s in students:
+         by_hostel.setdefault(s.hostel_id, []).append(s)
+ 
+-    groups: List[SimGroup] = []
++    groups: list[SimGroup] = []
+     gid = 0
+     for hostel_id in sorted(by_hostel.keys()):
+         ungrouped = list(by_hostel[hostel_id])
+@@ -183,9 +182,9 @@ def generate_groups(
+ 
+ 
+ def generate_cycle_input(
+-    students: List[SimStudent],
+-    rooms: List[SimRoom],
+-    groups: List[SimGroup],
++    students: list[SimStudent],
++    rooms: list[SimRoom],
++    groups: list[SimGroup],
+     cycle_id: str,
+     seed: int,
+     fill_rule: str = "EXACT",
+@@ -195,8 +194,8 @@ def generate_cycle_input(
+ ) -> SimCycleInput:
+     """Generate ranked ROOM/FLOOR choices within the group's hostel matching fill_rule."""
+     rng = random.Random(seed)
+-    applications: Dict[str, List[Choice]] = {}
+-    fallbacks: Dict[str, str] = {}
++    applications: dict[str, list[Choice]] = {}
++    fallbacks: dict[str, str] = {}
+ 
+     for g in groups:
+         gsize = len(g.member_ids)
+@@ -214,7 +213,7 @@ def generate_cycle_input(
+             for i, r in enumerate(eligible)
+         ]
+         eligible = [r for _, r in sorted(priorities, key=lambda item: item[0], reverse=True)]
+-        choices: List[Choice] = []
++        choices: list[Choice] = []
+         floors_seen = set()
+         for r in eligible[:6]:
+             if rng.random() < floor_choice_prob and (r.hostel_id, r.floor_no) not in floors_seen:
+diff --git a/simulator/simulator/metrics.py b/simulator/simulator/metrics.py
+index 8f51a00..114e805 100644
+--- a/simulator/simulator/metrics.py
++++ b/simulator/simulator/metrics.py
+@@ -2,8 +2,6 @@
+ 
+ from __future__ import annotations
+ 
+-from typing import Dict, List
+-
+ from app.fairness.engine import (
+     average_rank,
+     group_vs_solo_success,
+@@ -24,7 +22,7 @@ __all__ = [
+ ]
+ 
+ 
+-def compute_all_metrics(run_results: List[dict]) -> Dict[str, float | int]:
++def compute_all_metrics(run_results: list[dict]) -> dict[str, float | int]:
+     """Aggregate fairness and efficiency metrics across simulation runs."""
+     if not run_results:
+         return {}
+@@ -32,7 +30,9 @@ def compute_all_metrics(run_results: List[dict]) -> Dict[str, float | int]:
+     allocation_rates = [float(r.get("allocation_rate", 0.0)) for r in run_results]
+     confirm_rates = [float(r.get("confirm_rate", 0.0)) for r in run_results]
+     jains = [float(r.get("jain_index", r.get("allocation_rate", 0.0))) for r in run_results]
+-    avg_ranks = [float(r.get("average_rank", 0.0)) for r in run_results if r.get("average_rank", 0.0) > 0]
++    avg_ranks = [
++        float(r.get("average_rank", 0.0)) for r in run_results if r.get("average_rank", 0.0) > 0
++    ]
+     top1s = [float(r.get("top_1_rate", 0.0)) for r in run_results]
+     streaks = [int(r.get("max_losing_streak", 0)) for r in run_results]
+ 
+diff --git a/simulator/simulator/plots.py b/simulator/simulator/plots.py
+index dcf1787..b9a669d 100644
+--- a/simulator/simulator/plots.py
++++ b/simulator/simulator/plots.py
+@@ -3,18 +3,19 @@
+ from __future__ import annotations
+ 
+ import os
+-from typing import List
+ 
+ try:
+     import matplotlib
++
+     matplotlib.use("Agg")
+     import matplotlib.pyplot as plt
++
+     HAS_MATPLOTLIB = True
+ except ImportError:
+     HAS_MATPLOTLIB = False
+ 
+ 
+-def plot_jain_by_policy(results: List[dict], output_dir: str = ".") -> str:
++def plot_jain_by_policy(results: list[dict], output_dir: str = ".") -> str:
+     """Bar chart: Mean Jain Fairness Index per policy."""
+     if not HAS_MATPLOTLIB or not results:
+         return ""
+@@ -37,7 +38,7 @@ def plot_jain_by_policy(results: List[dict], output_dir: str = ".") -> str:
+     return path
+ 
+ 
+-def plot_confirm_rate_by_policy(results: List[dict], output_dir: str = ".") -> str:
++def plot_confirm_rate_by_policy(results: list[dict], output_dir: str = ".") -> str:
+     """Bar chart: Confirmation rate per policy."""
+     if not HAS_MATPLOTLIB or not results:
+         return ""
+@@ -58,7 +59,7 @@ def plot_confirm_rate_by_policy(results: List[dict], output_dir: str = ".") -> s
+     return path
+ 
+ 
+-def plot_credit_bands(results: List[dict], output_dir: str = ".") -> str:
++def plot_credit_bands(results: list[dict], output_dir: str = ".") -> str:
+     """Bar chart: Credit-weighted success rate across canonical credit bands (0-2, 3-5, 6-10)."""
+     if not HAS_MATPLOTLIB or not results:
+         return ""
+diff --git a/simulator/simulator/policies.py b/simulator/simulator/policies.py
+index 6ec1e21..8c1a3aa 100644
+--- a/simulator/simulator/policies.py
++++ b/simulator/simulator/policies.py
+@@ -2,24 +2,23 @@
+ 
+ from __future__ import annotations
+ 
+-from typing import Dict, Optional
+-
+ from app.fairness.engine import group_weight
++
+ from .generators import SimGroup, SimStudent
+ 
+ 
+ def random_policy(
+     group: SimGroup,
+-    students: Dict[str, SimStudent],
+-    arrival_order: Optional[Dict[str, int]] = None,
++    students: dict[str, SimStudent],
++    arrival_order: dict[str, int] | None = None,
+ ) -> float:
+     return 1.0
+ 
+ 
+ def credit_weighted_policy(
+     group: SimGroup,
+-    students: Dict[str, SimStudent],
+-    arrival_order: Optional[Dict[str, int]] = None,
++    students: dict[str, SimStudent],
++    arrival_order: dict[str, int] | None = None,
+ ) -> float:
+     """FairNest canonical policy: MEAN of (1 + member credits)."""
+     credits = [students[sid].credit_balance for sid in group.member_ids]
+@@ -28,8 +27,8 @@ def credit_weighted_policy(
+ 
+ def min_credit_policy(
+     group: SimGroup,
+-    students: Dict[str, SimStudent],
+-    arrival_order: Optional[Dict[str, int]] = None,
++    students: dict[str, SimStudent],
++    arrival_order: dict[str, int] | None = None,
+ ) -> float:
+     """MIN of (1 + member credits)."""
+     credits = [students[sid].credit_balance for sid in group.member_ids]
+@@ -38,8 +37,8 @@ def min_credit_policy(
+ 
+ def max_credit_policy(
+     group: SimGroup,
+-    students: Dict[str, SimStudent],
+-    arrival_order: Optional[Dict[str, int]] = None,
++    students: dict[str, SimStudent],
++    arrival_order: dict[str, int] | None = None,
+ ) -> float:
+     """MAX of (1 + member credits)."""
+     credits = [students[sid].credit_balance for sid in group.member_ids]
+@@ -48,8 +47,8 @@ def max_credit_policy(
+ 
+ def static_priority_policy(
+     group: SimGroup,
+-    students: Dict[str, SimStudent],
+-    arrival_order: Optional[Dict[str, int]] = None,
++    students: dict[str, SimStudent],
++    arrival_order: dict[str, int] | None = None,
+ ) -> float:
+     """Placeholder weight; the engine applies fixed minimum-roll-number order."""
+     years = [students[sid].year for sid in group.member_ids]
+@@ -58,8 +57,8 @@ def static_priority_policy(
+ 
+ def fcfs_policy(
+     group: SimGroup,
+-    students: Dict[str, SimStudent],
+-    arrival_order: Optional[Dict[str, int]] = None,
++    students: dict[str, SimStudent],
++    arrival_order: dict[str, int] | None = None,
+ ) -> float:
+     """Placeholder weight; the engine sorts by member latency plus cycle jitter."""
+     pos = arrival_order.get(group.group_id, 0) if arrival_order else 0
+diff --git a/simulator/tests/test_determinism.py b/simulator/tests/test_determinism.py
+index 0364d60..f3ceb3c 100644
+--- a/simulator/tests/test_determinism.py
++++ b/simulator/tests/test_determinism.py
+@@ -18,12 +18,16 @@ from app.allocator.core import (
+     Policy,
+     RoomIn,
+     assign_in_order,
+-)  # noqa: E402
++)
++
++# noqa: E402
+ from simulator.engine import (
+     allocate,
+     run_simulation,
+     simulate_multi_cycle,
+-)  # noqa: E402
++)
++
++# noqa: E402
+ from simulator.generators import (  # noqa: E402
+     SimCycleInput,
+     SimGroup,
+diff --git a/pyproject.toml b/pyproject.toml
+new file mode 100644
+index 0000000..781ba1e
+--- /dev/null
++++ b/pyproject.toml
+@@ -0,0 +1,14 @@
++[tool.black]
++line-length = 100
++target-version = ["py311"]
++
++[tool.ruff]
++line-length = 100
++target-version = "py311"
++
++[tool.ruff.lint]
++select = ["E", "F", "I", "UP"]
++ignore = ["E501"]
++
++[tool.ruff.lint.isort]
++known-first-party = ["app", "simulator"]

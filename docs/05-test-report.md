@@ -211,3 +211,72 @@ The backup RPO target is **30 minutes**, monitored from snapshot time; the resto
 **Full backend regression: 289 passed in 193.32 seconds**, including the previous operational/database/TLS cases. Final focused backup/guard checks: **8 passed**. Changed/new Python files pass Ruff and Black; default, HA, production, monitoring/backup, and protected-storage-overlay Compose configurations parse successfully. Alert rules and their healthy/fault cases pass Promtool; `git diff --check` passes. Frontend JavaScript and simulator source were unchanged and were not rerun.
 
 The remaining phase 5 gate is the **fresh-checkout Docker drill** (`make verify-operations`, after committing these files). Native success does not establish container image builds, volume ownership/tmpfs behavior, Compose DNS/routing, or Docker restart behavior. The manual HA operations workflow runs that same Docker scenario when a suitable runner is available. Earlier burst latency failures and real SMTP delivery remain separate open items. See the [course-project operations runbook](operations-testing-and-runbook.md#phase-5-ha-monitoring-backups-and-recovery-targets).
+
+## Phase 6 — CI, browser, coverage, and documentation (2026-11-22)
+
+This phase is limited to local course-project engineering work. **No commits, pushes, or PRs were created**; the user will commit the changes. The classmate walkthrough was explicitly excluded, so there are no invented participant results or five-minute human-usability claims. Hosted GitHub CI was not triggered; the checks below were executed locally on its intended Python/MongoDB versions.
+
+### Current verification
+
+[Verification metadata](../evaluation/phase6/verification.json) records Python **3.11.18**, primary test MongoDB **7.0.48**, Node **22.23.5**, Playwright **1.65.1**, and Chromium **159.0.8154.6**. The main regression used the MongoDB 7 replica set; the optional authenticated-TLS Mongo test also passed separately with the MongoDB 7 executable. These are local executable checks, not Docker runtime certification.
+
+| Check | Current result | Evidence |
+|---|---|---|
+| Backend regression | **300 passed**, 296.60 s | [Coverage JSON](../evaluation/phase6/coverage-final.json), [metadata](../evaluation/phase6/verification.json) |
+| Simulator regression | **18 passed** | [Metadata](../evaluation/phase6/verification.json) |
+| Frontend unit harness | **1 passed** | [Metadata](../evaluation/phase6/verification.json) |
+| Real browser journeys | **12 passed**, no skips, failures, retries, or flaky results | [Playwright results](../evaluation/phase6/browser-results.json) |
+| Ruff / Black / ESLint / production build | Passed; Python source/tests use one 100-column policy | [Metadata](../evaluation/phase6/verification.json), [lint-only patch](../evaluation/phase6/lint-cleanup.patch) |
+| Python dependency audit | **0 known advisories**, no ignored advisories | [Audit](../evaluation/phase6/backend-audit.json), [before](../evaluation/phase6/backend-audit-before.json) |
+| npm dependency audit | **0 findings**; previously 4 vulnerable packages | [Audit](../evaluation/phase6/frontend-audit.json), [before](../evaluation/phase6/frontend-audit-before.json) |
+| Native HA/monitoring/restore on updated stack | Passed, 4 scrape targets, 1,679 requests / 0 errors | [Current results](../evaluation/phase6/operations-regression/results.json) |
+| Pure 1,000-app / 1,500-room allocation | 10 seeds; p95 **6.65 ms**, below the 5-second computation target | [Bounded synthetic benchmark](../evaluation/phase6/allocator-performance.json) |
+
+The initial lint scan found **79 Ruff findings and 27 Black failures** with the existing formatter and configured 100-column width; the older 84/29 numbers were historical. Applying the same lint policy to the simulator exposed additional import/type-annotation cleanup. The patched formatter reformatted 29 files; the final scan is clean. The separate [cleanup patch](../evaluation/phase6/lint-cleanup.patch) contains only Python lint/format policy cleanup and the patched Black pin, and was applied and checked in a fresh local clone of base commit `8213235`. [Local handoff notes](../evaluation/phase6/cleanup-pr.txt) explain how to keep that review separate. Runtime/browser/coverage changes are excluded from that patch.
+
+CI now checks backend/simulator lint and formatting, collects coverage, enforces the planned coverage gates, audits Python/npm dependencies without an advisory allowlist, runs frontend tests/build, and runs the browser journeys against Python 3.11/MongoDB 7. It uploads coverage and browser diagnostics. The local command equivalents passed; the hosted workflow needs the user's commit/push before its status exists. Frontend Docker builds now use Node 22, and Docker ignore files keep local modules, build products, traces, virtual environments, and environment files out of build contexts. Test MongoDB ports bind to loopback.
+
+### Coverage before targeted tests
+
+Coverage was measured **before adding the new policy tests**: 289 existing tests passed on the previous Python 3.12/MongoDB 8 stack. The [baseline JSON](../evaluation/phase6/coverage-baseline.json) and [baseline summary](../evaluation/phase6/coverage-baseline-summary.json) remain available. The final suite uses the updated dependencies and target Python 3.11/MongoDB 7 stack. Import/format cleanup removes one counted statement from each core module, so the raw statement counts differ slightly.
+
+| Area | Baseline statements | Final statements | Final branches | Gate |
+|---|---:|---:|---:|---:|
+| Services | 80.75% | **80.75%** | **64.22%** | ≥80% statements |
+| Allocator | 93.47% | **100%** | **98.21%** | ≥95% statements |
+| Fairness | 92.23% | **100%** | **100%** | ≥95% statements |
+
+[Final coverage summary](../evaluation/phase6/coverage-summary.json) contains counts and unrounded percentages. Gates explicitly enforce **statement coverage**; branch coverage is measured and exposed separately, not silently equated with statement coverage. Services already met the planned statement target. Eleven targeted cases cover previously missed settlement outcomes, neutral/unknown outcomes, missing-room and foreign-hostel choices, legacy fallback inference, missing rank metrics, and bounded credit settlement. The final branch gap in services remains visible rather than claiming complete behavior coverage.
+
+### Browser, keyboard, layout, and accessibility
+
+Six real journeys run in both desktop Chromium and an emulated Pixel 7 viewport, against the **built production SPA and real API/replica set**, without mocked application responses:
+
+1. Activation with a real one-time token, then login.
+2. Group creation/invitation, acceptance in a separate browser context, preference submission and persisted reload.
+3. One member accepts while the allotment remains HELD; unanimous acceptance confirms for both members.
+4. Warden revoke-and-block recovery marks room 101 BLOCKED and offers the next ranked room 102.
+5. Hostel-scoped UI hides the foreign release, and a direct foreign resource request returns 404.
+6. Keyboard room selection, actual Tab order, keyboard ranking, mobile navigation/escape/focus restoration, and document-width checks.
+
+Axe checks with WCAG 2 A/AA and 2.1 AA tags run on sampled activation/login, dashboard, group, preferences, confirmed-allotment, isolation, and maintenance-dialog states. They found and drove fixes for invalid navigation/list structure, non-keyboard room tiles, unnamed rank controls, and desktop-only navigation. The fixes add real button/link semantics, a skip link, labeled controls, responsive drawers, and proper list-item dividers. Final scanned states have **zero axe violations** and no document-level horizontal overflow. These checks do not certify every UI state, screen-reader combination, browser engine, or physical device.
+
+The dependency updates also required bounding the synthetic SMTP server's failed-TLS teardown on Python 3.11. Both real local TLS delivery modes and certificate rejection still pass; the certificate check was not disabled or skipped. No real SMTP email or external alert notification was sent.
+
+### Current operational regression
+
+The updated-stack [native drill](../evaluation/phase6/operations-regression/results.json) uses three MongoDB 7 members with a 2-second election timeout and the checked-in Nginx/alert configurations on one host. API failover through both proxies took **0.006 s**, election recovery **1.53 s**, and new lifecycle/email worker heartbeats **2.46 / 2.04 s**. Both majority-confirmed allotments survived. API-down, overdue-hold, invariant, and email-backlog alerts fired. The encrypted snapshot restored **21 collection counts and one MAIN allocation record**, replayed allocation verification, and found no invariant violations in **6.78 s**. Promtool's 11 alert rules and healthy/fault tests still pass. This small recovery workload does not establish burst throughput or production disaster recovery.
+
+### Remaining project work after phase 6
+
+| Priority / scope | Remaining item | Evidence and next action |
+|---|---|---|
+| Local handoff | Hosted CI has not run for these uncommitted changes | Local checks pass; the user should commit/push and inspect the configured workflow. No repository changes were published by this work. |
+| Reported NFR limitation | Strict burst/scale availability and simultaneous-accept latency targets were not fully met | [Phase 3 measurements](#phase-3-performance-verification--22-november-2026) retain the failures. The updated stack needs a fresh capacity run before any new latency claim. Passing recovery/browser tests is not a substitute. |
+| Environment-dependent verification | Actual fresh-checkout Docker HA acceptance remains unrun | [Native current-stack results](../evaluation/phase6/operations-regression/results.json) explicitly say `docker_runtime_verified=false`. Run `make verify-operations` after committing on a Docker-enabled machine if required for the submission. |
+| Explicitly excluded | Human usability and unaided application within five minutes | No classmate walkthrough was conducted, per the user's instruction. Automated execution times do not prove this target. |
+| Optional testing follow-up | Service branch coverage is 64.22%; only Chromium/emulated mobile was exercised | [Coverage](../evaluation/phase6/coverage-summary.json) and [browser results](../evaluation/phase6/browser-results.json) state the actual scope. Add critical failure-branch or other-browser tests if expanding the project; the planned statement gates are met. |
+| Optional maintenance | Authentication audit failures are silently tolerated; FastAPI emits ORJSONResponse deprecation warnings | [`auth_service.py`](../backend/app/services/auth_service.py) uses best-effort audit writes; [`catalogue.py`](../backend/app/api/routes/catalogue.py) uses the compatible but deprecated response class. Improve failure visibility and migrate serialization in a later maintenance change. Current tests pass. |
+| Deployment-only, outside the local demo | Real SMTP sender/domain/certificates, external alert receiver, and protected off-host backup storage need operator configuration | [Deployment/operations runbook](operations-testing-and-runbook.md#phase-5-ha-monitoring-backups-and-recovery-targets). Placeholders are intentional; there is no claim of public deployment, real inbox delivery, or off-host disaster recovery. |
+
+For the course project, the requested core journeys, local safety/recovery checks, lint/audit gates, and planned statement-coverage targets now have evidence. The remaining limitations should be stated in the submission rather than presenting the project as a fully validated production service.

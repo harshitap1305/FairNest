@@ -1,5 +1,5 @@
 import React from 'react'
-import { useNavigate, useLocation } from 'react-router-dom'
+import { Link as RouterLink, useLocation } from 'react-router-dom'
 import {
   List,
   ListItemButton,
@@ -93,7 +93,6 @@ const NAV = {
 
 export default function Sidebar() {
   const { role } = useAuth()
-  const navigate = useNavigate()
   const location = useLocation()
 
   const items = NAV[role] ?? []
@@ -106,7 +105,7 @@ export default function Sidebar() {
         </Typography>
       </Box>
       <Divider />
-      <List dense>
+      <List component="div" dense>
         {items.map(({ label, icon, path, exact }) => {
           const isActive = exact
             ? location.pathname === path
@@ -114,8 +113,10 @@ export default function Sidebar() {
           return (
             <ListItemButton
               key={path}
+              component={RouterLink}
+              to={path}
+              aria-current={isActive ? 'page' : undefined}
               selected={isActive}
-              onClick={() => navigate(path)}
               sx={{
                 borderRadius: 1,
                 mx: 0.5,

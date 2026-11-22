@@ -18,12 +18,16 @@ from app.allocator.core import (
     Policy,
     RoomIn,
     assign_in_order,
-)  # noqa: E402
+)
+
+# noqa: E402
 from simulator.engine import (
     allocate,
     run_simulation,
     simulate_multi_cycle,
-)  # noqa: E402
+)
+
+# noqa: E402
 from simulator.generators import (  # noqa: E402
     SimCycleInput,
     SimGroup,

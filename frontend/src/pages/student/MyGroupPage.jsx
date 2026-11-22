@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import {
   Box, Typography, Button, Card, CardContent, List, ListItem,
   ListItemText, Chip, Dialog, DialogTitle, DialogContent, DialogActions,
-  TextField, IconButton, Alert, Divider, MenuItem, Stack,
+  TextField, IconButton, Alert, MenuItem, Stack,
 } from '@mui/material'
 import PersonRemoveIcon from '@mui/icons-material/PersonRemove'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -188,8 +188,8 @@ export default function MyGroupPage() {
                 <List disablePadding>
                   {pendingInvites.map((inv, idx) => (
                     <React.Fragment key={inv._id}>
-                      {idx > 0 && <Divider />}
                       <ListItem
+                        divider={idx < pendingInvites.length - 1}
                         secondaryAction={
                           <Stack direction="row" spacing={1}>
                             <Button
@@ -286,6 +286,7 @@ export default function MyGroupPage() {
                   <React.Fragment key={m.user_id || i}>
                     <ListItem
                       disableGutters
+                      divider={i < group.members.length - 1}
                       secondaryAction={
                         isLeader && canModify && m.role !== 'LEADER' ? (
                           <IconButton
@@ -313,7 +314,6 @@ export default function MyGroupPage() {
                         <Chip label={m.role === 'LEADER' ? 'Leader' : 'Member'} size="small" />
                       </Stack>
                     </ListItem>
-                    {i < group.members.length - 1 && <Divider />}
                   </React.Fragment>
                 ))}
               </List>

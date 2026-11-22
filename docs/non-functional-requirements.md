@@ -136,19 +136,19 @@ Even inside transactions or single-document updates, repositories guard against 
 ## 7. Observability, Auditability & Performance
 
 ### Structured Logging & Request Correlation
-- [`core/logging.py`](../backend/app/core/logging.py) configures `structlog` emitting UTC ISO-8601 JSON logs (`service="fairnest"`, level filtering via `LOG_LEVEL`).
-- `RequestIDMiddleware` reads inbound `X-Request-ID` or generates a UUIDv4, propagates it onto `request.state.request_id` and response `X-Request-ID` headers, and embeds it into every JSON error envelope:
+- [`core/logging.py`](../backend/app/core/logging.py) configures `structlog` emitting UTC ISO-8601 JSON logs (level filtering via `LOG_LEVEL`).
+- `RequestIDMiddleware` generates a fresh UUIDv4 for every request, propagates it onto `request.state.request_id` and response `X-Request-ID` headers, and embeds it into every JSON error envelope:
   ```json
   { "error": { "code": "...", "message": "...", "request_id": "..." } }
   ```
 - Global exception handlers in [`main.py`](../backend/app/main.py) convert `AppError`, `RequestValidationError`, and uncaught exceptions cleanly without leaking raw Python stack traces to API callers.
 
 > [!NOTE]
-> `core/middleware.py` also defines `TimingMiddleware` (`X-Process-Time-Ms`), though only `CORSMiddleware`, `SecurityHeadersMiddleware`, and `RequestIDMiddleware` are currently mounted in [`main.py`](../backend/app/main.py).
+> [`main.py`](../backend/app/main.py) mounts trusted-proxy validation, CORS, security headers, request IDs, complete-response timing, the production HTTPS guard, and gzip. Timing always records per-process metrics and structured request logs; optional `PERFORMANCE_DIAGNOSTICS` adds `Server-Timing`, `X-DB-Commands`, and `X-Transaction-Retries`. The header server duration stops at response start; the histogram measures the complete response. There is no current `X-Process-Time-Ms` header.
 
-### Immutable Audit Trail & Financial-Grade Ledger Integrity
-- **Append-Only Audit Logs (`audit_logs`):** Captures `actor_id`, `role`, `action` (`RUN_ALLOCATION`, `OPEN_CYCLE`, `CLOSE_WINDOW`, `REVOKE_ALLOTMENT`, `EXTEND_HOLD`, `TOKEN_REUSE_DETECTED`, `VERIFY_ACCESSIBILITY`, etc.), `target_type`, `target_id`, `before`, `after`, `request_id`, `ip`, and UTC `ts`.
-- **Double-Entry Credit Ledger (`credit_ledger`):** Every credit settlement writes `{user_id, cycle_id, event_type, delta, credits_before, credits_after, ref_id, reason, created_at}` guarded by partial unique index `cl_settlement_unique`.
+### Application Audit Trail and Credit Ledger Integrity
+- **Application-level append-only audit logs (`audit_logs`):** Captures `actor_id`, `role`, `action` (`RUN_ALLOCATION`, `OPEN_CYCLE`, `CLOSE_WINDOW`, `REVOKE_ALLOTMENT`, `EXTEND_HOLD`, `TOKEN_REUSE_DETECTED`, `VERIFY_ACCESSIBILITY`, etc.), `target_type`, `target_id`, `before`, `after`, `request_id`, `ip`, and UTC `ts`.
+- **Credit Ledger (`credit_ledger`):** Every credit settlement writes `{user_id, cycle_id, event_type, delta, credits_before, credits_after, ref_id, reason, created_at}` guarded by partial unique index `cl_settlement_unique`. Authentication audit writes are best effort when the database write fails; they are not a tamper-proof external audit store.
 
 ### Query Performance & N+1 Prevention
 - **Phase 3 query and response work:** Availability uses an indexed projected aggregation and shares overlapping query/sort/JSON/gzip work. Allotment enrichment uses one projected aggregation. Round-1 allocation batches membership reads and allotment/application writes while retaining individual room CAS and one transaction. Pure-ASGI timing measures the full response; request-local MongoDB checkout/command and transaction retry counters support diagnosis.
@@ -169,3 +169,23 @@ Even inside transactions or single-document updates, repositories guard against 
 ---
 
 **Related:** [System Architecture](architecture.md) · [Data Model & Invariants](data-model-and-invariants.md) · [Operations, Testing & Runbook](operations-testing-and-runbook.md)
+
+## Current NFR status after phase 6
+
+This table supersedes historical verification counts. [Phase 6 results and limitations](05-test-report.md#phase-6--ci-browser-coverage-and-documentation-2026-11-22) and [machine-readable metadata](../evaluation/phase6/verification.json) record the current local stack and scope. No hosted CI, public deployment, or human-usability result is implied.
+
+| Requirement | Current evidence | Status |
+|---|---|---|
+| Correctness, authorization, transactions | [300 backend tests on Python 3.11/MongoDB 7](../evaluation/phase6/verification.json) | Passed in tested cases |
+| Backend/simulator lint and formatting | [Clean checks and isolated cleanup patch](../evaluation/phase6/verification.json) | Passed locally; CI checks added |
+| Known dependency vulnerabilities | [Python audit](../evaluation/phase6/backend-audit.json), [npm audit](../evaluation/phase6/frontend-audit.json) | Zero findings at verification time; no ignored advisories |
+| Services ≥80% / allocator and fairness ≥95% coverage | [80.75% / 100% / 100% statements](../evaluation/phase6/coverage-summary.json) | Passed; services branch coverage remains 64.22% |
+| Core browser journeys | [12 desktop/mobile Chromium cases](../evaluation/phase6/browser-results.json) | Passed with real API and database |
+| Keyboard, mobile layout, accessibility | [Browser evidence and scoped axe checks](05-test-report.md#browser-keyboard-layout-and-accessibility) | Passed for scanned states; no full WCAG/cross-device certification |
+| Pure 1,000-app allocation ≤5 seconds | [10-seed, 1,500-room computation benchmark](../evaluation/phase6/allocator-performance.json) | Passed: p95 6.65 ms; excludes DB/HTTP |
+| Strict burst availability/acceptance latency | [Retained phase 3 failures](05-test-report.md#phase-3-performance-verification--22-november-2026) | Not closed; updated-stack capacity run needed |
+| Elections, API/worker recovery and monitoring | [Current native Nginx/three-member drill](../evaluation/phase6/operations-regression/results.json) | Passed locally; actual Docker topology pending |
+| Backup restore ≤5 minutes / snapshot RPO objective 30 minutes | [21 collections, allocation/invariant verification in 6.78 s](../evaluation/phase6/operations-regression/results.json) | Small synthetic restore passed; sustained/off-host RPO not certified |
+| Student applies unaided within five minutes | [Explicit exclusion in report](05-test-report.md#remaining-project-work-after-phase-6) | Not measured; classmate walkthrough excluded by user |
+| Hosted Python 3.11/MongoDB 7 CI | [Workflow](../.github/workflows/ci.yml), [local equivalents](../evaluation/phase6/verification.json) | Configured; awaits the user's commit/push |
+| Public deployment, real email, external notifications | [Configurable runbook](operations-testing-and-runbook.md) | Not part of the local course-project verification |

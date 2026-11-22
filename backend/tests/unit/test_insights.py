@@ -17,8 +17,11 @@ def _app(choices, size=2, status="SUBMITTED"):
         "status": status,
         "group_size": size,
         "ranked_choices": [
-            {"kind": "ROOM", "room_id": rid, "rank": i + 1} if not str(rid).startswith("F")
-            else {"kind": "FLOOR", "floor_no": int(rid[1:]), "rank": i + 1}
+            (
+                {"kind": "ROOM", "room_id": rid, "rank": i + 1}
+                if not str(rid).startswith("F")
+                else {"kind": "FLOOR", "floor_no": int(rid[1:]), "rank": i + 1}
+            )
             for i, rid in enumerate(choices)
         ],
     }
@@ -45,7 +48,13 @@ def test_demand_counts_first_choice_top3_and_levels():
 def test_rooms_nobody_wants_are_none():
     apps = [_app(["r101"]) for _ in range(3)]
     d = compute_room_demand(apps, INVENTORY)
-    assert d["rooms"]["r102"] == {"first_choice": 0, "top3": 0, "mentions": 0, "score": 0, "level": "NONE"}
+    assert d["rooms"]["r102"] == {
+        "first_choice": 0,
+        "top3": 0,
+        "mentions": 0,
+        "score": 0,
+        "level": "NONE",
+    }
 
 
 def test_drafts_and_withdrawn_are_ignored_and_small_samples_hidden():
@@ -60,7 +69,9 @@ def test_drafts_and_withdrawn_are_ignored_and_small_samples_hidden():
     assert d["insufficient_data"] is True
     assert d["rooms"] == {} and d["floors"] == {}
     # Size-level competition is still reported
-    assert d["by_size"] == [{"group_size": 2, "groups": 2, "matching_rooms": 2, "groups_per_room": 1.0}]
+    assert d["by_size"] == [
+        {"group_size": 2, "groups": 2, "matching_rooms": 2, "groups_per_room": 1.0}
+    ]
 
 
 def test_by_size_respects_fill_rule():
@@ -73,8 +84,13 @@ def test_by_size_respects_fill_rule():
 
 
 def _w(_id, order_index, size=2, reinsert=False):
-    return {"_id": _id, "order_index": order_index, "group_size": size, "reinsert": reinsert,
-            "status": "WAITLISTED"}
+    return {
+        "_id": _id,
+        "order_index": order_index,
+        "group_size": size,
+        "reinsert": reinsert,
+        "status": "WAITLISTED",
+    }
 
 
 def test_waitlist_position_follows_cascade_order():

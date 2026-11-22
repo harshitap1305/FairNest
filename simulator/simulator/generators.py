@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import random
 from dataclasses import dataclass
-from typing import Dict, List
 
 from app.allocator.core import Choice
 
@@ -34,18 +33,18 @@ class SimRoom:
 class SimGroup:
     group_id: str
     hostel_id: str
-    member_ids: List[str]
+    member_ids: list[str]
     tier: int = 1
 
 
 @dataclass
 class SimCycleInput:
     cycle_id: str
-    students: List[SimStudent]
-    rooms: List[SimRoom]
-    groups: List[SimGroup]
-    applications: Dict[str, List[Choice]]
-    fallbacks: Dict[str, str]
+    students: list[SimStudent]
+    rooms: list[SimRoom]
+    groups: list[SimGroup]
+    applications: dict[str, list[Choice]]
+    fallbacks: dict[str, str]
 
 
 _HOSTELS = [
@@ -64,9 +63,9 @@ def generate_students(
     c_max: int = 10,
     p_tier0: float = 0.03,
     skew_credits: bool = False,
-) -> List[SimStudent]:
+) -> list[SimStudent]:
     rng = random.Random(seed)
-    students: List[SimStudent] = []
+    students: list[SimStudent] = []
     for i in range(n):
         gender = "M" if i < n // 2 else "F"
         hostel_id = rng.choice(["H_M1", "H_M2"] if gender == "M" else ["H_F1", "H_F2"])
@@ -92,9 +91,9 @@ def generate_students(
     return students
 
 
-def generate_rooms(n_beds: int, seed: int, room_mix=None) -> List[SimRoom]:
+def generate_rooms(n_beds: int, seed: int, room_mix=None) -> list[SimRoom]:
     rng = random.Random(seed)
-    rooms: List[SimRoom] = []
+    rooms: list[SimRoom] = []
     capacities = [1, 2, 3, 4]
     if n_beds < 0:
         raise ValueError("n_beds must be nonnegative")
@@ -130,19 +129,19 @@ def generate_rooms(n_beds: int, seed: int, room_mix=None) -> List[SimRoom]:
 
 
 def generate_groups(
-    students: List[SimStudent],
+    students: list[SimStudent],
     p_group: float,
     max_group_size: int,
     seed: int,
     target_group_share: float | None = None,
-) -> List[SimGroup]:
+) -> list[SimGroup]:
     """Form solo and same-hostel groups (matches single-hostel release scope R-RLS-1)."""
     rng = random.Random(seed)
-    by_hostel: Dict[str, List[SimStudent]] = {}
+    by_hostel: dict[str, list[SimStudent]] = {}
     for s in students:
         by_hostel.setdefault(s.hostel_id, []).append(s)
 
-    groups: List[SimGroup] = []
+    groups: list[SimGroup] = []
     gid = 0
     for hostel_id in sorted(by_hostel.keys()):
         ungrouped = list(by_hostel[hostel_id])
@@ -183,9 +182,9 @@ def generate_groups(
 
 
 def generate_cycle_input(
-    students: List[SimStudent],
-    rooms: List[SimRoom],
-    groups: List[SimGroup],
+    students: list[SimStudent],
+    rooms: list[SimRoom],
+    groups: list[SimGroup],
     cycle_id: str,
     seed: int,
     fill_rule: str = "EXACT",
@@ -195,8 +194,8 @@ def generate_cycle_input(
 ) -> SimCycleInput:
     """Generate ranked ROOM/FLOOR choices within the group's hostel matching fill_rule."""
     rng = random.Random(seed)
-    applications: Dict[str, List[Choice]] = {}
-    fallbacks: Dict[str, str] = {}
+    applications: dict[str, list[Choice]] = {}
+    fallbacks: dict[str, str] = {}
 
     for g in groups:
         gsize = len(g.member_ids)
@@ -214,7 +213,7 @@ def generate_cycle_input(
             for i, r in enumerate(eligible)
         ]
         eligible = [r for _, r in sorted(priorities, key=lambda item: item[0], reverse=True)]
-        choices: List[Choice] = []
+        choices: list[Choice] = []
         floors_seen = set()
         for r in eligible[:6]:
             if rng.random() < floor_choice_prob and (r.hostel_id, r.floor_no) not in floors_seen:

@@ -2,24 +2,23 @@
 
 from __future__ import annotations
 
-from typing import Dict, Optional
-
 from app.fairness.engine import group_weight
+
 from .generators import SimGroup, SimStudent
 
 
 def random_policy(
     group: SimGroup,
-    students: Dict[str, SimStudent],
-    arrival_order: Optional[Dict[str, int]] = None,
+    students: dict[str, SimStudent],
+    arrival_order: dict[str, int] | None = None,
 ) -> float:
     return 1.0
 
 
 def credit_weighted_policy(
     group: SimGroup,
-    students: Dict[str, SimStudent],
-    arrival_order: Optional[Dict[str, int]] = None,
+    students: dict[str, SimStudent],
+    arrival_order: dict[str, int] | None = None,
 ) -> float:
     """FairNest canonical policy: MEAN of (1 + member credits)."""
     credits = [students[sid].credit_balance for sid in group.member_ids]
@@ -28,8 +27,8 @@ def credit_weighted_policy(
 
 def min_credit_policy(
     group: SimGroup,
-    students: Dict[str, SimStudent],
-    arrival_order: Optional[Dict[str, int]] = None,
+    students: dict[str, SimStudent],
+    arrival_order: dict[str, int] | None = None,
 ) -> float:
     """MIN of (1 + member credits)."""
     credits = [students[sid].credit_balance for sid in group.member_ids]
@@ -38,8 +37,8 @@ def min_credit_policy(
 
 def max_credit_policy(
     group: SimGroup,
-    students: Dict[str, SimStudent],
-    arrival_order: Optional[Dict[str, int]] = None,
+    students: dict[str, SimStudent],
+    arrival_order: dict[str, int] | None = None,
 ) -> float:
     """MAX of (1 + member credits)."""
     credits = [students[sid].credit_balance for sid in group.member_ids]
@@ -48,8 +47,8 @@ def max_credit_policy(
 
 def static_priority_policy(
     group: SimGroup,
-    students: Dict[str, SimStudent],
-    arrival_order: Optional[Dict[str, int]] = None,
+    students: dict[str, SimStudent],
+    arrival_order: dict[str, int] | None = None,
 ) -> float:
     """Placeholder weight; the engine applies fixed minimum-roll-number order."""
     years = [students[sid].year for sid in group.member_ids]
@@ -58,8 +57,8 @@ def static_priority_policy(
 
 def fcfs_policy(
     group: SimGroup,
-    students: Dict[str, SimStudent],
-    arrival_order: Optional[Dict[str, int]] = None,
+    students: dict[str, SimStudent],
+    arrival_order: dict[str, int] | None = None,
 ) -> float:
     """Placeholder weight; the engine sorts by member latency plus cycle jitter."""
     pos = arrival_order.get(group.group_id, 0) if arrival_order else 0

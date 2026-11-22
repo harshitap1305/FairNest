@@ -95,7 +95,7 @@ docker compose down -v
 
 ### Prerequisites
 - **Python 3.11+** with `venv` (`python3-venv`)
-- **Node.js 18+** & `npm`
+- **Node.js 22** & `npm` (the browser tooling requires a supported Node runtime)
 - **MongoDB Replica Set (`rs0`)** — either MongoDB Atlas or a local `mongod` instance (standalone non-replica-set `mongod` will fail on transactions)
 
 ### 1. Set Up MongoDB (`rs0`)
@@ -225,3 +225,23 @@ python3 scripts/verify_allocation.py --cycle <CYCLE_ID>
 | `Hostels` tab shows empty after seeding | Logged in as scoped `WARDEN`/`ADMIN` with empty `managed_hostel_ids`, or running outdated backend code. | Sign in as `SUPER_ADMIN` (`admin@iitbhilai.demo`), or assign `managed_hostel_ids` under **Roles & Access**. |
 
 For production, use the [production configuration and secrets runbook](docs/operations-testing-and-runbook.md#production-configuration-and-secrets) and `.env.production.example`. The default/HA Compose profiles are local drills; the production template requires an authenticated TLS MongoDB service, a valid HTTPS certificate, and configured SMTP.
+
+
+## Phase 6 local verification
+
+Install backend and simulator requirements in a Python 3.11 virtual environment, and run `npm ci` in `frontend` with Node 22. `make lint` checks Python formatting/imports and frontend lint; `make audit` audits Python requirements and the npm lockfile. `make coverage` requires a disposable MongoDB replica set in `MONGO_URI`, measures branches/statements, and enforces statement thresholds of 80% services / 95% allocator / 95% fairness. Branch percentages are reported separately.
+
+For real browser checks against the production frontend bundle:
+
+```bash
+cd frontend
+npm ci
+npx playwright install chromium
+# Local test replica set; never point test tooling at an application database.
+FAIRNEST_BROWSER_MONGO_URI='mongodb://127.0.0.1:27017/?replicaSet=rs0' \
+  npm run test:browser
+```
+
+The test command starts its own API on port 8001 and a built-SPA preview on 5174, with one browser worker and desktop/Pixel-7 viewport projects. Both ports must be free. Set `FAIRNEST_TEST_PYTHON` to the Python 3.11 virtual environment's executable if `python` selects another interpreter. Fixtures destructively reset only the dedicated `fairnest_browser_*` database; the launcher overrides local application/SMTP/secret settings, and no mail is sent. This does not use your normal demo accounts. Reports are written to `evaluation/phase6/browser-results.json`; failed traces/screenshots remain under ignored `frontend/test-results/`.
+
+[Phase 6 evidence and remaining work](docs/05-test-report.md#phase-6--ci-browser-coverage-and-documentation-2026-11-22) distinguish local checks from a hosted CI run. The classmate walkthrough is excluded at the user's request; no human completion-time result is claimed.

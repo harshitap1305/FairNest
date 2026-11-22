@@ -80,9 +80,17 @@ export default function RoomGrid({
           <Grid item xs={6} sm={4} md={3} key={rid}>
             <Tooltip title={tip} arrow>
               <Paper
+                component="button"
+                type="button"
+                aria-label={`Room ${room.room_no || rid}, capacity ${cap}, ${colors.label}`}
+                aria-pressed={isSelected}
+                disabled={!isClickable}
                 variant="outlined"
                 onClick={() => isClickable && onToggle?.(room)}
                 sx={{
+                  width: '100%',
+                  textAlign: 'left',
+                  font: 'inherit',
                   p: 1.5,
                   cursor: isClickable ? 'pointer' : 'not-allowed',
                   opacity: isClickable || isSelected ? 1 : 0.6,

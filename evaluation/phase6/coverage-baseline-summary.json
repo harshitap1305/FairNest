@@ -1,0 +1,32 @@
+{
+  "allocator": {
+    "branch_percent": 75.0,
+    "branches": 56,
+    "covered_branches": 42,
+    "covered_statements": 186,
+    "minimum_statement_percent": 95,
+    "passed": false,
+    "statement_percent": 93.46733668341709,
+    "statements": 199
+  },
+  "fairness": {
+    "branch_percent": 88.0,
+    "branches": 50,
+    "covered_branches": 44,
+    "covered_statements": 95,
+    "minimum_statement_percent": 95,
+    "passed": false,
+    "statement_percent": 92.23300970873787,
+    "statements": 103
+  },
+  "services": {
+    "branch_percent": 64.22287390029325,
+    "branches": 682,
+    "covered_branches": 438,
+    "covered_statements": 1456,
+    "minimum_statement_percent": 80,
+    "passed": true,
+    "statement_percent": 80.7542983915696,
+    "statements": 1803
+  }
+}

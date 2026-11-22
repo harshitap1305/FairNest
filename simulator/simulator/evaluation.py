@@ -114,7 +114,7 @@ def summarize(rows):
         metrics = {
             key: mean_ci([r[key] for r in records])
             for key, value in records[0].items()
-            if isinstance(value, (int, float)) and key not in ("seed", "cycles")
+            if isinstance(value, int | float) and key not in ("seed", "cycles")
         }
         output.append(
             {

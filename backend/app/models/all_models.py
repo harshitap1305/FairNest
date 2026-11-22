@@ -1,21 +1,32 @@
 """User, floor, room, credit, group, application, allotment, audit, notification models."""
 
 from __future__ import annotations
+
 from datetime import datetime
-from typing import Optional
-from app.models.base import BaseDocument
-from app.core.constants import (
-    Role, UserStatus, RoomStatus, CycleStatus, InventoryStatus,
-    AllotmentStatus, ApplicationStatus, GroupStatus, MembershipStatus,
-    ChoiceKind, Fallback, RoleGrantStatus,
-)
+
 from pydantic import Field
 
+from app.core.constants import (
+    AllotmentStatus,
+    ApplicationStatus,
+    ChoiceKind,
+    CycleStatus,
+    Fallback,
+    GroupStatus,
+    InventoryStatus,
+    MembershipStatus,
+    Role,
+    RoleGrantStatus,
+    RoomStatus,
+    UserStatus,
+)
+from app.models.base import BaseDocument
 
 # ── User ──────────────────────────────────────────────────────────────────────
 
+
 class UserDoc(BaseDocument):
-    roll_no: Optional[str] = None
+    roll_no: str | None = None
     email: str
     name: str
     password_hash: str
@@ -24,23 +35,24 @@ class UserDoc(BaseDocument):
     managed_hostel_ids: list[str] = Field(default_factory=list)
     status: UserStatus = UserStatus.INVITED
     gender: str = ""
-    year: Optional[int] = None
-    program: Optional[str] = None
+    year: int | None = None
+    program: str | None = None
     accessibility_verified: bool = False
     failed_logins: int = 0
-    locked_until: Optional[datetime] = None
+    locked_until: datetime | None = None
     token_version: int = 0
-    activation_token_hash: Optional[str] = None
-    activation_expires_at: Optional[datetime] = None
-    last_login_at: Optional[datetime] = None
+    activation_token_hash: str | None = None
+    activation_expires_at: datetime | None = None
+    last_login_at: datetime | None = None
 
 
 # ── Hostel / Floor / Room ──────────────────────────────────────────────────────
 
+
 class HostelDoc(BaseDocument):
     name: str
     code: str
-    allowed_gender: str = "ANY"   # "M" | "F" | "ANY"
+    allowed_gender: str = "ANY"  # "M" | "F" | "ANY"
     allowed_years: list[int] = Field(default_factory=list)
     active: bool = True
 
@@ -65,7 +77,9 @@ class RoomDoc(BaseDocument):
 # ── Cycle ─────────────────────────────────────────────────────────────────────
 
 DEFAULT_POLICY: dict = {
-    "c_init": 3, "c_min": 0, "c_max": 10,
+    "c_init": 3,
+    "c_min": 0,
+    "c_max": 10,
     "weight_formula": "1 + credits",
     "group_weight_policy": "MEAN",
     "fill_rule": "EXACT",
@@ -82,19 +96,20 @@ class CycleDoc(BaseDocument):
     academic_year: str
     hostel_id: str
     status: CycleStatus = CycleStatus.DRAFT
-    apply_open_at: Optional[datetime] = None
-    apply_close_at: Optional[datetime] = None
+    apply_open_at: datetime | None = None
+    apply_close_at: datetime | None = None
     schedule_history: list[dict] = Field(default_factory=list)
-    final_deadline_at: Optional[datetime] = None
+    final_deadline_at: datetime | None = None
     freeze_hours: int = 48
     policy: dict = Field(default_factory=lambda: dict(DEFAULT_POLICY))
-    seed_commitment: Optional[str] = None
-    seed_secret: Optional[str] = None
-    seed_revealed_at: Optional[datetime] = None
+    seed_commitment: str | None = None
+    seed_secret: str | None = None
+    seed_revealed_at: datetime | None = None
     created_by: str = ""
 
 
 # ── Room Inventory ─────────────────────────────────────────────────────────────
+
 
 class RoomInventoryDoc(BaseDocument):
     cycle_id: str
@@ -103,12 +118,13 @@ class RoomInventoryDoc(BaseDocument):
     floor_no: int
     capacity: int
     status: InventoryStatus = InventoryStatus.AVAILABLE
-    allotment_id: Optional[str] = None
+    allotment_id: str | None = None
     is_live: bool = True
     version: int = 0
 
 
 # ── Group / Membership ────────────────────────────────────────────────────────
+
 
 class GroupDoc(BaseDocument):
     cycle_id: str
@@ -123,19 +139,20 @@ class MembershipDoc(BaseDocument):
     cycle_id: str
     group_id: str
     user_id: str
-    role: str = "MEMBER"   # "LEADER" | "MEMBER"
+    role: str = "MEMBER"  # "LEADER" | "MEMBER"
     status: MembershipStatus = MembershipStatus.INVITED
-    invited_at: Optional[datetime] = None
-    responded_at: Optional[datetime] = None
+    invited_at: datetime | None = None
+    responded_at: datetime | None = None
 
 
 # ── Application ───────────────────────────────────────────────────────────────
 
+
 class RankedChoice(BaseDocument):
     kind: ChoiceKind
-    room_id: Optional[str] = None
-    hostel_id: Optional[str] = None
-    floor_no: Optional[int] = None
+    room_id: str | None = None
+    hostel_id: str | None = None
+    floor_no: int | None = None
     rank: int
 
     class Config:
@@ -160,21 +177,22 @@ class ApplicationDoc(BaseDocument):
     fallback: Fallback = Fallback.NONE
     tier: int = 1
     status: ApplicationStatus = ApplicationStatus.SUBMITTED
-    credit_snapshot: Optional[dict] = None
-    weight: Optional[float] = None
-    order_key: Optional[float] = None
-    order_index: Optional[int] = None
-    submitted_at: Optional[datetime] = None
+    credit_snapshot: dict | None = None
+    weight: float | None = None
+    order_key: float | None = None
+    order_index: int | None = None
+    submitted_at: datetime | None = None
     version: int = 0
 
 
 # ── Allotment ────────────────────────────────────────────────────────────────
 # NO payment fields — just accept_status per member.
 
+
 class AllotmentMember(BaseDocument):
     user_id: str
-    accept_status: str = "PENDING"   # "PENDING" | "ACCEPTED" | "DECLINED"
-    accepted_at: Optional[datetime] = None
+    accept_status: str = "PENDING"  # "PENDING" | "ACCEPTED" | "DECLINED"
+    accepted_at: datetime | None = None
 
     class Config:
         populate_by_name = True
@@ -190,16 +208,17 @@ class AllotmentDoc(BaseDocument):
     round_no: int = 1
     status: AllotmentStatus = AllotmentStatus.HELD
     is_active: bool = True
-    held_at: Optional[datetime] = None
-    expires_at: Optional[datetime] = None
+    held_at: datetime | None = None
+    expires_at: datetime | None = None
     grace_used: bool = False
-    confirmed_at: Optional[datetime] = None
-    release_reason: Optional[str] = None
+    confirmed_at: datetime | None = None
+    release_reason: str | None = None
     members: list[dict] = Field(default_factory=list)
-    run_id: Optional[str] = None
+    run_id: str | None = None
 
 
 # ── Credit ────────────────────────────────────────────────────────────────────
+
 
 class CreditAccountDoc(BaseDocument):
     user_id: str
@@ -214,11 +233,12 @@ class CreditLedgerDoc(BaseDocument):
     delta: int
     credits_before: int
     credits_after: int
-    ref_id: Optional[str] = None
+    ref_id: str | None = None
     reason: str = ""
 
 
 # ── Audit / Notification ──────────────────────────────────────────────────────
+
 
 class AuditLogDoc(BaseDocument):
     actor_id: str
@@ -226,11 +246,11 @@ class AuditLogDoc(BaseDocument):
     action: str
     target_type: str
     target_id: str
-    before: Optional[dict] = None
-    after: Optional[dict] = None
+    before: dict | None = None
+    after: dict | None = None
     request_id: str = ""
     ip: str = ""
-    ts: Optional[datetime] = None
+    ts: datetime | None = None
 
 
 class NotificationDoc(BaseDocument):
@@ -247,10 +267,11 @@ class OutboxDoc(BaseDocument):
     payload: dict = Field(default_factory=dict)
     status: str = "PENDING"
     attempts: int = 0
-    next_attempt_at: Optional[datetime] = None
+    next_attempt_at: datetime | None = None
 
 
 # ── Role Grant ────────────────────────────────────────────────────────────────
+
 
 class RoleGrantDoc(BaseDocument):
     email: str
@@ -258,14 +279,15 @@ class RoleGrantDoc(BaseDocument):
     hostel_ids: list[str] = Field(default_factory=list)
     status: RoleGrantStatus = RoleGrantStatus.PENDING
     granted_by: str
-    granted_at: Optional[datetime] = None
-    applied_user_id: Optional[str] = None
-    applied_at: Optional[datetime] = None
-    revoked_by: Optional[str] = None
-    revoked_at: Optional[datetime] = None
+    granted_at: datetime | None = None
+    applied_user_id: str | None = None
+    applied_at: datetime | None = None
+    revoked_by: str | None = None
+    revoked_at: datetime | None = None
 
 
 # ── Allocation Run ────────────────────────────────────────────────────────────
+
 
 class AllocationRunDoc(BaseDocument):
     cycle_id: str
@@ -273,12 +295,12 @@ class AllocationRunDoc(BaseDocument):
     type: str = "MAIN"
     algorithm_version: str = "rsd-weighted-1.0"
     params: dict = Field(default_factory=dict)
-    seed_commitment: Optional[str] = None
-    seed_revealed: Optional[str] = None
+    seed_commitment: str | None = None
+    seed_revealed: str | None = None
     input_hash: str = ""
     output_hash: str = ""
     stats: dict = Field(default_factory=dict)
     status: str = "COMPLETED"
-    started_at: Optional[datetime] = None
-    finished_at: Optional[datetime] = None
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
     triggered_by: str = ""

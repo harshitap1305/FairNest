@@ -318,3 +318,14 @@ python backend/scripts/verify_ha_operations.py --mode native \
 ```
 
 Native mode requires `mongod`, OpenSSL, GNU tar, and backend dependencies; it creates three loopback replica-set members and disposable API/worker/Nginx/Prometheus processes. It uses the checked-in proxy and alert configurations, but does not validate Docker networking, image builds, file mounts, container DNS, or external storage. See [phase 5 evidence](05-test-report.md#phase-5--ha-monitoring-and-backup-operations-2026-11-22). Docker acceptance remains explicitly pending where this account lacks daemon access.
+
+
+## Phase 6 verification commands and evidence
+
+Current local verification uses Python 3.11, MongoDB 7, and Node 22. Install `backend/requirements.txt` and `simulator/requirements.txt`, then run `make lint`, `make coverage` against a disposable replica set, `make test-sim`, and `make audit`. The [setup guide](../SETUP.md#phase-6-local-verification) explains `make test-browser`, its dedicated test database, ports, production-bundle preview, and Chromium installation.
+
+CI now runs Python lint/format checks, branch collection with explicit statement coverage gates, Python/npm dependency audits, frontend tests/build, and real desktop/mobile browser journeys with axe. Coverage gates are **80% services / 95% allocator / 95% fairness statement coverage**; branch coverage is measured and reported separately. CI uploads coverage and browser diagnostics. The hosted workflow still needs to run after the user commits/pushes; local command results are not a hosted CI status.
+
+[Phase 6 verification metadata](../evaluation/phase6/verification.json), [coverage](../evaluation/phase6/coverage-summary.json), [browser results](../evaluation/phase6/browser-results.json), and [current-stack HA results](../evaluation/phase6/operations-regression/results.json) are the current evidence. Older sections remain historical. The separate [lint-only patch](../evaluation/phase6/lint-cleanup.patch) applies to the recorded base commit and was checked in a fresh local clone; it permits a separate cleanup commit/PR without mixing browser or runtime changes. No commits, pushes, or PRs were created by this phase.
+
+The classmate walkthrough is excluded at the user's request. Browser execution time does not demonstrate that an unaided human student can apply within five minutes. Automated keyboard/mobile/axe checks are scoped to the tested Chromium screens and emulated device, not a full screen-reader, cross-browser, or WCAG certification. The [remaining-work assessment](05-test-report.md#remaining-project-work-after-phase-6) distinguishes course-project limitations from optional production deployment work.
