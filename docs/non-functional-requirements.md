@@ -1,5 +1,7 @@
 # Non-Functional Requirements (NFRs) & Implementation
 
+Measured acceptance results are in [05-test-report.md](05-test-report.md). Paced browsing meets the latency target in the local drill; saturation bursts and simultaneous accepts do not. The mechanisms described below are not a claim that every NFR has passed.
+
 This document maps every **Non-Functional Requirement** of FairNest—concurrency safety, ACID correctness, security, privacy, idempotency, reliability, observability, performance, and reproducibility—to the **exact mechanisms implemented in source code**.
 
 ---

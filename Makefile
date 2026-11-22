@@ -1,4 +1,4 @@
-.PHONY: up down seed test lint sim
+.PHONY: up down seed test lint sim evaluate-sim evaluate-system test-sim ha-up ha-down
 
 up:
 	docker compose up --build -d
@@ -22,3 +22,19 @@ sim:
 
 logs:
 	docker compose logs -f backend worker
+
+# Full implementation-plan evaluation, distinct from the quick policy demo.
+evaluate-sim:
+	cd simulator && python -m simulator.evaluation --seeds 30 --cycles 20 --out ../evaluation/simulation
+
+evaluate-system:
+	python backend/scripts/evaluate_system.py --out evaluation/system-final
+
+test-sim:
+	cd simulator && python -m pytest tests -q
+
+ha-up:
+	docker compose -f docker-compose.ha.yml up --build -d
+
+ha-down:
+	docker compose -f docker-compose.ha.yml down

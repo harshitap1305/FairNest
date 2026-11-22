@@ -1,0 +1,85 @@
+{
+  "host": {
+    "platform": "macOS-26.3.1-arm64-arm-64bit",
+    "cpu_count": 8,
+    "python": "3.11.15"
+  },
+  "scope": "loopback TCP, two single-process Uvicorn instances, three local MongoDB nodes; synthetic data",
+  "load": [
+    {
+      "name": "browse_project_scale",
+      "concurrency": 100,
+      "requests": 600,
+      "seconds": 3.0220262920483947,
+      "requests_per_second": 198.54228322855096,
+      "errors": 0,
+      "error_examples": [],
+      "p50_ms": 235.08022946771234,
+      "p95_ms": 1330.0925271003503,
+      "p99_ms": 1808.7994149443691,
+      "max_ms": 1890.8150407951325
+    },
+    {
+      "name": "browse_project_scale",
+      "concurrency": 200,
+      "requests": 600,
+      "seconds": 8.296966707799584,
+      "requests_per_second": 72.31558485536269,
+      "errors": 0,
+      "error_examples": [],
+      "p50_ms": 2113.0716250045225,
+      "p95_ms": 5978.677050815895,
+      "p99_ms": 7396.641749052796,
+      "max_ms": 8133.124249987304
+    },
+    {
+      "name": "browse_5000_students_1500_rooms",
+      "concurrency": 100,
+      "requests": 400,
+      "seconds": 8.771945959189907,
+      "requests_per_second": 45.599916125901466,
+      "errors": 0,
+      "error_examples": [],
+      "p50_ms": 2135.588437435217,
+      "p95_ms": 2399.725398304872,
+      "p99_ms": 2724.354126933031,
+      "max_ms": 3186.71033391729
+    },
+    {
+      "name": "accept_group_holds",
+      "concurrency": 100,
+      "requests": 100,
+      "seconds": 2.4142495000269264,
+      "requests_per_second": 41.42073965382811,
+      "errors": 0,
+      "error_examples": [],
+      "p50_ms": 1266.394354053773,
+      "p95_ms": 2130.8229062356986,
+      "p99_ms": 2205.375025747345,
+      "max_ms": 2341.770750004798
+    },
+    {
+      "name": "accept_group_holds",
+      "concurrency": 200,
+      "requests": 200,
+      "seconds": 3.3449305000249296,
+      "requests_per_second": 59.79197475059927,
+      "errors": 0,
+      "error_examples": [],
+      "p50_ms": 1580.4722289321944,
+      "p95_ms": 2716.8298291508104,
+      "p99_ms": 2946.8730268557542,
+      "max_ms": 3299.9084580224007
+    }
+  ],
+  "scale_rows_returned": 1500,
+  "invariants_after_load": [],
+  "confirmed_after_load": 100,
+  "allocator_1000_applications": {
+    "p50_ms": 4.642520914785564,
+    "p95_ms": 4.89334388403222,
+    "p99_ms": 4.926868898328394,
+    "max_ms": 4.935250151902437
+  },
+  "explain": {}
+}

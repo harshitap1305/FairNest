@@ -27,3 +27,8 @@ npm-debug.log*
 # Simulator generated artifacts
 simulator/results/
 *.png
+
+# Detailed local evaluation process logs (summary measurements are committed)
+evaluation/**/mongo*.txt
+evaluation/**/api*.txt
+evaluation/**/worker*.txt

@@ -1,0 +1,161 @@
+{
+  "recorded_at_utc": "2026-11-22T07:06:40.565308+00:00",
+  "host": {
+    "platform": "macOS-26.3.1-arm64-arm-64bit",
+    "cpu_count": 8,
+    "python": "3.11.15"
+  },
+  "scope": "loopback TCP, two single-process Uvicorn instances, three local MongoDB nodes; synthetic data",
+  "load": [
+    {
+      "name": "browse_project_scale_cold",
+      "concurrency": 100,
+      "requests": 600,
+      "seconds": 5.704638875089586,
+      "requests_per_second": 105.17756042718437,
+      "errors": 0,
+      "error_examples": [],
+      "p50_ms": 333.3518130239099,
+      "p95_ms": 3481.218532880302,
+      "p99_ms": 4708.613967511336,
+      "max_ms": 5245.906499912962
+    },
+    {
+      "name": "browse_user_paced",
+      "users": 100,
+      "think_seconds": 1,
+      "requests": 1000,
+      "seconds": 11.045740958070382,
+      "errors": 0,
+      "p50_ms": 5.310375127010047,
+      "p95_ms": 9.760183154139666,
+      "p99_ms": 24.454504314344348,
+      "max_ms": 54.03999984264374
+    },
+    {
+      "name": "browse_user_paced",
+      "users": 200,
+      "think_seconds": 1,
+      "requests": 2000,
+      "seconds": 11.04705295804888,
+      "errors": 0,
+      "p50_ms": 4.703500075265765,
+      "p95_ms": 9.610778919886794,
+      "p99_ms": 21.247566302772594,
+      "max_ms": 86.43762487918139
+    },
+    {
+      "name": "browse_project_scale_warm",
+      "concurrency": 100,
+      "requests": 2000,
+      "seconds": 12.05717720813118,
+      "requests_per_second": 165.876304667002,
+      "errors": 0,
+      "error_examples": [],
+      "p50_ms": 313.71829146519303,
+      "p95_ms": 2055.0177179859,
+      "p99_ms": 4328.141228451858,
+      "max_ms": 5598.668000195175
+    },
+    {
+      "name": "browse_project_scale_warm",
+      "concurrency": 200,
+      "requests": 2000,
+      "seconds": 9.65455308300443,
+      "requests_per_second": 207.15614516851502,
+      "errors": 0,
+      "error_examples": [],
+      "p50_ms": 569.9808329809457,
+      "p95_ms": 3239.8445522296233,
+      "p99_ms": 4885.816079478245,
+      "max_ms": 7376.377625158057
+    },
+    {
+      "name": "browse_5000_students_1500_rooms",
+      "concurrency": 100,
+      "requests": 400,
+      "seconds": 3.9297682498581707,
+      "requests_per_second": 101.78717282232519,
+      "errors": 0,
+      "error_examples": [],
+      "p50_ms": 928.5007499856874,
+      "p95_ms": 1095.0061978539452,
+      "p99_ms": 1425.297237993218,
+      "max_ms": 1616.7262089438736
+    },
+    {
+      "name": "accept_group_holds",
+      "concurrency": 100,
+      "requests": 100,
+      "seconds": 2.5790547078941017,
+      "requests_per_second": 38.7738963791326,
+      "errors": 0,
+      "error_examples": [],
+      "p50_ms": 1384.0259584831074,
+      "p95_ms": 2244.905424991157,
+      "p99_ms": 2400.3787641949025,
+      "max_ms": 2491.2828751839697
+    },
+    {
+      "name": "accept_group_holds",
+      "concurrency": 200,
+      "requests": 200,
+      "seconds": 2.7035338340792805,
+      "requests_per_second": 73.97725061876739,
+      "errors": 0,
+      "error_examples": [],
+      "p50_ms": 1699.7238754993305,
+      "p95_ms": 2373.3957333141,
+      "p99_ms": 2595.0562944891863,
+      "max_ms": 2598.457041895017
+    }
+  ],
+  "scale_rows_returned": 1500,
+  "invariants_after_load": [],
+  "confirmed_after_load": 100,
+  "allocator_1000_applications": {
+    "p50_ms": 4.539353889413178,
+    "p95_ms": 4.866239218972623,
+    "p99_ms": 4.94611422996968,
+    "max_ms": 4.9660829827189445
+  },
+  "explain": {
+    "users": {
+      "returned": 1,
+      "docs_examined": 1,
+      "keys_examined": 1,
+      "collection_scan": false
+    },
+    "room_inventory": {
+      "returned": 50,
+      "docs_examined": 50,
+      "keys_examined": 50,
+      "collection_scan": false
+    },
+    "allotments": {
+      "returned": 1,
+      "docs_examined": 1,
+      "keys_examined": 1,
+      "collection_scan": false
+    }
+  },
+  "primary_election_seconds": 1.3161564590409398,
+  "confirmed_after_election": 100,
+  "backend_survivor": {
+    "status": 200,
+    "latency_ms": 13.74533399939537
+  },
+  "backend_restart_seconds": 1.0903363327961415,
+  "primary_process_loss_recovery_seconds": 2.0406780410557985,
+  "confirmed_after_primary_restart": 100,
+  "worker_backlog_recovery_seconds": 0.6117442089598626,
+  "invariants_after_recovery": [],
+  "backup_restore": {
+    "seconds": 4.47569795884192,
+    "archive_bytes": 137399,
+    "original_allotments": 150,
+    "restored_allotments": 150,
+    "invariants": []
+  },
+  "completed": true
+}

@@ -1,0 +1,123 @@
+{
+  "host": {
+    "platform": "macOS-26.3.1-arm64-arm-64bit",
+    "cpu_count": 8,
+    "python": "3.11.15"
+  },
+  "scope": "loopback TCP, two single-process Uvicorn instances, three local MongoDB nodes; synthetic data",
+  "load": [
+    {
+      "name": "browse_project_scale",
+      "concurrency": 100,
+      "requests": 600,
+      "seconds": 5.803611750015989,
+      "requests_per_second": 103.3838971048239,
+      "errors": 0,
+      "error_examples": [],
+      "p50_ms": 370.09131198283285,
+      "p95_ms": 3481.8350872024853,
+      "p99_ms": 4602.672310394701,
+      "max_ms": 5088.921749964356
+    },
+    {
+      "name": "browse_project_scale",
+      "concurrency": 200,
+      "requests": 600,
+      "seconds": 2.0344711248762906,
+      "requests_per_second": 294.91694065526934,
+      "errors": 0,
+      "error_examples": [],
+      "p50_ms": 493.90760448295623,
+      "p95_ms": 1344.706049968954,
+      "p99_ms": 1632.7119219209994,
+      "max_ms": 1914.826582884416
+    },
+    {
+      "name": "browse_5000_students_1500_rooms",
+      "concurrency": 100,
+      "requests": 400,
+      "seconds": 4.036388583946973,
+      "requests_per_second": 99.09848660033147,
+      "errors": 0,
+      "error_examples": [],
+      "p50_ms": 962.3821249697357,
+      "p95_ms": 1139.7309141117144,
+      "p99_ms": 1420.371764949523,
+      "max_ms": 1498.7667500972748
+    },
+    {
+      "name": "accept_group_holds",
+      "concurrency": 100,
+      "requests": 100,
+      "seconds": 2.563007250195369,
+      "requests_per_second": 39.016666844144645,
+      "errors": 0,
+      "error_examples": [],
+      "p50_ms": 1389.225187478587,
+      "p95_ms": 2186.0997667419724,
+      "p99_ms": 2349.564876768273,
+      "max_ms": 2403.004459105432
+    },
+    {
+      "name": "accept_group_holds",
+      "concurrency": 200,
+      "requests": 200,
+      "seconds": 4.916108333971351,
+      "requests_per_second": 40.68258598329853,
+      "errors": 0,
+      "error_examples": [],
+      "p50_ms": 1854.29354198277,
+      "p95_ms": 4197.768491343595,
+      "p99_ms": 4541.372655755839,
+      "max_ms": 4730.859208153561
+    }
+  ],
+  "scale_rows_returned": 1500,
+  "invariants_after_load": [],
+  "confirmed_after_load": 100,
+  "allocator_1000_applications": {
+    "p50_ms": 4.582978901453316,
+    "p95_ms": 5.05421453854069,
+    "p99_ms": 5.2254092949442565,
+    "max_ms": 5.268207984045148
+  },
+  "explain": {
+    "users": {
+      "returned": 1,
+      "docs_examined": 1,
+      "keys_examined": 1,
+      "collection_scan": false
+    },
+    "room_inventory": {
+      "returned": 50,
+      "docs_examined": 50,
+      "keys_examined": 50,
+      "collection_scan": false
+    },
+    "allotments": {
+      "returned": 1,
+      "docs_examined": 1,
+      "keys_examined": 1,
+      "collection_scan": false
+    }
+  },
+  "primary_election_seconds": 1.9513156251050532,
+  "confirmed_after_election": 100,
+  "backend_survivor": {
+    "status": 200,
+    "latency_ms": 13.203708920627832
+  },
+  "backend_restart_seconds": 0.9791330411098897,
+  "primary_process_loss_recovery_seconds": 1.9789839591830969,
+  "confirmed_after_primary_restart": 100,
+  "worker_backlog_recovery_seconds": 0.6114557499531657,
+  "invariants_after_recovery": [],
+  "backup_restore": {
+    "seconds": 4.5224857500288635,
+    "archive_bytes": 130885,
+    "original_allotments": 100,
+    "restored_allotments": 100,
+    "invariants": []
+  },
+  "completed": true
+}

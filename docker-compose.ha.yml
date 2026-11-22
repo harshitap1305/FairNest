@@ -1,0 +1,66 @@
+services:
+  mongo1:
+    image: mongo:7
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    volumes: ["ha_mongo1:/data/db"]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok || quit(1)"]
+      interval: 3s
+      retries: 30
+  mongo2:
+    image: mongo:7
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    volumes: ["ha_mongo2:/data/db"]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok || quit(1)"]
+      interval: 3s
+      retries: 30
+  mongo3:
+    image: mongo:7
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    volumes: ["ha_mongo3:/data/db"]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok || quit(1)"]
+      interval: 3s
+      retries: 30
+  mongo_init:
+    image: mongo:7
+    depends_on:
+      mongo1: {condition: service_healthy}
+      mongo2: {condition: service_healthy}
+      mongo3: {condition: service_healthy}
+    entrypoint: ["mongosh", "--host", "mongo1", "--quiet", "--eval"]
+    command:
+      - >-
+        try { rs.status(); } catch (e) {
+          rs.initiate({_id:'rs0',members:[{_id:0,host:'mongo1:27017'},{_id:1,host:'mongo2:27017'},{_id:2,host:'mongo3:27017'}]});
+        }
+        for(let i=0;i<60;i++){if(db.hello().primary) quit(0);sleep(1000);}quit(1);
+  api1: &api
+    build: ./backend
+    env_file: ${FAIRNEST_ENV_FILE:-.env}
+    environment:
+      MONGO_URI: mongodb://mongo1:27017,mongo2:27017,mongo3:27017/?replicaSet=rs0
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    depends_on:
+      mongo_init: {condition: service_completed_successfully}
+    restart: unless-stopped
+  api2:
+    <<: *api
+  backend:
+    image: nginx:stable-alpine
+    volumes: ["./ops/ha-nginx.conf:/etc/nginx/conf.d/default.conf:ro"]
+    depends_on: [api1, api2]
+    ports: ["8000:8000"]
+    restart: unless-stopped
+  worker:
+    <<: *api
+    command: ["python", "-m", "app.worker"]
+  frontend:
+    build: ./frontend
+    ports: ["5173:80"]
+    depends_on: [backend]
+volumes:
+  ha_mongo1: {}
+  ha_mongo2: {}
+  ha_mongo3: {}

@@ -2,6 +2,12 @@
 
 This guide covers environment configuration, Docker Compose and native local execution, operational CLI scripts, verification checklists, failure recovery procedures, and the complete automated test inventory.
 
+## Account email delivery
+
+Set `APP_URL` to the public frontend origin and configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM`, optional `SMTP_USER`/`SMTP_PASSWORD`, and `SMTP_STARTTLS` (see `.env.example`). Run the worker to dispatch activation and password-reset links. Without an SMTP host, pending messages remain queued. Super admins can download all imported activation links or use **Resend activation** on an invited user, which also downloads the replacement link for local demos. Password reset requires email delivery.
+
+The outbox leases pending messages, retries failures with backoff, and clears secret payloads after delivery or expiry. Delivery is at least once after a process crash; messages carry a stable Message-ID. Do not publish downloaded activation files.
+
 ---
 
 ## 1. Environment Configuration (`.env`)
