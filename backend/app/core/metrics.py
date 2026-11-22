@@ -1,11 +1,28 @@
-"""Small per-process Prometheus counters; no student IDs or URL labels."""
+"""Per-process counters and timings with bounded route templates, never resource IDs."""
 
+import json
 from collections import defaultdict
 
 _requests = defaultdict(int)
 _seconds = defaultdict(float)
 _buckets = defaultdict(int)
-BOUNDARIES = (0.01, 0.05, 0.1, 0.3, 1, 3, 10, float("inf"))
+BOUNDARIES = (0.01, 0.05, 0.1, 0.15, 0.3, 1, 3, 10, float("inf"))
+_components = defaultdict(lambda: [0, 0.0, [0] * len(BOUNDARIES)])
+_bytes = defaultdict(int)
+_counts = defaultdict(int)
+
+
+def observe_profile(route, profile, elapsed, response_bytes):
+    for name, value in {"server": elapsed, **profile.seconds}.items():
+        # Names are internal instrumentation constants, never client input.
+        row = _components[route, name]
+        row[0] += 1
+        row[1] += value
+        for index, boundary in enumerate(BOUNDARIES):
+            row[2][index] += value <= boundary
+    _bytes[route] += response_bytes
+    for name, value in profile.counts.items():
+        _counts[route, name] += value
 
 
 def observe(method, status, seconds):
@@ -36,4 +53,26 @@ def render():
             lines.append(
                 f'fairnest_http_request_duration_seconds_bucket{{{labels},le="{le}"}} {_buckets[method, status, boundary]}'
             )
+    lines += [
+        "# TYPE fairnest_request_component_seconds histogram",
+        "# TYPE fairnest_response_bytes_total counter",
+        "# TYPE fairnest_request_operations_total counter",
+    ]
+    for (route, component), (count, total, buckets) in sorted(_components.items()):
+        labels = f"route={json.dumps(route)},component={json.dumps(component)}"
+        lines += [
+            f"fairnest_request_component_seconds_count{{{labels}}} {count}",
+            f"fairnest_request_component_seconds_sum{{{labels}}} {total}",
+        ]
+        for boundary, bucket in zip(BOUNDARIES, buckets):
+            le = "+Inf" if boundary == float("inf") else str(boundary)
+            lines.append(
+                f'fairnest_request_component_seconds_bucket{{{labels},le="{le}"}} {bucket}'
+            )
+    for route, total in sorted(_bytes.items()):
+        lines.append(f"fairnest_response_bytes_total{{route={json.dumps(route)}}} {total}")
+    for (route, operation), count in sorted(_counts.items()):
+        lines.append(
+            f"fairnest_request_operations_total{{route={json.dumps(route)},operation={json.dumps(operation)}}} {count}"
+        )
     return "\n".join(lines) + "\n"

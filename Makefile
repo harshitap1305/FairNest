@@ -1,4 +1,4 @@
-.PHONY: up down seed test lint sim evaluate-sim evaluate-system test-sim ha-up ha-down
+.PHONY: up down seed test lint sim evaluate-sim evaluate-system evaluate-performance test-sim ha-up ha-down
 
 up:
 	docker compose up --build -d
@@ -29,6 +29,11 @@ evaluate-sim:
 
 evaluate-system:
 	python backend/scripts/evaluate_system.py --out evaluation/system-final
+
+# Evaluated capacity profile: disposable processes, independent load-driver cross-check.
+# Install backend/requirements-evaluation.txt first; see the phase 3 report for limits.
+evaluate-performance:
+	MONGO_MIN_POOL_SIZE=8 MONGO_MAX_CONNECTING=8 python backend/scripts/evaluate_system.py --load-only --driver aiohttp --api-instances 8 --distinct-accepts --out evaluation/performance-latest
 
 test-sim:
 	cd simulator && python -m pytest tests -q

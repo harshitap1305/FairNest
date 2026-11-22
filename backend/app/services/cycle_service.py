@@ -12,7 +12,7 @@ from pymongo.errors import DuplicateKeyError
 from app.core import clock as _clock
 from app.core.config import get_settings
 from app.core.errors import ConflictError, NotFoundError, ValidationError
-from app.db.transactions import transactional
+from app.db.transactions import tracked_transaction, transactional
 from app.fairness.engine import get_policy, group_weight
 from app.models.requests import validate_cycle
 from app.repositories import catalogue as cat_repo
@@ -206,7 +206,7 @@ async def open_cycle_impl(
         return len(inventory_docs)
 
     async with client.start_session() as session:
-        rooms_snapshotted = await session.with_transaction(_do)
+        rooms_snapshotted = await tracked_transaction(session, _do)
 
     # Queue in-app notification for eligible hostel students (best-effort)
     students = (
@@ -368,7 +368,7 @@ async def close_window_impl(
         }
 
     async with client.start_session() as session:
-        return await session.with_transaction(_do)
+        return await tracked_transaction(session, _do)
 
 
 @transactional

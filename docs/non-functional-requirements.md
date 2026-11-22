@@ -1,6 +1,6 @@
 # Non-Functional Requirements (NFRs) & Implementation
 
-Measured acceptance results are in [05-test-report.md](05-test-report.md). Paced browsing meets the latency target in the local drill; saturation bursts and simultaneous accepts do not. The mechanisms described below are not a claim that every NFR has passed.
+Measured acceptance results are in [05-test-report.md](05-test-report.md). Phase 3 improves burst browsing and complete allocation, but strict latency targets remain partly unmet. The report separates HTTP drivers and API process counts and preserves the original shared-driver failures. The mechanisms described below are not a claim that every NFR has passed.
 
 This document maps every **Non-Functional Requirement** of FairNest—concurrency safety, ACID correctness, security, privacy, idempotency, reliability, observability, performance, and reproducibility—to the **exact mechanisms implemented in source code**.
 
@@ -151,10 +151,11 @@ Even inside transactions or single-document updates, repositories guard against 
 - **Double-Entry Credit Ledger (`credit_ledger`):** Every credit settlement writes `{user_id, cycle_id, event_type, delta, credits_before, credits_after, ref_id, reason, created_at}` guarded by partial unique index `cl_settlement_unique`.
 
 ### Query Performance & N+1 Prevention
+- **Phase 3 query and response work:** Availability uses an indexed projected aggregation and shares overlapping query/sort/JSON/gzip work. Allotment enrichment uses one projected aggregation. Round-1 allocation batches membership reads and allotment/application writes while retaining individual room CAS and one transaction. Pure-ASGI timing measures the full response; request-local MongoDB checkout/command and transaction retry counters support diagnosis.
 - **Batched `$in` Lookups:**
   - `_load_snapshot` in `allocation_service.py` batch-fetches `rooms`, `users`, and `credit_accounts` with `$in` instead of querying per application.
   - `run_cascade` pre-loads all `rooms` once before spawning cascade holds.
-  - `list_cycle_rooms` in `catalogue.py` uses batched `$in` room lookups.
+  - `list_cycle_rooms` uses an indexed projected inventory/room aggregation and shares overlapping response construction.
   - `get_audit_logs` in `admin.py` batch-loads actor emails.
 - **Targeted Indexes & TTLs:** 19 collections carry tailored B-tree, compound, partial-unique, and MongoDB TTL auto-expiry indexes ([Data Model & Invariants](data-model-and-invariants.md)).
 

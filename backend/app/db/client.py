@@ -6,13 +6,26 @@ import inspect
 
 from pymongo import AsyncMongoClient
 
+from app.core.config import get_settings
+from app.core.performance import DatabaseTimings
+
 _client: AsyncMongoClient | None = None
 
 
 async def connect_db(uri: str) -> None:
     """Create and store the global AsyncMongoClient."""
     global _client
-    _client = AsyncMongoClient(uri, w="majority", tz_aware=True)
+    settings = get_settings()
+    _client = AsyncMongoClient(
+        uri,
+        w="majority",
+        tz_aware=True,
+        event_listeners=[DatabaseTimings()],
+        maxPoolSize=settings.MONGO_MAX_POOL_SIZE,
+        minPoolSize=settings.MONGO_MIN_POOL_SIZE,
+        maxConnecting=settings.MONGO_MAX_CONNECTING,
+        waitQueueTimeoutMS=settings.MONGO_WAIT_QUEUE_TIMEOUT_MS,
+    )
 
 
 async def close_db() -> None:

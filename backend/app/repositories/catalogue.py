@@ -220,6 +220,119 @@ async def list_inventory(db, cycle_id: str, **filters) -> list[dict]:
     return await db["room_inventory"].find(q).to_list(length=None)
 
 
+def room_availability_pipeline(cycle_id: str, filters: dict) -> list[dict]:
+    return [
+        {"$match": {"cycle_id": cycle_id, **filters}},
+        {
+            "$set": {
+                "_room_oid": {
+                    "$convert": {
+                        "input": "$room_id",
+                        "to": "objectId",
+                        "onError": None,
+                        "onNull": None,
+                    }
+                }
+            }
+        },
+        {
+            "$lookup": {
+                "from": "rooms",
+                "localField": "_room_oid",
+                "foreignField": "_id",
+                "as": "_room",
+            }
+        },
+        {
+            "$project": {
+                "_id": 0,
+                "room_id": 1,
+                "floor_no": 1,
+                "hostel_id": 1,
+                "capacity": 1,
+                "status": 1,
+                "room_no": {"$ifNull": [{"$first": "$_room.room_no"}, ""]},
+                "features": {"$ifNull": [{"$first": "$_room.features"}, []]},
+            }
+        },
+    ]
+
+
+async def list_room_availability(db, cycle_id: str, **filters) -> list[dict]:
+    """Project/join current inventory on the server; retain no cached booking state."""
+    cursor = await db["room_inventory"].aggregate(
+        room_availability_pipeline(cycle_id, filters), batchSize=2000
+    )
+    return await cursor.to_list(length=None)
+
+
+async def allotment_metadata(db, room_id: str | None, user_ids: list[str]) -> dict:
+    """Fetch display-only room/hostel/member fields with one indexed command."""
+    cursor = await db.aggregate(
+        [
+            {
+                "$documents": [
+                    {
+                        "room_id": (
+                            ObjectId(room_id) if room_id and ObjectId.is_valid(room_id) else None
+                        ),
+                        "user_ids": [ObjectId(uid) for uid in user_ids if ObjectId.is_valid(uid)],
+                    }
+                ]
+            },
+            {
+                "$lookup": {
+                    "from": "rooms",
+                    "localField": "room_id",
+                    "foreignField": "_id",
+                    "pipeline": [
+                        {"$project": {"room_no": 1, "floor_no": 1, "capacity": 1, "hostel_id": 1}}
+                    ],
+                    "as": "room",
+                }
+            },
+            {
+                "$set": {
+                    "hostel_id": {
+                        "$convert": {
+                            "input": {"$first": "$room.hostel_id"},
+                            "to": "objectId",
+                            "onError": None,
+                            "onNull": None,
+                        }
+                    }
+                }
+            },
+            {
+                "$lookup": {
+                    "from": "hostels",
+                    "localField": "hostel_id",
+                    "foreignField": "_id",
+                    "pipeline": [{"$project": {"name": 1}}],
+                    "as": "hostel",
+                }
+            },
+            {
+                "$lookup": {
+                    "from": "users",
+                    "localField": "user_ids",
+                    "foreignField": "_id",
+                    "pipeline": [{"$project": {"name": 1, "roll_no": 1, "email": 1}}],
+                    "as": "users",
+                }
+            },
+            {
+                "$project": {
+                    "room": {"$first": "$room"},
+                    "hostel": {"$first": "$hostel"},
+                    "users": 1,
+                }
+            },
+        ]
+    )
+    return (await cursor.to_list(length=1))[0]
+
+
 async def hold_room(db, cycle_id: str, room_id: str, allotment_id: str, session=None) -> bool:
     """Atomic AVAILABLE → HELD. Returns False if the room is no longer AVAILABLE."""
     r = await db["room_inventory"].update_one(

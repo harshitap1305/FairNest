@@ -2,19 +2,24 @@
 
 from __future__ import annotations
 
-from bson import ObjectId
-from fastapi import APIRouter, Depends, Query
+import gzip
+
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import ORJSONResponse
 from pymongo.errors import DuplicateKeyError
+from starlette.responses import Response
 
 from app.allocator.core import _room_sort_key
 from app.api.deps import current_warden, get_client, get_current_user, get_db
 from app.core.errors import ConflictError, NotFoundError, ValidationError
+from app.core.performance import section
 from app.core.scope import (
     assert_staff_scope,
     assert_user_hostel_scope,
     filter_hostel_ids_for_user,
 )
+from app.core.singleflight import singleflight
+from app.db.transactions import tracked_transaction
 from app.repositories import catalogue as cat_repo
 from app.repositories import core_repos as repo
 from app.services import catalogue_service
@@ -109,6 +114,7 @@ async def list_cycle_floors(
 
 @router.get("/cycles/{cycle_id}/rooms")
 async def list_cycle_rooms(
+    request: Request,
     cycle_id: str,
     hostel_id: str | None = None,
     floor_no: int | None = None,
@@ -132,32 +138,26 @@ async def list_cycle_rooms(
     if status:
         filters["status"] = status
 
-    inventory = await cat_repo.list_inventory(db, cycle_id, **filters)
-    room_obj_ids = [
-        ObjectId(inv["room_id"]) for inv in inventory if ObjectId.is_valid(inv["room_id"])
-    ]
-    room_docs = {}
-    if room_obj_ids:
-        cursor = db["rooms"].find({"_id": {"$in": room_obj_ids}})
-        async for rm in cursor:
-            room_docs[str(rm["_id"])] = rm
+    async def build_response():
+        result = await cat_repo.list_room_availability(db, cycle_id, **filters)
+        with section("room_sort"):
+            result.sort(key=lambda r: (r.get("floor_no", 0), _room_sort_key(r.get("room_no", ""))))
+        with section("encode"):
+            body = ORJSONResponse(result).body
+        with section("compress"):
+            compressed = (
+                gzip.compress(body, compresslevel=1, mtime=0) if len(body) >= 1024 else None
+            )
+        return body, compressed
 
-    result = []
-    for inv in inventory:
-        room = room_docs.get(inv["room_id"])
-        result.append(
-            {
-                "room_id": inv["room_id"],
-                "room_no": room.get("room_no", "") if room else "",
-                "floor_no": inv["floor_no"],
-                "hostel_id": inv["hostel_id"],
-                "capacity": inv["capacity"],
-                "status": inv["status"],
-                "features": room.get("features", []) if room else [],
-            }
-        )
-    result.sort(key=lambda r: (r.get("floor_no", 0), _room_sort_key(r.get("room_no", ""))))
-    return ORJSONResponse(result)
+    key = ("room_availability", id(db.client), db.name, cycle_id, tuple(sorted(filters.items())))
+    with section("availability_wait"):
+        body, compressed = await singleflight(key, build_response)
+    headers = {"Vary": "Accept-Encoding"}
+    if compressed is not None and "gzip" in request.headers.get("accept-encoding", ""):
+        body = compressed
+        headers["Content-Encoding"] = "gzip"
+    return Response(body, media_type="application/json", headers=headers)
 
 
 @router.get("/cycles/{cycle_id}/availability-summary")
@@ -314,7 +314,7 @@ async def create_rooms_from_list(
             return ids
 
         async with client.start_session() as session:
-            created_ids = await session.with_transaction(_tx)
+            created_ids = await tracked_transaction(session, _tx)
 
     return {
         "created": len(created_ids),

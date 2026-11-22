@@ -16,6 +16,8 @@ import sys
 import tempfile
 import time
 import uuid
+from collections import defaultdict
+from contextlib import AsyncExitStack
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -60,7 +62,124 @@ async def wait_until(operation, timeout=30):
     raise TimeoutError(f"Condition did not become ready within {timeout}s ({last})")
 
 
-async def main(out):
+def capture_profile(response, elapsed_ms, profiles):
+    for timing in response.headers.get("server-timing", "").split(","):
+        name, _, duration = timing.strip().partition(";dur=")
+        if duration:
+            profiles[name].append(float(duration))
+    if "server-timing" in response.headers:
+        server = dict(
+            item.strip().split(";dur=") for item in response.headers["server-timing"].split(",")
+        )["server"]
+        profiles["outside_app"].append(max(0, elapsed_ms - float(server)))
+    profiles["decoded_bytes"].append(len(response.content))
+    profiles["wire_bytes"].append(
+        response.extensions.get("wire_bytes", response.num_bytes_downloaded)
+    )
+    for header, name in [
+        ("x-db-commands", "db_commands"),
+        ("x-transaction-retries", "transaction_retries"),
+    ]:
+        if header in response.headers:
+            profiles[name].append(int(response.headers[header]))
+
+
+def summarize_profiles(profiles):
+    return {
+        name: {
+            "samples": len(values),
+            "mean": sum(values) / len(values),
+            **{k.removesuffix("_ms"): v for k, v in percentiles(values).items()},
+        }
+        for name, values in profiles.items()
+        if values
+    }
+
+
+async def seed_allocation_case(db, users, now, index):
+    """Seed a frozen 1,000-application/1,500-room cohort; setup is outside timing."""
+    import hashlib
+
+    hid, cid = str(ObjectId()), str(ObjectId())
+    seed = secrets.token_hex(32)
+    await db.hostels.insert_one(
+        {
+            "_id": ObjectId(hid),
+            "name": "Allocation benchmark",
+            "code": f"ALLOC{index}",
+            "active": True,
+        }
+    )
+    await db.users.update_many(
+        {"_id": {"$in": [u["_id"] for u in users[:1000]]}}, {"$addToSet": {"hostel_ids": hid}}
+    )
+    await db.cycles.insert_one(
+        {
+            "_id": ObjectId(cid),
+            "hostel_id": hid,
+            "name": "Full allocation benchmark",
+            "status": "APPLICATIONS_CLOSED",
+            "freeze_hours": 48,
+            "policy": {},
+            "seed_secret": seed,
+            "seed_commitment": hashlib.sha256(bytes.fromhex(seed)).hexdigest(),
+            "updated_at": now,
+        }
+    )
+    rooms = [
+        {
+            "_id": ObjectId(),
+            "hostel_id": hid,
+            "floor_no": i // 100,
+            "room_no": str(10000 + i),
+            "capacity": 1,
+            "status": "ACTIVE",
+        }
+        for i in range(1500)
+    ]
+    await db.rooms.insert_many(rooms)
+    await db.room_inventory.insert_many(
+        [
+            {
+                "cycle_id": cid,
+                "room_id": str(r["_id"]),
+                "hostel_id": hid,
+                "floor_no": r["floor_no"],
+                "capacity": 1,
+                "status": "AVAILABLE",
+                "is_live": True,
+                "version": 0,
+            }
+            for r in rooms
+        ]
+    )
+    groups, memberships, apps = [], [], []
+    for i, user in enumerate(users[:1000]):
+        gid, uid = str(ObjectId()), str(user["_id"])
+        groups.append({"_id": ObjectId(gid), "cycle_id": cid, "leader_id": uid, "status": "LOCKED"})
+        memberships.append({"cycle_id": cid, "group_id": gid, "user_id": uid, "status": "ACCEPTED"})
+        apps.append(
+            {
+                "cycle_id": cid,
+                "group_id": gid,
+                "member_ids": [uid],
+                "group_size": 1,
+                "status": "SUBMITTED",
+                "ranked_choices": [{"kind": "ROOM", "room_id": str(rooms[i]["_id"])}],
+                "fallback": "NONE",
+                "tier": 1,
+                "weight": 4,
+            }
+        )
+    await db.groups.insert_many(groups)
+    await db.memberships.insert_many(memberships)
+    await db.applications.insert_many(apps)
+    return cid
+
+
+async def main(
+    out, load_only=False, api_instances=2, allocation_runs=3, driver="users", distinct_accepts=False
+):
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     result = {
@@ -70,7 +189,15 @@ async def main(out):
             "cpu_count": os.cpu_count(),
             "python": sys.version.split()[0],
         },
-        "scope": "loopback TCP, two single-process Uvicorn instances, three local MongoDB nodes; synthetic data",
+        "scope": f"loopback TCP, {api_instances} single-process Uvicorn instances, three local MongoDB nodes; synthetic data",
+        "configuration": {
+            "api_instances": api_instances,
+            "allocation_runs": allocation_runs,
+            "http_max_connections": 250,
+            "load_only": load_only,
+            "driver": driver,
+            "distinct_accepts": distinct_accepts,
+        },
     }
     children = []
     logs = []
@@ -90,6 +217,7 @@ async def main(out):
         ALLOWED_EMAIL_DOMAINS="",
         LOG_LEVEL="WARNING",
         SMTP_HOST="",
+        PERFORMANCE_DIAGNOSTICS="true",
     )
     client = None
 
@@ -144,12 +272,24 @@ async def main(out):
         await direct.close()
         client = AsyncMongoClient(uri, w="majority", tz_aware=True)
         await wait_until(lambda: client.admin.command("ping"))
+        from app.core.config import get_settings
         from app.core.security import create_access_token
         from app.db.indexes import create_indexes
         from app.db.validators import create_validators
         from app.worker import run_invariant_check
 
         db = client[dbname]
+        settings = get_settings()
+        result["configuration"]["mongo_pool"] = {
+            name: getattr(settings, name)
+            for name in (
+                "MONGO_MAX_POOL_SIZE",
+                "MONGO_MIN_POOL_SIZE",
+                "MONGO_MAX_CONNECTING",
+                "MONGO_WAIT_QUEUE_TIMEOUT_MS",
+            )
+        }
+        result["mongo_version"] = (await client.admin.command("buildInfo"))["version"]
         await create_indexes(db)
         await create_validators(db)
         now = datetime.now(UTC)
@@ -184,9 +324,9 @@ async def main(out):
         await db.credit_accounts.insert_many(
             [{"user_id": str(u["_id"]), "credits": 3} for u in users]
         )
-        tokens = [create_access_token(str(u["_id"]), "STUDENT", 0) for u in users[:100]]
+        tokens = [create_access_token(str(u["_id"]), "STUDENT", 0) for u in users[:200]]
 
-        async def hold_cycle(label):
+        async def hold_cycle(label, group_count=50):
             cid = str(ObjectId())
             await db.cycles.insert_one(
                 {
@@ -201,7 +341,7 @@ async def main(out):
                 }
             )
             aids = []
-            for i in range(50):
+            for i in range(group_count):
                 rid, aid, appid, gid = (
                     str(ObjectId()),
                     str(ObjectId()),
@@ -313,7 +453,7 @@ async def main(out):
                 for r in scale_rooms
             ]
         )
-        api_ports = [28220, 28221]
+        api_ports = list(range(28220, 28220 + api_instances))
         backends = [
             spawn(
                 [
@@ -333,10 +473,61 @@ async def main(out):
             )
             for i, p in enumerate(api_ports)
         ]
-        async with httpx.AsyncClient(
-            timeout=60,
-            limits=httpx.Limits(max_connections=250, max_keepalive_connections=250),
-        ) as http:
+        async with (
+            httpx.AsyncClient(
+                timeout=60,
+                limits=httpx.Limits(max_connections=250, max_keepalive_connections=250),
+            ) as http,
+            AsyncExitStack() as driver_stack,
+        ):
+            aio_driver = None
+            if driver == "aiohttp":
+                import aiohttp
+
+                session = await driver_stack.enter_async_context(
+                    aiohttp.ClientSession(
+                        timeout=aiohttp.ClientTimeout(total=60),
+                        connector=aiohttp.TCPConnector(limit=250),
+                        auto_decompress=False,
+                    )
+                )
+
+                class AioDriver:
+                    async def request(self, method, url, **kwargs):
+                        async with session.request(
+                            method, url, allow_redirects=False, **kwargs
+                        ) as response:
+                            wire = await response.read()
+                            return httpx.Response(
+                                response.status,
+                                headers=response.headers,
+                                content=wire,
+                                request=httpx.Request(method, url),
+                                extensions={"wire_bytes": len(wire)},
+                            )
+
+                    async def get(self, url, **kwargs):
+                        return await self.request("GET", url, **kwargs)
+
+                aio_driver = AioDriver()
+                result["configuration"]["aiohttp_version"] = aiohttp.__version__
+            user_clients = (
+                [
+                    await driver_stack.enter_async_context(
+                        httpx.AsyncClient(
+                            timeout=60,
+                            verify=False,
+                            limits=httpx.Limits(
+                                max_connections=api_instances,
+                                max_keepalive_connections=api_instances,
+                            ),
+                        )
+                    )
+                    for _ in range(200)
+                ]
+                if driver == "users"
+                else []
+            )
 
             async def ready(port):
                 return (
@@ -346,17 +537,29 @@ async def main(out):
             for port in api_ports:
                 await wait_until(lambda p=port: ready(p))
 
+            async def snapshot_metrics(label):
+                files = []
+                for i, port in enumerate(api_ports):
+                    response = await http.get(f"http://127.0.0.1:{port}/api/v1/metrics")
+                    response.raise_for_status()
+                    filename = f"{label}-api{i}.prom"
+                    (out / filename).write_text(response.text)
+                    files.append(filename)
+                return files
+
             async def batch(label, requests, concurrency):
                 semaphore = asyncio.Semaphore(concurrency)
                 timings, errors = [], []
+                profiles = defaultdict(list)
+                before = await snapshot_metrics(f"{len(result.get('load', []))}-before")
 
-                async def one(index, method, path, uid):
+                async def one(index, method, path, uid, transport=http):
                     async with semaphore:
                         start = time.perf_counter()
                         try:
-                            response = await http.request(
+                            response = await transport.request(
                                 method,
-                                f"http://127.0.0.1:{api_ports[index % 2]}/api/v1{path}",
+                                f"http://127.0.0.1:{api_ports[index % len(api_ports)]}/api/v1{path}",
                                 headers={"Authorization": f"Bearer {tokens[uid]}"},
                                 json={} if method == "POST" else None,
                             )
@@ -367,12 +570,27 @@ async def main(out):
                                         "code": response.json().get("error", {}).get("code"),
                                     }
                                 )
+                            capture_profile(
+                                response, (time.perf_counter() - start) * 1000, profiles
+                            )
                         except Exception as exc:
                             errors.append({"exception": type(exc).__name__})
                         timings.append((time.perf_counter() - start) * 1000)
 
                 start = time.perf_counter()
-                await asyncio.gather(*[one(i, *r) for i, r in enumerate(requests)])
+                if driver == "shared":
+                    await asyncio.gather(*[one(i, *r) for i, r in enumerate(requests)])
+                else:
+
+                    async def user(slot):
+                        for index in range(slot, len(requests), concurrency):
+                            await one(
+                                index,
+                                *requests[index],
+                                transport=user_clients[slot] if driver == "users" else aio_driver,
+                            )
+
+                    await asyncio.gather(*(user(slot) for slot in range(concurrency)))
                 elapsed = time.perf_counter() - start
                 row = {
                     "name": label,
@@ -383,6 +601,13 @@ async def main(out):
                     "errors": len(errors),
                     "error_examples": errors[:5],
                     **percentiles(timings),
+                    "profiles": summarize_profiles(profiles),
+                    "metric_snapshots": {
+                        "before": before,
+                        "after": await snapshot_metrics(f"{len(result.get('load', []))}-after"),
+                    },
+                    "api_target_ms": 300,
+                    "availability_target_ms": 150 if label.startswith("browse") else None,
                 }
                 result.setdefault("load", []).append(row)
                 print(json.dumps(row), flush=True)
@@ -394,18 +619,28 @@ async def main(out):
             )
             for population in (100, 200):
                 timings, errors = [], []
+                profiles = defaultdict(list)
+                before = await snapshot_metrics(f"{len(result.get('load', []))}-before")
 
                 async def paced_user(index):
+                    transport = (
+                        user_clients[index]
+                        if driver == "users"
+                        else aio_driver if driver == "aiohttp" else http
+                    )
                     await asyncio.sleep(index / population)
                     for _ in range(10):
                         start = time.perf_counter()
                         try:
-                            response = await http.get(
-                                f"http://127.0.0.1:{api_ports[index % 2]}/api/v1/cycles/{cid100}/rooms",
+                            response = await transport.get(
+                                f"http://127.0.0.1:{api_ports[index % len(api_ports)]}/api/v1/cycles/{cid100}/rooms",
                                 headers={"Authorization": f"Bearer {tokens[0]}"},
                             )
                             if response.status_code != 200:
                                 errors.append(response.status_code)
+                            capture_profile(
+                                response, (time.perf_counter() - start) * 1000, profiles
+                            )
                         except Exception as exc:
                             errors.append(type(exc).__name__)
                         timings.append((time.perf_counter() - start) * 1000)
@@ -421,6 +656,11 @@ async def main(out):
                     "seconds": time.perf_counter() - started,
                     "errors": len(errors),
                     **percentiles(timings),
+                    "profiles": summarize_profiles(profiles),
+                    "metric_snapshots": {
+                        "before": before,
+                        "after": await snapshot_metrics(f"{len(result.get('load', []))}-after"),
+                    },
                 }
                 result.setdefault("load", []).append(row)
                 print(json.dumps(row), flush=True)
@@ -448,6 +688,17 @@ async def main(out):
                     concurrency,
                 )
 
+            if distinct_accepts:
+                _, distinct_aids = await hold_cycle("C200DISTINCT", group_count=100)
+                await batch(
+                    "accept_200_distinct_members",
+                    [
+                        ("POST", f"/allotments/{distinct_aids[i // 2]}/accept", i)
+                        for i in range(200)
+                    ],
+                    200,
+                )
+
             result["invariants_after_load"] = await run_invariant_check(db)
             result["confirmed_after_load"] = await db.allotments.count_documents(
                 {"status": "CONFIRMED"}
@@ -471,6 +722,12 @@ async def main(out):
             for collection, query in [
                 ("users", {"_id": users[0]["_id"]}),
                 ("room_inventory", {"cycle_id": cid100, "status": "CONFIRMED"}),
+                ("rooms", {"_id": {"$in": [r["_id"] for r in scale_rooms]}}),
+                ("cycles", {"_id": ObjectId(scale_cid)}),
+                ("hostels", {"_id": ObjectId(base_hostel)}),
+                ("credit_accounts", {"user_id": str(users[0]["_id"])}),
+                ("applications", {"cycle_id": cid100}),
+                ("memberships", {"cycle_id": cid100, "user_id": str(users[0]["_id"])}),
                 (
                     "allotments",
                     {
@@ -495,6 +752,115 @@ async def main(out):
                     "collection_scan": '"COLLSCAN"'
                     in json.dumps(explain["queryPlanner"], default=str),
                 }
+
+            if allocation_runs:
+                from app.repositories.catalogue import room_availability_pipeline
+
+                plan = await db.command(
+                    "explain",
+                    {
+                        "aggregate": "room_inventory",
+                        "pipeline": room_availability_pipeline(scale_cid, {}),
+                        "cursor": {},
+                    },
+                    verbosity="executionStats",
+                )
+                indexes = set()
+
+                def collect_indexes(value):
+                    if isinstance(value, dict):
+                        for name, item in value.items():
+                            if name == "indexName":
+                                indexes.add(item)
+                            elif name == "indexesUsed":
+                                indexes.update(item)
+                            collect_indexes(item)
+                    elif isinstance(value, list):
+                        for item in value:
+                            collect_indexes(item)
+
+                collect_indexes(plan)
+                result["availability_query_plan"] = {
+                    "collection_scan": '"COLLSCAN"' in json.dumps(plan, default=str),
+                    "indexes_used": sorted(indexes),
+                }
+                admin_id = ObjectId()
+                await db.users.insert_one(
+                    {
+                        "_id": admin_id,
+                        "email": "allocation-admin@synthetic.invalid",
+                        "role": "SUPER_ADMIN",
+                        "status": "ACTIVE",
+                        "token_version": 0,
+                    }
+                )
+                admin_token = create_access_token(str(admin_id), "SUPER_ADMIN", 0)
+                durations, profiles = [], defaultdict(list)
+                for index in range(allocation_runs):
+                    allocation_cid = await seed_allocation_case(db, users, now, index)
+                    start = time.perf_counter()
+                    response = await http.post(
+                        f"http://127.0.0.1:{api_ports[0]}/api/v1/admin/cycles/{allocation_cid}/allocate",
+                        headers={"Authorization": f"Bearer {admin_token}"},
+                    )
+                    elapsed = (time.perf_counter() - start) * 1000
+                    response.raise_for_status()
+                    durations.append(elapsed)
+                    capture_profile(response, elapsed, profiles)
+                    assert (
+                        await db.allotments.count_documents(
+                            {"cycle_id": allocation_cid, "status": "HELD"}
+                        )
+                        == 1000
+                    )
+                    assert (
+                        await db.allocation_runs.count_documents(
+                            {"cycle_id": allocation_cid, "type": "MAIN"}
+                        )
+                        == 1
+                    )
+                result["allocation_api_1000_applications"] = {
+                    "samples": allocation_runs,
+                    "applications": 1000,
+                    "rooms": 1500,
+                    "errors": 0,
+                    "target_ms": 5000,
+                    **percentiles(durations),
+                    "profiles": summarize_profiles(profiles),
+                }
+                print(
+                    json.dumps(
+                        {
+                            "name": "allocation_api_1000_applications",
+                            **result["allocation_api_1000_applications"],
+                        }
+                    ),
+                    flush=True,
+                )
+                result["allocation_api_1000_applications"]["target_met"] = (
+                    result["allocation_api_1000_applications"]["p95_ms"] < 5000
+                )
+                result["invariants_after_allocation"] = await run_invariant_check(db)
+
+            for row in result["load"]:
+                row["api_target_met"] = row["errors"] == 0 and row["p95_ms"] < 300
+                row["availability_target_met"] = (
+                    row["errors"] == 0 and row["p95_ms"] < 150
+                    if row["name"].startswith("browse")
+                    else None
+                )
+            result["all_api_latency_targets_met"] = all(
+                row["api_target_met"] for row in result["load"]
+            )
+            result["all_availability_latency_targets_met"] = all(
+                row["availability_target_met"]
+                for row in result["load"]
+                if row["name"].startswith("browse")
+            )
+            if load_only:
+                result["completed"] = True
+                (out / "results.json").write_text(json.dumps(result, indent=2) + "\n")
+                return
 
             # Actual primary step-down; sample readiness across election.
             hello = await client.admin.command("hello")
@@ -651,5 +1017,32 @@ async def main(out):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", default="evaluation/system")
+    parser.add_argument(
+        "--load-only",
+        action="store_true",
+        help="Run unchanged load cases and allocation, skipping recovery/backup drills",
+    )
+    parser.add_argument("--api-instances", type=int, choices=range(2, 9), default=2)
+    parser.add_argument(
+        "--distinct-accepts",
+        action="store_true",
+        help="Add a separate 200-distinct-member acceptance case; retain both original acceptance cases",
+    )
+    parser.add_argument("--allocation-runs", type=int, choices=range(0, 11), default=3)
+    parser.add_argument(
+        "--driver",
+        choices=("users", "shared", "aiohttp"),
+        default="users",
+        help="HTTPX per-user, original HTTPX shared pool, or optional aiohttp cross-check; request counts/concurrency stay unchanged",
+    )
     args = parser.parse_args()
-    asyncio.run(main(args.out))
+    asyncio.run(
+        main(
+            args.out,
+            args.load_only,
+            args.api_instances,
+            args.allocation_runs,
+            args.driver,
+            args.distinct_accepts,
+        )
+    )

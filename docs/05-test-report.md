@@ -88,3 +88,63 @@ Verification used Python 3.12 and disposable MongoDB 8.0.21, without real SMTP o
 - All eight changed Python files pass Ruff and Black; `git diff --check` passes. Frontend and simulator sources were unchanged and were not rerun for this phase.
 
 The Python 3.11/MongoDB 7 CI environment, real SMTP delivery, Docker HA behavior, and the earlier burst latency failures remain outside this verification.
+
+## Phase 3 performance verification — 22 November 2026
+
+**The unrestricted latency requirements are still not fully met.** The implementation now includes request-local profiling, query/response optimizations, allocation batching, configurable pools, and repeatable driver/topology comparisons. Existing measurements and failures are retained.
+
+### Changes and measurement boundaries
+
+- Pure-ASGI middleware measures complete responses and exposes bounded route-template metrics, response byte counts, and operation counts. Optional timing headers report MongoDB command/checkout time, callback retry counts, catalogue sort/encoding/compression, enrichment, and allocation phases. Header `server` time stops at response start; Prometheus server time includes the complete response. Durations can overlap and must not be added as independent components.
+- Catalogue reads use an indexed projected aggregation. Identical overlapping reads share query/sort/JSON/gzip work after each caller's authentication and scope checks. Work is discarded on completion, with no TTL result cache. Overlapping requests share their read view; later non-overlapping requests fetch current state. The full 1,500-room response is preserved.
+- Identical overlapping accepts for the same allotment/user share an authoritative transaction. Completed replays recheck state, and each member retains independent consent. Display enrichment uses one projected indexed-lookup aggregation. Acceptance reads expiry at transaction execution time. CAS, majority writes, and transactional confirmation remain in place.
+- Round-1 allocation batches membership reads, allotment inserts, and application updates in the existing transaction while retaining individual room CAS. A failed bulk update rolls the whole allocation back, as verified by an injected-failure test.
+
+The first instrumented complete allocation took **5,451.6 ms** for 1,000 submitted applications against 1,500 rooms and issued **4,020 database commands** (one sample). After batching, the eight-API run's complete endpoint p95 was **1,872.3 ms** across three fresh seeded runs, issuing **1,023 commands** per allocation. This includes authentication, snapshot loading, computation, commit, and HTTP response; seed setup is outside timing. Three samples are limited evidence rather than a stable capacity estimate. Pure allocator timings remain separately recorded.
+
+### Eight-API independent-driver capacity check
+
+The host reports 20 logical CPUs, Linux x86_64, Python 3.12.3, and MongoDB 8.0.21. This check used eight single-process native Uvicorn APIs, three native MongoDB nodes, `MONGO_MIN_POOL_SIZE=8`, `MONGO_MAX_CONNECTING=8`, pool maximum 100, and a 5-second checkout timeout. The independent aiohttp 3.14.5 driver preserves the original request counts, endpoints, and 100/200 concurrency. A separate additional case tests 200 distinct member accepts (100 two-member rooms). The original 200-request case still sends 100 distinct member accepts twice (50 rooms).
+
+[Raw eight-API results](../evaluation/phase3-capacity/results.json), [four-API cross-check](../evaluation/phase3-final/results.json), [two-API per-user run](../evaluation/phase3-users/results.json), and [two-API coalescing/pool experiment](../evaluation/phase3-tuned/results.json) retain the different configurations. Topology and driver differences prevent attributing all latency changes to application code. The eight-API check ran separately from the regression suite; earlier exploratory runs shared the host with some checks.
+
+| Case | Users / in flight | Requests | p95 ms | Target ms | Errors | Status |
+|---|---:|---:|---:|---:|---:|---|
+| browse_project_scale_cold | 100 | 600 | 164.1 | 150 | 0 | Not met |
+| browse_user_paced | 100 | 1000 | 15.6 | 150 | 0 | Pass |
+| browse_user_paced | 200 | 2000 | 16.5 | 150 | 0 | Pass |
+| browse_project_scale_warm | 100 | 2000 | 83.7 | 150 | 0 | Pass |
+| browse_project_scale_warm | 200 | 2000 | 112.3 | 150 | 0 | Pass |
+| browse_5000_students_1500_rooms | 100 | 400 | 186.1 | 150 | 0 | Not met |
+| accept_group_holds | 100 | 100 | 173.4 | 300 | 0 | Pass |
+| accept_group_holds | 200 | 200 | 312.7 | 300 | 0 | Not met |
+| accept_200_distinct_members | 200 | 200 | 292.5 | 300 | 0 | Pass |
+
+All 8,500 load requests in the eight-API check returned successfully. All **200 expected room allotments** confirmed; full 1,500-room responses and post-load/post-allocation invariant scans passed. The availability aggregation explain found no collection scan and reported the existing `_id_`, `inv_cycle_hostel_floor_status`, and `inv_cycle_room_unique` indexes. Selected find-query explains were expanded beyond the former three paths; these checks do not establish that every possible query is indexed.
+
+The 236,001-byte scale response used about 12 KB on the wire with gzip. Availability status is read from inventory; no room-list truncation or pagination was used to achieve this reduction.
+
+### Original shared-driver comparison remains a failure
+
+[Fresh pre-change baseline](../evaluation/phase3-baseline/results.json) and [post-change original-driver run](../evaluation/phase3-legacy-final/results.json) both retain two APIs and the shared HTTPX pool. The latter uses the explicit pool warmup settings above and ran alongside regression tests, so it is an exploratory comparison. Its cold browse result is worse than the initial run and remains visible. The baseline scale case had one transport `ReadError`; it is not counted as a pass.
+
+| Case | Users / in flight | Baseline p95 ms | Post-change p95 ms | Errors baseline / after |
+|---|---:|---:|---:|---:|
+| browse_project_scale_cold | 100 | 423.5 | 2591.0 | 0 / 0 |
+| browse_user_paced | 100 | 30.6 | 18.3 | 0 / 0 |
+| browse_user_paced | 200 | 65.8 | 26.6 | 0 / 0 |
+| browse_project_scale_warm | 100 | 856.4 | 725.6 | 0 / 0 |
+| browse_project_scale_warm | 200 | 3358.5 | 1242.5 | 0 / 0 |
+| browse_5000_students_1500_rooms | 100 | 3401.1 | 2534.9 | 1 / 0 |
+| accept_group_holds | 100 | 848.9 | 1092.8 | 0 / 0 |
+| accept_group_holds | 200 | 1817.8 | 1101.2 | 0 / 0 |
+
+Profiling shows substantial time outside ASGI in the shared-driver tests: for example the post-change 100-way acceptance case has about **36.4 ms** server p95 but **1,092.8 ms** client p95. The remainder includes load-client connection management/work, transport, server scheduling before ASGI, and response-body handling. The independent-driver cross-check indicates load-generator contention, but does not prove that every slow request has the same cause. These shared-driver failures are retained and are not replaced by paced or independent-driver results. The [initial exploratory profile](../evaluation/phase3-profile/results.json) preceded the separation of retry counters from duration components; its mixed retry distribution is not used for conclusions.
+
+### Reproduction and remaining limits
+
+Install `backend/requirements-evaluation.txt`, then run `make evaluate-performance`. Direct CLI flags select `--driver shared|users|aiohttp`, `--api-instances 2..8`, `--allocation-runs`, `--distinct-accepts`, and `--load-only`. Defaults use two APIs and persistent per-user HTTPX clients; pass `--driver shared` explicitly for the historical driver. Every run creates disposable synthetic data and loopback processes and cleans them up. Generated `.prom` snapshots and process logs stay local; committed JSON retains case summaries and their filenames.
+
+Final backend regression: **233 tests passed**. The 14 phase 3 cases cover full streamed-response timing, request-local timing isolation, retry accounting, metric privacy, in-flight sharing/cancellation/retry, live catalogue/filter/order behavior, allocation and confirmation bulk rollback, expiry rechecks, identical-accept sharing followed by fresh replay checks, and gzip/identity equivalence. All 16 changed Python files pass Ruff and Black; `git diff --check` passes. Frontend and simulator sources were unchanged and were not rerun.
+
+Remaining failures include the strict 150 ms cold/scale availability limit and the 300 ms original 200-request acceptance limit in the eight-API check, plus multiple failures under the original shared driver. Eight native APIs on this host are not evidence that the existing two-API Docker/Nginx topology meets these targets. Production hardware, distributed-network behavior, Docker runtime, and sustained-load capacity remain unverified. Phase 3 provides measured improvements and the tools to investigate further; it does not close every latency requirement.

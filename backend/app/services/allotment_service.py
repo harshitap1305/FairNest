@@ -10,21 +10,39 @@ from pymongo.errors import DuplicateKeyError
 from app.allocator.core import AppIn, Choice, Policy, RoomIn, assign_in_order
 from app.core import clock as _clock
 from app.core.errors import ConflictError, NotFoundError
-from app.db.transactions import transactional
+from app.core.performance import section
+from app.core.singleflight import singleflight
+from app.db.transactions import tracked_transaction, transactional
 from app.fairness.engine import delta_for_outcome, get_policy
 from app.repositories import catalogue as cat_repo
 from app.repositories import core_repos as repo
-from app.repositories import users as user_repo
 
 
 async def serialize_allotment(db, doc: dict | None) -> dict | None:
+    with section("allotment_enrichment"):
+        return await _serialize_allotment(db, doc)
+
+
+async def _serialize_allotment(db, doc: dict | None) -> dict | None:
     """Serialize allotment with room, floor, hostel, and member names/rolls (no payment fields)."""
     if not doc:
         return None
     res = {**doc, "_id": str(doc["_id"]), "id": str(doc["_id"])}
 
-    room = await cat_repo.get_room(db, doc["room_id"]) if doc.get("room_id") else None
-    hostel = await cat_repo.get_hostel(db, room["hostel_id"]) if room else None
+    async def metadata():
+        data = await cat_repo.allotment_metadata(
+            db, doc.get("room_id"), [m["user_id"] for m in doc.get("members", [])]
+        )
+        return data.get("room"), data.get("hostel"), {str(u["_id"]): u for u in data["users"]}
+
+    key = (
+        "allotment_metadata",
+        id(db.client),
+        db.name,
+        doc.get("room_id"),
+        tuple(sorted(m["user_id"] for m in doc.get("members", []))),
+    )
+    room, hostel, member_users = await singleflight(key, metadata)
     if room:
         res["room"] = {
             "_id": str(room["_id"]),
@@ -40,17 +58,13 @@ async def serialize_allotment(db, doc: dict | None) -> dict | None:
 
     enriched_members = []
     for m in doc.get("members", []):
-        u = (
-            await user_repo.find_user_by_id(db, m["user_id"])
-            if ObjectId.is_valid(m["user_id"])
-            else None
-        )
+        u = member_users.get(m["user_id"], {})
         enriched_members.append(
             {
                 **m,
-                "name": u.get("name", "") if u else "",
-                "roll_no": u.get("roll_no", "") if u else "",
-                "email": u.get("email", "") if u else "",
+                "name": u.get("name", ""),
+                "roll_no": u.get("roll_no", ""),
+                "email": u.get("email", ""),
             }
         )
     res["members"] = enriched_members
@@ -61,21 +75,24 @@ async def serialize_allotment(db, doc: dict | None) -> dict | None:
 
 
 async def accept_allotment(db, client, allotment_id: str, user_id: str) -> dict:
+    # Concurrent identical accepts share one authoritative transaction. Every
+    # subsequent completed request still rechecks current booking/cycle state.
+    with section("accept_wait"):
+        return await singleflight(
+            ("accept", id(client), db.name, allotment_id, user_id),
+            lambda: _accept_allotment(db, client, allotment_id, user_id),
+        )
+
+
+async def _accept_allotment(db, client, allotment_id: str, user_id: str) -> dict:
     """
     Member accepts their allotment. No payment.
     When ALL members have accepted → CONFIRMED.
     Idempotent if this member already accepted while HELD/CONFIRMED.
     """
-    now = _clock.now()
 
     async def _do(session):
-        held = await repo.get_allotment(db, allotment_id)
-        if not held:
-            raise NotFoundError("Allotment not found")
-        # Finalization writes every remaining HELD document transactionally,
-        # so it conflicts with this member update directly. A shared cycle
-        # write would unnecessarily serialize unrelated rooms.
-        await touch_active_cycle(db, held["cycle_id"], session, serialize=False)
+        now = _clock.now()
         doc = await repo.accept_member(db, allotment_id, user_id, now, session=session)
         if doc is None:
             existing = await db["allotments"].find_one(
@@ -87,6 +104,7 @@ async def accept_allotment(db, client, allotment_id: str, user_id: str) -> dict:
             caller_m = member_map.get(user_id)
             if not caller_m:
                 raise NotFoundError("Allotment not found")
+            await touch_active_cycle(db, existing["cycle_id"], session, serialize=False)
             if caller_m.get("accept_status") == "ACCEPTED":
                 if existing["status"] == "CONFIRMED":
                     return existing
@@ -101,6 +119,9 @@ async def accept_allotment(db, client, allotment_id: str, user_id: str) -> dict:
                 code="HOLD_EXPIRED",
             )
 
+        # Finalization and member acceptance conflict on the same held document.
+        # Checking the cycle after the member CAS is safe: failure aborts the transaction.
+        await touch_active_cycle(db, doc["cycle_id"], session, serialize=False)
         all_accepted = all(m["accept_status"] == "ACCEPTED" for m in doc["members"])
         if all_accepted:
             confirmed = await cat_repo.confirm_room(
@@ -122,23 +143,26 @@ async def accept_allotment(db, client, allotment_id: str, user_id: str) -> dict:
                 {"$set": {"status": "CONFIRMED", "updated_at": now}},
                 session=session,
             )
-            for m in doc["members"]:
-                await repo.create_notification(
-                    db,
+            await db["notifications"].insert_many(
+                [
                     {
+                        "_id": ObjectId(),
                         "user_id": m["user_id"],
                         "type": "ALLOTMENT_CONFIRMED",
                         "title": "Room Allotment Confirmed",
                         "body": "All group members accepted. Your room booking is confirmed.",
                         "read": False,
-                    },
-                    session=session,
-                )
+                        "created_at": now,
+                    }
+                    for m in doc["members"]
+                ],
+                session=session,
+            )
             return await db["allotments"].find_one({"_id": ObjectId(allotment_id)}, session=session)
         return doc
 
     async with client.start_session() as session:
-        result = await session.with_transaction(_do)
+        result = await tracked_transaction(session, _do)
     return result
 
 
@@ -237,7 +261,7 @@ async def decline_allotment(db, client, allotment_id: str, user_id: str) -> dict
         return await db["allotments"].find_one({"_id": ObjectId(allotment_id)}, session=session)
 
     async with client.start_session() as session:
-        updated = await session.with_transaction(_do)
+        updated = await tracked_transaction(session, _do)
 
     await run_cascade(db, client, updated["cycle_id"])
     return updated
@@ -335,7 +359,7 @@ async def cancel_allotment(db, client, allotment_id: str, user_id: str) -> dict:
         return await db["allotments"].find_one({"_id": ObjectId(allotment_id)}, session=session)
 
     async with client.start_session() as session:
-        updated = await session.with_transaction(_do)
+        updated = await tracked_transaction(session, _do)
 
     await run_cascade(db, client, updated["cycle_id"])
     return updated
@@ -458,7 +482,7 @@ async def revoke_allotment(
         return await db["allotments"].find_one({"_id": ObjectId(allotment_id)}, session=session)
 
     async with client.start_session() as session:
-        updated = await session.with_transaction(_do)
+        updated = await tracked_transaction(session, _do)
 
     await run_cascade(db, client, updated["cycle_id"])
     return updated
@@ -654,7 +678,7 @@ async def manual_assign(
         return await db["allotments"].find_one({"_id": allotment_id}, session=session)
 
     async with client.start_session() as session:
-        return await session.with_transaction(_do)
+        return await tracked_transaction(session, _do)
 
 
 # ─────────────────────────── cascade ─────────────────────────────────────────
@@ -902,7 +926,7 @@ async def run_cascade(db, client, cycle_id: str, actor_id: str = "system") -> di
                 await db["notifications"].insert_many(notif_docs, session=session)
 
     async with client.start_session() as session:
-        await session.with_transaction(_commit)
+        await tracked_transaction(session, _commit)
 
     remaining_waitlisted = await db["applications"].count_documents(
         {"cycle_id": cycle_id, "status": "WAITLISTED"}
@@ -1030,7 +1054,7 @@ async def settle_cycle(db, client, cycle_id: str) -> dict:
 
             async with client.start_session() as session:
                 try:
-                    applied = await session.with_transaction(_settle_one)
+                    applied = await tracked_transaction(session, _settle_one)
                     if applied:
                         settled_count += 1
                 except DuplicateKeyError:

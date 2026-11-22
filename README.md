@@ -36,7 +36,16 @@ make evaluate-sim
 make evaluate-system
 ```
 
-The simulator runs 46 S1–S8 cases with 30 seeds each and writes CSV, JSON, and SVG figures to `evaluation/simulation`. The system drill requires local `mongod`, `mongodump`, and `mongorestore`. It creates three disposable loopback MongoDB nodes, two Uvicorn processes, and synthetic data; it tests load, elections, process restarts, and restoration, then cleans up its temporary servers and data directories. Ports 27220–27222 and 28220–28221 must be free. It does not use the application database configured in `.env`.
+The simulator runs 46 S1–S8 cases with 30 seeds each and writes CSV, JSON, and SVG figures to `evaluation/simulation`. The system drill requires local `mongod`, `mongodump`, and `mongorestore`. It creates three disposable loopback MongoDB nodes, two Uvicorn processes, and synthetic data; it tests load, elections, process restarts, and restoration, then cleans up its temporary servers and data directories. The default two-API drill needs ports 27220–27222 and 28220–28221 free. `--api-instances` supports up to eight separate API processes on ports 28220–28227. It does not use the application database configured in `.env`.
+
+For the phase 3 performance cross-check:
+
+```sh
+pip install -r backend/requirements-evaluation.txt
+make evaluate-performance
+```
+
+This runs the original request counts at 100/200 concurrency plus a separate 200-distinct-member acceptance case, using eight native APIs and an independent aiohttp driver. `--driver users` uses a persistent HTTPX client per virtual user; `--driver shared` retains the original shared HTTPX pool. Driver and API count are recorded in each result and must be considered when comparing runs. The performance target remains partly unmet; [phase 3 evidence](docs/05-test-report.md#phase-3-performance-verification--22-november-2026) records the remaining failures. Prometheus snapshots and process logs are generated beside each results file and excluded from Git.
 
 Results and limitations:
 

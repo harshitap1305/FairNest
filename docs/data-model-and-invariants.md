@@ -176,3 +176,9 @@ Release opening snapshots room descriptors inside its transaction. It increments
 Hold reminders commit the marker and recipient notifications in one transaction. `notifications_hold_reminder_unique` covers `(allotment_id, user_id, reminder_generation)` only for reminder documents with a generation; legacy notifications are excluded. Manual extension advances the allotment generation. Startup creates this index without rewriting existing records.
 
 Outbox claims include a random `lease_id`; completion/retry updates require matching ownership and SENDING status. Interrupted leases become claimable after `lease_until`. The outbox has status/retry, status/lease, and expiry indexes. Cleanup clears expired payloads even when SMTP is disabled. Worker/job health and aggregate outbox counts are stored in `job_locks` without a TTL expiry.
+
+### In-flight sharing and allocation batching
+
+Availability and display-enrichment work is shared only while running. Keys include the database client and name plus the complete cycle/filter or room/member identity. Authentication and scope checks precede catalogue sharing. Completed results are discarded, so non-overlapping reads after a mutation fetch current data; overlapping requests can share a read view. This is a presentation optimization, while inventory transitions remain transactional and guarded by CAS.
+
+Identical overlapping member accepts share one authoritative transaction, keyed additionally by user ID. A later request rechecks persisted state. Allocation batches memberships, allotment inserts, and application updates inside the original transaction; each room hold retains its CAS. No new schema migration or index is required for these phase 3 queries. The measured catalogue aggregation uses existing inventory and room indexes.

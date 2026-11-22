@@ -10,6 +10,7 @@ from dataclasses import asdict
 from datetime import timedelta
 
 from bson import ObjectId
+from pymongo import UpdateOne
 
 from app.allocator.core import (
     AppIn,
@@ -21,6 +22,8 @@ from app.allocator.core import (
 )
 from app.core import clock as _clock
 from app.core.errors import ConflictError, NotFoundError
+from app.core.performance import section
+from app.db.transactions import tracked_transaction
 from app.fairness.engine import get_policy, group_weight
 from app.repositories import catalogue as cat_repo
 from app.repositories import core_repos as repo
@@ -244,7 +247,8 @@ async def run_allocation(db, client, cycle_id: str, actor_id: str) -> dict:
         )
 
     try:
-        apps, rooms, free_room_ids = await _load_snapshot(db, cycle)
+        with section("allocation_snapshot"):
+            apps, rooms, free_room_ids = await _load_snapshot(db, cycle)
         seed_hex = cycle.get("seed_secret")
         if not seed_hex:
             raise ConflictError(
@@ -259,8 +263,9 @@ async def run_allocation(db, client, cycle_id: str, actor_id: str) -> dict:
             _ = order_u
 
         input_hash = _compute_input_hash(apps, free_room_ids, seed, rooms, policy)
-        result = allocate(apps, rooms, free_room_ids, seed, policy)
-        output_hash = _compute_output_hash(result)
+        with section("allocation_compute"):
+            result = allocate(apps, rooms, free_room_ids, seed, policy)
+            output_hash = _compute_output_hash(result)
 
         app_weights = {a.id: a.weight for a in apps}
         now = _clock.now()
@@ -285,6 +290,20 @@ async def run_allocation(db, client, cycle_id: str, actor_id: str) -> dict:
                     code="ALLOCATION_ALREADY_RUN",
                 )
             notif_docs: list[dict] = []
+            allotment_docs = []
+            app_updates = []
+            members_by_group = {}
+            group_ids = [
+                app_docs_map[a.app_id]["group_id"]
+                for a in result.allotments
+                if a.app_id in app_docs_map
+            ]
+            async for member in (
+                db["memberships"]
+                .find({"group_id": {"$in": group_ids}, "status": "ACCEPTED"}, session=session)
+                .batch_size(4000)
+            ):
+                members_by_group.setdefault(member["group_id"], []).append(member)
 
             for a_out in result.allotments:
                 allotment_id = ObjectId()
@@ -292,14 +311,7 @@ async def run_allocation(db, client, cycle_id: str, actor_id: str) -> dict:
                 if not app_doc:
                     continue
                 group_size = int(app_doc.get("group_size", 1))
-                members_raw = (
-                    await db["memberships"]
-                    .find(
-                        {"group_id": app_doc["group_id"], "status": "ACCEPTED"},
-                        session=session,
-                    )
-                    .to_list(length=10)
-                )
+                members_raw = members_by_group.get(app_doc["group_id"], [])
                 allotment_members = [
                     {
                         "user_id": m["user_id"],
@@ -316,7 +328,7 @@ async def run_allocation(db, client, cycle_id: str, actor_id: str) -> dict:
                 if not held:
                     raise ConflictError("Inventory changed during allocation", code="ROOM_TAKEN")
 
-                await db["allotments"].insert_one(
+                allotment_docs.append(
                     {
                         "_id": allotment_id,
                         "cycle_id": cycle_id,
@@ -337,22 +349,22 @@ async def run_allocation(db, client, cycle_id: str, actor_id: str) -> dict:
                         "created_at": now,
                         "updated_at": now,
                     },
-                    session=session,
                 )
 
                 w = app_weights.get(a_out.app_id, 1.0)
                 order_key = math.log(_hmac_uniform(seed, a_out.app_id)) / max(w, 1e-9)
-                await db["applications"].update_one(
-                    {"_id": ObjectId(a_out.app_id)},
-                    {
-                        "$set": {
-                            "status": "ALLOTTED",
-                            "order_index": a_out.order_index,
-                            "order_key": order_key,
-                            "updated_at": now,
-                        }
-                    },
-                    session=session,
+                app_updates.append(
+                    UpdateOne(
+                        {"_id": ObjectId(a_out.app_id)},
+                        {
+                            "$set": {
+                                "status": "ALLOTTED",
+                                "order_index": a_out.order_index,
+                                "order_key": order_key,
+                                "updated_at": now,
+                            }
+                        },
+                    )
                 )
 
                 room_info = rooms.get(a_out.room_id)
@@ -373,17 +385,18 @@ async def run_allocation(db, client, cycle_id: str, actor_id: str) -> dict:
             for w_out in result.waitlisted:
                 w = app_weights.get(w_out.app_id, 1.0)
                 order_key = math.log(_hmac_uniform(seed, w_out.app_id)) / max(w, 1e-9)
-                await db["applications"].update_one(
-                    {"_id": ObjectId(w_out.app_id)},
-                    {
-                        "$set": {
-                            "status": "WAITLISTED",
-                            "order_index": w_out.order_index,
-                            "order_key": order_key,
-                            "updated_at": now,
-                        }
-                    },
-                    session=session,
+                app_updates.append(
+                    UpdateOne(
+                        {"_id": ObjectId(w_out.app_id)},
+                        {
+                            "$set": {
+                                "status": "WAITLISTED",
+                                "order_index": w_out.order_index,
+                                "order_key": order_key,
+                                "updated_at": now,
+                            }
+                        },
+                    )
                 )
                 app_doc = app_docs_map.get(w_out.app_id)
                 if app_doc:
@@ -400,6 +413,10 @@ async def run_allocation(db, client, cycle_id: str, actor_id: str) -> dict:
                             }
                         )
 
+            if allotment_docs:
+                await db["allotments"].insert_many(allotment_docs, session=session)
+            if app_updates:
+                await db["applications"].bulk_write(app_updates, session=session)
             if notif_docs:
                 await db["notifications"].insert_many(notif_docs, session=session)
 
@@ -473,7 +490,7 @@ async def run_allocation(db, client, cycle_id: str, actor_id: str) -> dict:
             )
 
         async with client.start_session() as session:
-            await session.with_transaction(_commit)
+            await tracked_transaction(session, _commit)
 
         return {
             "run_id": str(run_id),

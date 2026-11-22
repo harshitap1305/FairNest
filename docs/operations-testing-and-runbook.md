@@ -176,3 +176,13 @@ cd frontend && npm run build
 ---
 
 **Related:** [System Architecture](architecture.md) · [Data Model & Invariants](data-model-and-invariants.md) · [Simulator & Fairness Analysis](simulator-and-fairness-analysis.md)
+
+## Performance diagnostics and reproduction
+
+`MONGO_MAX_POOL_SIZE` (100), `MONGO_MIN_POOL_SIZE` (0), `MONGO_MAX_CONNECTING` (2), and `MONGO_WAIT_QUEUE_TIMEOUT_MS` (5000) configure each driver's server pool. These explicit settings take precedence over equivalent URI options. Phase 3 capacity runs override the minimum and simultaneous connection creation limits to 8 on the recorded 20-logical-CPU native host; application defaults remain conservative.
+
+`PERFORMANCE_DIAGNOSTICS=false` keeps timing headers off by default. Enable it for a controlled measurement to receive `Server-Timing`, `X-DB-Commands`, and `X-Transaction-Retries`. Component times overlap: transaction and shared-work waits include database work. `server` in the header ends at response start, while the Prometheus server histogram measures the complete response. The load report's `outside_app` remainder includes connection setup, load-client work, transport, server scheduling before ASGI, and response-body handling; it is not a direct queue measurement. Operation counters are separate from duration samples. Shared work's database time is attributed to its initiating request.
+
+`/api/v1/metrics` also exports per-route component histograms, response byte totals, and operation counters, using route templates rather than raw URLs. The 150 ms bucket supports the availability threshold. Scrape each API process separately. Generated per-case `.prom` snapshots retain the before/after counters for investigation; JSON summaries are committed.
+
+Install `backend/requirements-evaluation.txt` for the optional independent driver. Use `make evaluate-performance` for the measured eight-process profile, or invoke `backend/scripts/evaluate_system.py` with `--driver shared|users|aiohttp`, `--api-instances 2..8`, `--allocation-runs 0..10`, `--distinct-accepts`, and `--load-only`. The drill creates only synthetic databases and loopback servers, and removes its temporary data/processes on exit. The default driver is now `users`; explicitly pass `--driver shared` to reproduce the original load-client topology. Eight-process native measurements do not validate the two-API HA Compose topology or Nginx routing.
