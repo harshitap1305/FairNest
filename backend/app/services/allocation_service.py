@@ -6,6 +6,7 @@ import hashlib
 import json
 import math
 import os
+from dataclasses import asdict
 from datetime import timedelta
 
 from bson import ObjectId
@@ -41,7 +42,9 @@ def _build_policy(cycle_policy: dict) -> Policy:
     )
 
 
-def _compute_input_hash(apps: list[AppIn], free_rooms: set[str], seed: bytes) -> str:
+def _compute_input_hash(
+    apps: list[AppIn], free_rooms: set[str], seed: bytes, rooms=None, policy=None
+) -> str:
     data = {
         "apps": sorted(
             [
@@ -67,6 +70,14 @@ def _compute_input_hash(apps: list[AppIn], free_rooms: set[str], seed: bytes) ->
         ),
         "free_rooms": sorted(list(free_rooms)),
         "seed": seed.hex(),
+        **(
+            {
+                "rooms": {rid: asdict(room) for rid, room in sorted(rooms.items())},
+                "policy": asdict(policy),
+            }
+            if rooms is not None
+            else {}
+        ),
     }
     return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
 
@@ -106,10 +117,25 @@ async def _load_snapshot(
     gw_policy = p.get("group_weight_policy", "MEAN")
 
     if for_verification:
-        apps_raw = await db["applications"].find({
-            "cycle_id": cycle_id,
-            "status": {"$in": ["SUBMITTED", "ALLOTTED", "WAITLISTED", "CONFIRMED", "FORFEITED", "UNALLOTTED"]},
-        }).to_list(length=5000)
+        apps_raw = (
+            await db["applications"]
+            .find(
+                {
+                    "cycle_id": cycle_id,
+                    "status": {
+                        "$in": [
+                            "SUBMITTED",
+                            "ALLOTTED",
+                            "WAITLISTED",
+                            "CONFIRMED",
+                            "FORFEITED",
+                            "UNALLOTTED",
+                        ]
+                    },
+                }
+            )
+            .to_list(length=5000)
+        )
         if snapshot_room_ids is not None:
             room_set = set(snapshot_room_ids)
             inventory = await cat_repo.list_inventory(db, cycle_id)
@@ -124,9 +150,7 @@ async def _load_snapshot(
     # Batch load all cycle room documents
     all_cycle_inv = await cat_repo.list_inventory(db, cycle_id)
     room_obj_ids = [
-        ObjectId(inv["room_id"])
-        for inv in all_cycle_inv
-        if ObjectId.is_valid(inv["room_id"])
+        ObjectId(inv["room_id"]) for inv in all_cycle_inv if ObjectId.is_valid(inv["room_id"])
     ]
     room_map: dict[str, dict] = {}
     if room_obj_ids:
@@ -167,15 +191,17 @@ async def _load_snapshot(
             for ch in a.get("ranked_choices", [])
         ]
 
-        apps.append(AppIn(
-            id=str(a["_id"]),
-            tier=int(a.get("tier", 1)),
-            group_size=int(a.get("group_size", 1)),
-            choices=choices,
-            fallback=a.get("fallback", "NONE"),
-            weight=w,
-            reinsert=False,
-        ))
+        apps.append(
+            AppIn(
+                id=str(a["_id"]),
+                tier=int(a.get("tier", 1)),
+                group_size=int(a.get("group_size", 1)),
+                choices=choices,
+                fallback=a.get("fallback", "NONE"),
+                weight=w,
+                reinsert=False,
+            )
+        )
 
     return apps, rooms, free_room_ids
 
@@ -217,17 +243,13 @@ async def run_allocation(db, client, cycle_id: str, actor_id: str) -> dict:
             code="ALLOCATION_ALREADY_RUN",
         )
 
-    moved = await cat_repo.transition_cycle_status(
-        db, cycle_id, "APPLICATIONS_CLOSED", "ALLOCATING"
-    )
-    if not moved:
-        raise ConflictError("Allocation already running", code="ALLOCATION_ALREADY_RUN")
-
     try:
         apps, rooms, free_room_ids = await _load_snapshot(db, cycle)
         seed_hex = cycle.get("seed_secret")
         if not seed_hex:
-            raise ConflictError("Seed not generated — open the cycle first", code="VALIDATION_ERROR")
+            raise ConflictError(
+                "Seed not generated — open the cycle first", code="VALIDATION_ERROR"
+            )
         seed = bytes.fromhex(seed_hex)
         policy = _build_policy(cycle.get("policy", {}))
 
@@ -236,7 +258,7 @@ async def run_allocation(db, client, cycle_id: str, actor_id: str) -> dict:
             order_u = _hmac_uniform(seed, app_in.id)
             _ = order_u
 
-        input_hash = _compute_input_hash(apps, free_room_ids, seed)
+        input_hash = _compute_input_hash(apps, free_room_ids, seed, rooms, policy)
         result = allocate(apps, rooms, free_room_ids, seed, policy)
         output_hash = _compute_output_hash(result)
 
@@ -251,6 +273,17 @@ async def run_allocation(db, client, cycle_id: str, actor_id: str) -> dict:
             app_docs_map[str(doc["_id"])] = doc
 
         async def _commit(session):
+            current_cycle = await db["cycles"].find_one({"_id": cycle["_id"]}, session=session)
+            if current_cycle.get("updated_at") != cycle.get("updated_at"):
+                raise ConflictError("Cycle changed during allocation", code="CONCURRENT_CHANGE")
+            moved = await cat_repo.transition_cycle_status(
+                db, cycle_id, "APPLICATIONS_CLOSED", "ALLOCATING", session=session
+            )
+            if not moved:
+                raise ConflictError(
+                    "Allocation already running or completed",
+                    code="ALLOCATION_ALREADY_RUN",
+                )
             notif_docs: list[dict] = []
 
             for a_out in result.allotments:
@@ -259,12 +292,20 @@ async def run_allocation(db, client, cycle_id: str, actor_id: str) -> dict:
                 if not app_doc:
                     continue
                 group_size = int(app_doc.get("group_size", 1))
-                members_raw = await db["memberships"].find(
-                    {"group_id": app_doc["group_id"], "status": "ACCEPTED"},
-                    session=session,
-                ).to_list(length=10)
+                members_raw = (
+                    await db["memberships"]
+                    .find(
+                        {"group_id": app_doc["group_id"], "status": "ACCEPTED"},
+                        session=session,
+                    )
+                    .to_list(length=10)
+                )
                 allotment_members = [
-                    {"user_id": m["user_id"], "accept_status": "PENDING", "accepted_at": None}
+                    {
+                        "user_id": m["user_id"],
+                        "accept_status": "PENDING",
+                        "accepted_at": None,
+                    }
                     for m in members_raw
                 ]
                 expires_at = now + timedelta(hours=freeze_hours)
@@ -275,134 +316,159 @@ async def run_allocation(db, client, cycle_id: str, actor_id: str) -> dict:
                 if not held:
                     raise ConflictError("Inventory changed during allocation", code="ROOM_TAKEN")
 
-                await db["allotments"].insert_one({
-                    "_id": allotment_id,
-                    "cycle_id": cycle_id,
-                    "application_id": a_out.app_id,
-                    "group_id": app_doc["group_id"],
-                    "room_id": a_out.room_id,
-                    "group_size": group_size,
-                    "rank_obtained": a_out.rank_obtained,
-                    "round_no": 1,
-                    "status": "HELD",
-                    "is_active": True,
-                    "held_at": now,
-                    "expires_at": expires_at,
-                    "grace_used": False,
-                    "members": allotment_members,
-                    "run_id": str(run_id),
-                    "order_index": a_out.order_index,
-                    "created_at": now,
-                    "updated_at": now,
-                }, session=session)
+                await db["allotments"].insert_one(
+                    {
+                        "_id": allotment_id,
+                        "cycle_id": cycle_id,
+                        "application_id": a_out.app_id,
+                        "group_id": app_doc["group_id"],
+                        "room_id": a_out.room_id,
+                        "group_size": group_size,
+                        "rank_obtained": a_out.rank_obtained,
+                        "round_no": 1,
+                        "status": "HELD",
+                        "is_active": True,
+                        "held_at": now,
+                        "expires_at": expires_at,
+                        "grace_used": False,
+                        "members": allotment_members,
+                        "run_id": str(run_id),
+                        "order_index": a_out.order_index,
+                        "created_at": now,
+                        "updated_at": now,
+                    },
+                    session=session,
+                )
 
                 w = app_weights.get(a_out.app_id, 1.0)
                 order_key = math.log(_hmac_uniform(seed, a_out.app_id)) / max(w, 1e-9)
                 await db["applications"].update_one(
                     {"_id": ObjectId(a_out.app_id)},
-                    {"$set": {
-                        "status": "ALLOTTED",
-                        "order_index": a_out.order_index,
-                        "order_key": order_key,
-                        "updated_at": now,
-                    }},
+                    {
+                        "$set": {
+                            "status": "ALLOTTED",
+                            "order_index": a_out.order_index,
+                            "order_key": order_key,
+                            "updated_at": now,
+                        }
+                    },
                     session=session,
                 )
 
                 room_info = rooms.get(a_out.room_id)
                 room_label = room_info.room_no if room_info else a_out.room_id
                 for m in allotment_members:
-                    notif_docs.append({
-                        "_id": ObjectId(),
-                        "user_id": m["user_id"],
-                        "type": "ALLOTMENT_HELD",
-                        "title": f"Room {room_label} Offered!",
-                        "body": f"All group members must accept within {freeze_hours}h to confirm.",
-                        "read": False,
-                        "created_at": now,
-                    })
+                    notif_docs.append(
+                        {
+                            "_id": ObjectId(),
+                            "user_id": m["user_id"],
+                            "type": "ALLOTMENT_HELD",
+                            "title": f"Room {room_label} Offered!",
+                            "body": f"All group members must accept within {freeze_hours}h to confirm.",
+                            "read": False,
+                            "created_at": now,
+                        }
+                    )
 
             for w_out in result.waitlisted:
                 w = app_weights.get(w_out.app_id, 1.0)
                 order_key = math.log(_hmac_uniform(seed, w_out.app_id)) / max(w, 1e-9)
                 await db["applications"].update_one(
                     {"_id": ObjectId(w_out.app_id)},
-                    {"$set": {
-                        "status": "WAITLISTED",
-                        "order_index": w_out.order_index,
-                        "order_key": order_key,
-                        "updated_at": now,
-                    }},
+                    {
+                        "$set": {
+                            "status": "WAITLISTED",
+                            "order_index": w_out.order_index,
+                            "order_key": order_key,
+                            "updated_at": now,
+                        }
+                    },
                     session=session,
                 )
                 app_doc = app_docs_map.get(w_out.app_id)
                 if app_doc:
                     for uid in app_doc.get("member_ids", []):
-                        notif_docs.append({
-                            "_id": ObjectId(),
-                            "user_id": uid,
-                            "type": "WAITLISTED",
-                            "title": "Application Waitlisted",
-                            "body": f"Your group is waitlisted at order #{w_out.order_index + 1}. You will be auto-offered if a matching room opens.",
-                            "read": False,
-                            "created_at": now,
-                        })
+                        notif_docs.append(
+                            {
+                                "_id": ObjectId(),
+                                "user_id": uid,
+                                "type": "WAITLISTED",
+                                "title": "Application Waitlisted",
+                                "body": f"Your group is waitlisted at order #{w_out.order_index + 1}. You will be auto-offered if a matching room opens.",
+                                "read": False,
+                                "created_at": now,
+                            }
+                        )
 
             if notif_docs:
                 await db["notifications"].insert_many(notif_docs, session=session)
 
-            await db["allocation_runs"].insert_one({
-                "_id": run_id,
-                "cycle_id": cycle_id,
-                "round_no": 1,
-                "type": "MAIN",
-                "algorithm_version": "rsd-weighted-1.0",
-                "params": {
-                    "fill_rule": policy.fill_rule,
-                    "group_weight_policy": policy.group_weight_policy,
+            await db["allocation_runs"].insert_one(
+                {
+                    "_id": run_id,
+                    "cycle_id": cycle_id,
+                    "round_no": 1,
+                    "type": "MAIN",
+                    "algorithm_version": "rsd-weighted-1.0",
+                    "params": {
+                        "fill_rule": policy.fill_rule,
+                        "group_weight_policy": policy.group_weight_policy,
+                    },
+                    "snapshot_room_ids": sorted(list(free_room_ids)),
+                    "input_snapshot": {
+                        "apps": [asdict(a) for a in apps],
+                        "rooms": {rid: asdict(r) for rid, r in rooms.items()},
+                        "policy": asdict(policy),
+                    },
+                    "seed_commitment": cycle.get("seed_commitment"),
+                    "seed_revealed": seed_hex,
+                    "input_hash": input_hash,
+                    "output_hash": output_hash,
+                    "stats": {
+                        "applications": len(apps),
+                        "allotted": len(result.allotments),
+                        "waitlisted": len(result.waitlisted),
+                    },
+                    "status": "COMPLETED",
+                    "started_at": now,
+                    "finished_at": now,
+                    "triggered_by": actor_id,
+                    "created_at": now,
+                    "updated_at": now,
                 },
-                "snapshot_room_ids": sorted(list(free_room_ids)),
-                "seed_commitment": cycle.get("seed_commitment"),
-                "seed_revealed": seed_hex,
-                "input_hash": input_hash,
-                "output_hash": output_hash,
-                "stats": {
-                    "applications": len(apps),
-                    "allotted": len(result.allotments),
-                    "waitlisted": len(result.waitlisted),
-                },
-                "status": "COMPLETED",
-                "started_at": now,
-                "finished_at": now,
-                "triggered_by": actor_id,
-                "created_at": now,
-                "updated_at": now,
-            }, session=session)
+                session=session,
+            )
 
-            await repo.create_audit_log(db, {
-                "actor_id": actor_id,
-                "role": "ADMIN",
-                "action": "RUN_ALLOCATION",
-                "target_type": "cycle",
-                "target_id": cycle_id,
-                "before": {"status": "APPLICATIONS_CLOSED"},
-                "after": {
-                    "status": "ALLOTMENT_ACTIVE",
-                    "run_id": str(run_id),
-                    "allotted": len(result.allotments),
-                    "waitlisted": len(result.waitlisted),
+            await repo.create_audit_log(
+                db,
+                {
+                    "actor_id": actor_id,
+                    "role": "ADMIN",
+                    "action": "RUN_ALLOCATION",
+                    "target_type": "cycle",
+                    "target_id": cycle_id,
+                    "before": {"status": "APPLICATIONS_CLOSED"},
+                    "after": {
+                        "status": "ALLOTMENT_ACTIVE",
+                        "run_id": str(run_id),
+                        "allotted": len(result.allotments),
+                        "waitlisted": len(result.waitlisted),
+                    },
+                    "request_id": "",
+                    "ip": "",
                 },
-                "request_id": "",
-                "ip": "",
-            }, session=session)
+                session=session,
+            )
 
             await db["cycles"].update_one(
                 {"_id": ObjectId(cycle_id)},
-                {"$set": {
-                    "status": "ALLOTMENT_ACTIVE",
-                    "seed_revealed_at": now,
-                    "updated_at": now,
-                }},
+                {
+                    "$set": {
+                        "status": "ALLOTMENT_ACTIVE",
+                        "seed_revealed_at": now,
+                        "updated_at": now,
+                    }
+                },
                 session=session,
             )
 
@@ -419,11 +485,6 @@ async def run_allocation(db, client, cycle_id: str, actor_id: str) -> dict:
             "seed_revealed": seed_hex,
         }
     except Exception:
-        # Roll cycle back to APPLICATIONS_CLOSED if allocation fails mid-flight
-        await db["cycles"].update_one(
-            {"_id": ObjectId(cycle_id), "status": "ALLOCATING"},
-            {"$set": {"status": "APPLICATIONS_CLOSED"}},
-        )
         raise
 
 
@@ -450,12 +511,30 @@ async def verify_allocation(db, cycle_id: str) -> dict:
     seed = bytes.fromhex(cycle["seed_secret"])
     policy = _build_policy(cycle.get("policy", {}))
 
-    computed_input_hash = _compute_input_hash(apps, free_room_ids, seed)
+    snapshot_ok = True
+    computed_input_hash = (
+        _compute_input_hash(apps, free_room_ids, seed, rooms, policy)
+        if run.get("input_snapshot")
+        else _compute_input_hash(apps, free_room_ids, seed)
+    )
+    if run.get("input_snapshot"):
+        free_room_ids = set(run["snapshot_room_ids"])
+        snap = run["input_snapshot"]
+        frozen_apps = [
+            AppIn(**{**a, "choices": [Choice(**c) for c in a["choices"]]}) for a in snap["apps"]
+        ]
+        frozen_rooms = {rid: RoomIn(**r) for rid, r in snap["rooms"].items()}
+        frozen_policy = Policy(**snap["policy"])
+        snapshot_ok = (
+            _compute_input_hash(frozen_apps, free_room_ids, seed, frozen_rooms, frozen_policy)
+            == run["input_hash"]
+        )
+        apps, rooms, policy = frozen_apps, frozen_rooms, frozen_policy
     result = allocate(apps, rooms, free_room_ids, seed, policy)
     computed_output_hash = _compute_output_hash(result)
 
     commitment_ok = hashlib.sha256(seed).hexdigest() == cycle.get("seed_commitment", "")
-    input_ok = computed_input_hash == run.get("input_hash", "")
+    input_ok = snapshot_ok and computed_input_hash == run.get("input_hash", "")
     output_ok = computed_output_hash == run.get("output_hash", "")
     passed = commitment_ok and input_ok and output_ok
 

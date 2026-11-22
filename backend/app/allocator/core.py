@@ -12,12 +12,11 @@ import re
 import struct
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import List, Optional, Set, Dict
-
 
 # ---------------------------------------------------------------------------
 # Enumerations
 # ---------------------------------------------------------------------------
+
 
 class ChoiceKind(str, Enum):
     ROOM = "ROOM"
@@ -38,31 +37,36 @@ class Fallback(str, Enum):
 # Input data-classes
 # ---------------------------------------------------------------------------
 
+
 @dataclass
 class Choice:
     """A single ranked preference."""
-    kind: str                        # "ROOM" or "FLOOR"
-    room_id: Optional[str] = None    # used when kind == "ROOM"
-    hostel_id: Optional[str] = None  # used when kind == "FLOOR"
-    floor_no: Optional[int] = None   # used when kind == "FLOOR"
+
+    kind: str  # "ROOM" or "FLOOR"
+    room_id: str | None = None  # used when kind == "ROOM"
+    hostel_id: str | None = None  # used when kind == "FLOOR"
+    floor_no: int | None = None  # used when kind == "FLOOR"
 
 
 @dataclass
 class AppIn:
     """Input record for one application (one group)."""
-    id: str                          # unique application identifier
-    tier: int                        # 0 = highest priority (accessibility, etc.)
+
+    id: str  # unique application identifier
+    tier: int  # 0 = highest priority (accessibility, etc.)
     group_size: int
-    choices: List[Choice]            # ranked list, index 0 = rank 1
-    fallback: str                    # "ANY_ELIGIBLE" or "NONE"
-    weight: float                    # group lottery weight (≥ 1.0)
-    reinsert: bool = False           # True for cascade reinserts (processed first)
-    order_index: Optional[int] = None  # Existing Round-1 order_index (used in cascade)
+    choices: list[Choice]  # ranked list, index 0 = rank 1
+    fallback: str  # "ANY_ELIGIBLE" or "NONE"
+    weight: float  # group lottery weight (≥ 1.0)
+    reinsert: bool = False  # True for cascade reinserts (processed first)
+    order_index: int | None = None  # Existing Round-1 order_index (used in cascade)
+    eligible_hostel_ids: list[str] | None = None
 
 
 @dataclass
 class RoomIn:
     """Static room description."""
+
     hostel_id: str
     floor_no: int
     room_no: str
@@ -73,12 +77,13 @@ class RoomIn:
 # Output data-classes
 # ---------------------------------------------------------------------------
 
+
 @dataclass
 class AllotmentOut:
     app_id: str
     room_id: str
-    rank_obtained: int   # 1-based; len(choices)+1 for fallback room
-    order_index: int     # position in the final sorted order
+    rank_obtained: int  # 1-based; len(choices)+1 for fallback room
+    order_index: int  # position in the final sorted order
 
 
 @dataclass
@@ -89,25 +94,33 @@ class WaitlistedOut:
 
 @dataclass
 class AllocationResult:
-    order: List[str]                   # app_ids in processing order
-    allotments: List[AllotmentOut]
-    waitlisted: List[WaitlistedOut]
+    order: list[str]  # app_ids in processing order
+    allotments: list[AllotmentOut]
+    waitlisted: list[WaitlistedOut]
 
 
 # ---------------------------------------------------------------------------
 # Policy
 # ---------------------------------------------------------------------------
 
+
 @dataclass
 class Policy:
-    fill_rule: str = "EXACT"          # "EXACT" | "AT_MOST"
-    group_weight_policy: str = "MEAN" # "MEAN" | "MIN" | "MAX"
+    fill_rule: str = "EXACT"  # "EXACT" | "AT_MOST"
+    group_weight_policy: str = "MEAN"  # "MEAN" | "MIN" | "MAX"
     c_init: int = 3
     c_min: int = 0
     c_max: int = 10
-    rank_deltas: Dict[str, int] = field(default_factory=lambda: {
-        "1": -3, "2": -2, "3": -1, "4": 0, "5": 0, "default": 1
-    })
+    rank_deltas: dict[str, int] = field(
+        default_factory=lambda: {
+            "1": -3,
+            "2": -2,
+            "3": -1,
+            "4": 0,
+            "5": 0,
+            "default": 1,
+        }
+    )
     unallotted_delta: int = 2
     forfeit_delta: int = -2
     late_cancel_delta: int = -1
@@ -117,6 +130,7 @@ class Policy:
 # ---------------------------------------------------------------------------
 # Deterministic HMAC-based uniform (0, 1)
 # ---------------------------------------------------------------------------
+
 
 def _hmac_uniform(seed: bytes, app_id: str) -> float:
     """Return a reproducible float in (0, 1) for the given seed + app_id."""
@@ -149,39 +163,48 @@ def _fits(room: RoomIn, group_size: int, fill_rule: str) -> bool:
 def _resolve_choice(
     choice: Choice,
     group_size: int,
-    rooms: Dict[str, RoomIn],
-    free: Set[str],
+    rooms: dict[str, RoomIn],
+    free: set[str],
     fill_rule: str,
-) -> Optional[str]:
+) -> str | None:
     if choice.kind == ChoiceKind.ROOM:
         r = rooms.get(choice.room_id)
         if r is None:
             return None
-        return choice.room_id if choice.room_id in free and _fits(r, group_size, fill_rule) else None
+        return (
+            choice.room_id if choice.room_id in free and _fits(r, group_size, fill_rule) else None
+        )
     # FLOOR: take the lowest room_no (natural numeric sort) on the requested hostel+floor
     candidates = [
-        rid for rid in free
+        rid
+        for rid in free
         if rooms[rid].hostel_id == choice.hostel_id
         and rooms[rid].floor_no == choice.floor_no
         and _fits(rooms[rid], group_size, fill_rule)
     ]
-    return min(candidates, key=lambda rid: (_room_sort_key(rooms[rid].room_no), rid)) if candidates else None
+    return (
+        min(candidates, key=lambda rid: (_room_sort_key(rooms[rid].room_no), rid))
+        if candidates
+        else None
+    )
 
 
 def _pick_fallback_room(
     app: AppIn,
-    rooms: Dict[str, RoomIn],
-    free: Set[str],
+    rooms: dict[str, RoomIn],
+    free: set[str],
     fill_rule: str,
-) -> Optional[str]:
+) -> str | None:
     """
     Deterministic fallback: eligible rooms that fit, sorted by
     (spare_capacity, hostel_id, floor_no, natural(room_no)).  Return the first.
     """
     # Determine which hostel(s) the application belongs to.
     # We infer from choices; if no choices, accept any hostel.
-    candidate_hostels: Optional[Set[str]] = None
-    for ch in app.choices:
+    candidate_hostels: set[str] | None = (
+        set(app.eligible_hostel_ids) if app.eligible_hostel_ids is not None else None
+    )
+    for ch in app.choices if app.eligible_hostel_ids is None else []:
         if ch.hostel_id:
             if candidate_hostels is None:
                 candidate_hostels = set()
@@ -192,19 +215,22 @@ def _pick_fallback_room(
             candidate_hostels.add(rooms[ch.room_id].hostel_id)
 
     eligible = [
-        rid for rid in free
+        rid
+        for rid in free
         if _fits(rooms[rid], app.group_size, fill_rule)
         and (candidate_hostels is None or rooms[rid].hostel_id in candidate_hostels)
     ]
     if not eligible:
         return None
-    eligible.sort(key=lambda rid: (
-        rooms[rid].capacity - app.group_size,
-        rooms[rid].hostel_id,
-        rooms[rid].floor_no,
-        _room_sort_key(rooms[rid].room_no),
-        rid,
-    ))
+    eligible.sort(
+        key=lambda rid: (
+            rooms[rid].capacity - app.group_size,
+            rooms[rid].hostel_id,
+            rooms[rid].floor_no,
+            _room_sort_key(rooms[rid].room_no),
+            rid,
+        )
+    )
     return eligible[0]
 
 
@@ -212,27 +238,34 @@ def _pick_fallback_room(
 # Main allocator entry-point
 # ---------------------------------------------------------------------------
 
+
 def _assign_ordered_apps(
-    ordered_apps: List[AppIn],
-    rooms: Dict[str, RoomIn],
-    free_room_ids: Set[str],
+    ordered_apps: list[AppIn],
+    rooms: dict[str, RoomIn],
+    free_room_ids: set[str],
     policy: Policy,
     *,
     preserve_order_index: bool = False,
 ) -> AllocationResult:
     """Assign rooms to pre-ordered applications cleanly (shared by MAIN and CASCADE)."""
-    free: Set[str] = set(free_room_ids)
-    allotments: List[AllotmentOut] = []
-    waitlisted: List[WaitlistedOut] = []
-    order: List[str] = []
+    free: set[str] = set(free_room_ids)
+    allotments: list[AllotmentOut] = []
+    waitlisted: list[WaitlistedOut] = []
+    order: list[str] = []
 
     for index, a in enumerate(ordered_apps):
         out_index = a.order_index if (preserve_order_index and a.order_index is not None) else index
         order.append(a.id)
-        room_id: Optional[str] = None
-        rank: Optional[int] = None
+        room_id: str | None = None
+        rank: int | None = None
 
         for rank_no, choice in enumerate(a.choices, start=1):
+            if a.eligible_hostel_ids is not None:
+                hid = (
+                    rooms[choice.room_id].hostel_id if choice.room_id in rooms else choice.hostel_id
+                )
+                if hid not in a.eligible_hostel_ids:
+                    continue
             room_id = _resolve_choice(choice, a.group_size, rooms, free, policy.fill_rule)
             if room_id:
                 rank = rank_no
@@ -244,12 +277,14 @@ def _assign_ordered_apps(
 
         if room_id:
             free.discard(room_id)
-            allotments.append(AllotmentOut(
-                app_id=a.id,
-                room_id=room_id,
-                rank_obtained=rank,
-                order_index=out_index,
-            ))
+            allotments.append(
+                AllotmentOut(
+                    app_id=a.id,
+                    room_id=room_id,
+                    rank_obtained=rank,
+                    order_index=out_index,
+                )
+            )
         else:
             waitlisted.append(WaitlistedOut(app_id=a.id, order_index=out_index))
 
@@ -257,9 +292,9 @@ def _assign_ordered_apps(
 
 
 def assign_in_order(
-    ordered_apps: List[AppIn],
-    rooms: Dict[str, RoomIn],
-    free_room_ids: Set[str],
+    ordered_apps: list[AppIn],
+    rooms: dict[str, RoomIn],
+    free_room_ids: set[str],
     policy: Policy,
 ) -> AllocationResult:
     """
@@ -268,7 +303,11 @@ def assign_in_order(
     """
     sorted_apps = sorted(
         ordered_apps,
-        key=lambda a: (not a.reinsert, a.order_index if a.order_index is not None else 10**9, a.id),
+        key=lambda a: (
+            not a.reinsert,
+            a.order_index if a.order_index is not None else 10**9,
+            a.id,
+        ),
     )
     return _assign_ordered_apps(
         sorted_apps, rooms, free_room_ids, policy, preserve_order_index=True
@@ -276,9 +315,9 @@ def assign_in_order(
 
 
 def allocate(
-    applications: List[AppIn],
-    rooms: Dict[str, RoomIn],
-    free_room_ids: Set[str],
+    applications: list[AppIn],
+    rooms: dict[str, RoomIn],
+    free_room_ids: set[str],
     seed: bytes,
     policy: Policy,
 ) -> AllocationResult:
@@ -298,7 +337,7 @@ def allocate(
     AllocationResult with order, allotments, and waitlisted lists.
     """
     # Build (sort_key_tuple, app) pairs
-    keyed: List[tuple] = []
+    keyed: list[tuple] = []
     for a in applications:
         u = _hmac_uniform(seed, a.id)
         # Efraimidis-Spirakis: ln(u)/weight, sort descending → negate for ascending sort
@@ -317,7 +356,8 @@ def allocate(
 # Credit helpers (pure, used by simulator and settlement service)
 # ---------------------------------------------------------------------------
 
-def compute_weight(member_credits: List[int], group_weight_policy: str = "MEAN") -> float:
+
+def compute_weight(member_credits: list[int], group_weight_policy: str = "MEAN") -> float:
     """
     Convert a list of member credit values to a group lottery weight.
     weight = f(1 + credits_i) according to group_weight_policy.
@@ -331,7 +371,7 @@ def compute_weight(member_credits: List[int], group_weight_policy: str = "MEAN")
     return float(sum(weights)) / len(weights)
 
 
-def settle_delta(rank_obtained: Optional[int], n_choices: int, outcome: str, policy: Policy) -> int:
+def settle_delta(rank_obtained: int | None, n_choices: int, outcome: str, policy: Policy) -> int:
     """
     Return the credit delta for a single member based on their cycle outcome.
 
@@ -372,6 +412,7 @@ def clamp_credits(credits: int, c_min: int, c_max: int) -> int:
 # Pure top-level entry-point (used by tests and verify service)
 # ---------------------------------------------------------------------------
 
+
 def run_allocation_pure(
     apps: list[dict],
     rooms: list[dict],
@@ -406,7 +447,7 @@ def run_allocation_pure(
     seed: bytes = seed_str.encode("utf-8")
     policy = Policy()
 
-    rooms_dict: Dict[str, RoomIn] = {}
+    rooms_dict: dict[str, RoomIn] = {}
     for r in rooms:
         rid = str(r["room_id"])
         rooms_dict[rid] = RoomIn(
@@ -415,22 +456,24 @@ def run_allocation_pure(
             room_no=str(r.get("room_no", rid)),
             capacity=int(r.get("capacity", 1)),
         )
-    free_room_ids: Set[str] = set(rooms_dict.keys())
+    free_room_ids: set[str] = set(rooms_dict.keys())
 
-    apps_in: List[AppIn] = []
+    apps_in: list[AppIn] = []
     for a in apps:
         gid = str(a["group_id"])
         raw_choices = a.get("choices", [])
         choices = [Choice(kind="ROOM", room_id=str(rid)) for rid in raw_choices]
-        apps_in.append(AppIn(
-            id=gid,
-            tier=int(a.get("tier", 1)),
-            group_size=int(a.get("group_size", 1)),
-            choices=choices,
-            fallback=str(a.get("fallback", "ANY_ELIGIBLE")),
-            weight=float(a.get("weight", 1.0)),
-            reinsert=bool(a.get("reinsert", False)),
-        ))
+        apps_in.append(
+            AppIn(
+                id=gid,
+                tier=int(a.get("tier", 1)),
+                group_size=int(a.get("group_size", 1)),
+                choices=choices,
+                fallback=str(a.get("fallback", "ANY_ELIGIBLE")),
+                weight=float(a.get("weight", 1.0)),
+                reinsert=bool(a.get("reinsert", False)),
+            )
+        )
 
     result = allocate(apps_in, rooms_dict, free_room_ids, seed, policy)
 
@@ -438,18 +481,22 @@ def run_allocation_pure(
     allotted_ids: set[str] = set()
 
     for a_out in result.allotments:
-        output.append({
-            "group_id": a_out.app_id,
-            "room_id": a_out.room_id,
-            "order_index": a_out.order_index,
-        })
+        output.append(
+            {
+                "group_id": a_out.app_id,
+                "room_id": a_out.room_id,
+                "order_index": a_out.order_index,
+            }
+        )
         allotted_ids.add(a_out.app_id)
 
     for w_out in result.waitlisted:
-        output.append({
-            "group_id": w_out.app_id,
-            "room_id": None,
-            "order_index": w_out.order_index,
-        })
+        output.append(
+            {
+                "group_id": w_out.app_id,
+                "room_id": None,
+                "order_index": w_out.order_index,
+            }
+        )
 
     return output

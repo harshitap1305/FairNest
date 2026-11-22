@@ -62,7 +62,10 @@ async def _prepare_held_two_member_allotment(client, db):
     await client.post(
         f"/api/v1/groups/{gid}/application/submit",
         headers=h_m1,
-        json={"ranked_choices": [{"kind": "ROOM", "room_id": rid, "rank": 1}], "fallback": "NONE"},
+        json={
+            "ranked_choices": [{"kind": "ROOM", "room_id": rid, "rank": 1}],
+            "fallback": "NONE",
+        },
     )
     await client.post(f"/api/v1/admin/cycles/{cid}/close-window", headers=h_adm)
     await client.post(f"/api/v1/admin/cycles/{cid}/allocate", headers=h_adm)
@@ -105,12 +108,11 @@ async def test_concurrent_duplicate_accept_same_member_is_idempotent(live_env):
     allotment_id, cid, _, h_m1, _ = await _prepare_held_two_member_allotment(client, db)
 
     responses = await asyncio.gather(
-        *[
-            client.post(f"/api/v1/allotments/{allotment_id}/accept", headers=h_m1)
-            for _ in range(10)
-        ]
+        *[client.post(f"/api/v1/allotments/{allotment_id}/accept", headers=h_m1) for _ in range(10)]
     )
-    assert all(r.status_code == 200 for r in responses), [r.text for r in responses if r.status_code != 200]
+    assert all(r.status_code == 200 for r in responses), [
+        r.text for r in responses if r.status_code != 200
+    ]
 
     current = (await client.get(f"/api/v1/cycles/{cid}/allotments/mine", headers=h_m1)).json()
     # Second member is still PENDING so allotment remains HELD
@@ -119,28 +121,28 @@ async def test_concurrent_duplicate_accept_same_member_is_idempotent(live_env):
 
 @pytest.mark.asyncio
 async def test_concurrent_room_hold_only_one_wins(live_env):
-    """20 simultaneous hold_room() calls on 1 AVAILABLE room -> strictly 1 succeeds."""
+    """200 simultaneous hold_room() calls on 1 AVAILABLE room -> strictly 1 succeeds."""
     from bson import ObjectId
+
     from app.repositories import catalogue as cat_repo
 
     _, db, _ = live_env
-    await db["room_inventory"].insert_one({
-        "cycle_id": "race_c1",
-        "room_id": "race_r1",
-        "hostel_id": "race_h1",
-        "floor_no": 1,
-        "capacity": 2,
-        "status": "AVAILABLE",
-        "allotment_id": None,
-        "is_live": True,
-        "version": 0,
-    })
+    await db["room_inventory"].insert_one(
+        {
+            "cycle_id": "race_c1",
+            "room_id": "race_r1",
+            "hostel_id": "race_h1",
+            "floor_no": 1,
+            "capacity": 2,
+            "status": "AVAILABLE",
+            "allotment_id": None,
+            "is_live": True,
+            "version": 0,
+        }
+    )
 
     results = await asyncio.gather(
-        *[
-            cat_repo.hold_room(db, "race_c1", "race_r1", str(ObjectId()))
-            for _ in range(20)
-        ]
+        *[cat_repo.hold_room(db, "race_c1", "race_r1", str(ObjectId())) for _ in range(200)]
     )
     assert results.count(True) == 1
-    assert results.count(False) == 19
+    assert results.count(False) == 199

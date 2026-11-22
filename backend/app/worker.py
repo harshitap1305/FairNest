@@ -17,12 +17,11 @@ from app.db.validators import create_validators
 
 logger = logging.getLogger(__name__)
 
-FAST_INTERVAL = 30   # seconds
+FAST_INTERVAL = 30  # seconds
 
 
 async def run_expire_holds(db, client):
-    from app.repositories.catalogue import release_room
-    from app.repositories.core_repos import create_notification, list_expired_held, try_extend_grace
+    from app.repositories.core_repos import list_expired_held, try_extend_grace
     from app.services.allotment_service import run_cascade
 
     now = _clock.now()
@@ -41,41 +40,10 @@ async def run_expire_holds(db, client):
             logger.info("Grace extended for allotment %s", allotment_id)
             continue
 
-        # Atomic expiry claim so multiple workers cannot double-expire
-        res = await db["allotments"].update_one(
-            {"_id": allotment["_id"], "status": "HELD", "expires_at": {"$lte": now}},
-            {"$set": {
-                "status": "EXPIRED",
-                "is_active": False,
-                "release_reason": "TIMEOUT",
-                "updated_at": now,
-            }},
-        )
-        if res.modified_count == 0:
-            continue
+        from app.services.allotment_service import expire_hold
 
-        await release_room(
-            db, allotment["cycle_id"], allotment["room_id"], allotment_id, from_status="HELD"
-        )
-        app_oid = ObjectId(allotment["application_id"]) if ObjectId.is_valid(str(allotment["application_id"])) else allotment["application_id"]
-        await db["applications"].update_one(
-            {"_id": app_oid},
-            {"$set": {
-                "status": "FORFEITED",
-                "last_allotment_status": "EXPIRED",
-                "updated_at": now,
-            }},
-        )
-        for m in allotment.get("members", []):
-            await create_notification(db, {
-                "user_id": m["user_id"],
-                "type": "ALLOTMENT_EXPIRED",
-                "title": "Allotment Hold Expired",
-                "body": "The hold deadline passed before all group members accepted; the room was released.",
-                "read": False,
-            })
-        logger.info("Allotment %s expired -> FORFEITED + cascade", allotment_id)
-        await run_cascade(db, client, allotment["cycle_id"], actor_id="system")
+        if await expire_hold(db, allotment_id):
+            await run_cascade(db, client, allotment["cycle_id"], actor_id="system")
 
 
 async def run_hold_reminders(db, now=None, reminder_hours: int | None = None) -> int:
@@ -92,11 +60,17 @@ async def run_hold_reminders(db, now=None, reminder_hours: int | None = None) ->
     if hours <= 0:
         return 0
     horizon = now + timedelta(hours=hours)
-    candidates = await db["allotments"].find({
-        "status": "HELD",
-        "expires_at": {"$gt": now, "$lte": horizon},
-        "reminder_sent_at": None,
-    }).to_list(length=1000)
+    candidates = (
+        await db["allotments"]
+        .find(
+            {
+                "status": "HELD",
+                "expires_at": {"$gt": now, "$lte": horizon},
+                "reminder_sent_at": None,
+            }
+        )
+        .to_list(length=1000)
+    )
 
     sent = 0
     for allotment in candidates:
@@ -107,7 +81,11 @@ async def run_hold_reminders(db, now=None, reminder_hours: int | None = None) ->
         if claimed.modified_count == 0:
             continue
         minutes_left = max(1, int((allotment["expires_at"] - now).total_seconds() // 60))
-        left = f"{minutes_left // 60}h {minutes_left % 60}m" if minutes_left >= 60 else f"{minutes_left}m"
+        left = (
+            f"{minutes_left // 60}h {minutes_left % 60}m"
+            if minutes_left >= 60
+            else f"{minutes_left}m"
+        )
         room = "your offered room"
         room_id = allotment.get("room_id")
         if room_id and ObjectId.is_valid(str(room_id)):
@@ -117,17 +95,20 @@ async def run_hold_reminders(db, now=None, reminder_hours: int | None = None) ->
         for m in allotment.get("members", []):
             if m.get("accept_status") != "PENDING":
                 continue
-            await create_notification(db, {
-                "user_id": m["user_id"],
-                "type": "HOLD_EXPIRING_SOON",
-                "title": "Action needed: room hold expiring soon",
-                "body": (
-                    f"Only {left} left to accept {room}. If every member has not accepted "
-                    "before the deadline, the room is released to the waitlist."
-                ),
-                "allotment_id": str(allotment["_id"]),
-                "read": False,
-            })
+            await create_notification(
+                db,
+                {
+                    "user_id": m["user_id"],
+                    "type": "HOLD_EXPIRING_SOON",
+                    "title": "Action needed: room hold expiring soon",
+                    "body": (
+                        f"Only {left} left to accept {room}. If every member has not accepted "
+                        "before the deadline, the room is released to the waitlist."
+                    ),
+                    "allotment_id": str(allotment["_id"]),
+                    "read": False,
+                },
+            )
             sent += 1
     if sent:
         logger.info("Sent %d hold-expiry reminders", sent)
@@ -135,26 +116,18 @@ async def run_hold_reminders(db, now=None, reminder_hours: int | None = None) ->
 
 
 async def run_open_window(db, client):
-    from app.repositories.catalogue import get_scheduled_to_open, transition_cycle_status
+    from app.repositories.catalogue import get_scheduled_to_open
     from app.services.cycle_service import open_cycle_impl
 
     now = _clock.now()
     cycles = await get_scheduled_to_open(db, now)
     for cycle in cycles:
         cycle_id = str(cycle["_id"])
-        moved = await transition_cycle_status(db, cycle_id, "SCHEDULED", "APPLICATIONS_OPEN_PENDING")
-        if moved:
-            try:
-                await open_cycle_impl(
-                    db, client, cycle_id, "system", allowed_from=("APPLICATIONS_OPEN_PENDING",)
-                )
-                logger.info("Cycle %s opened automatically", cycle_id)
-            except Exception as exc:
-                logger.error("Failed opening scheduled cycle %s: %s", cycle_id, exc)
-                await db["cycles"].update_one(
-                    {"_id": cycle["_id"], "status": "APPLICATIONS_OPEN_PENDING"},
-                    {"$set": {"status": "SCHEDULED"}},
-                )
+        try:
+            await open_cycle_impl(db, client, cycle_id, "system", allowed_from=("SCHEDULED",))
+            logger.info("Cycle %s opened automatically", cycle_id)
+        except Exception as exc:
+            logger.error("Failed opening scheduled cycle %s: %s", cycle_id, exc)
 
 
 async def run_close_window(db, client):
@@ -182,7 +155,9 @@ def _no_waitlisted_can_fit(cycle: dict, waitlisted: list[dict], available_inv: l
         if app.get("fallback") == "ANY_ELIGIBLE":
             for inv in available_inv:
                 cap = int(inv["capacity"])
-                if (fill_rule == "EXACT" and cap == gsize) or (fill_rule == "AT_MOST" and gsize <= cap):
+                if (fill_rule == "EXACT" and cap == gsize) or (
+                    fill_rule == "AT_MOST" and gsize <= cap
+                ):
                     return False
         for ch in app.get("ranked_choices", []):
             kind = ch.get("kind", "ROOM")
@@ -190,22 +165,30 @@ def _no_waitlisted_can_fit(cycle: dict, waitlisted: list[dict], available_inv: l
                 inv = avail_by_id.get(ch.get("room_id"))
                 if inv:
                     cap = int(inv["capacity"])
-                    if (fill_rule == "EXACT" and cap == gsize) or (fill_rule == "AT_MOST" and gsize <= cap):
+                    if (fill_rule == "EXACT" and cap == gsize) or (
+                        fill_rule == "AT_MOST" and gsize <= cap
+                    ):
                         return False
             elif kind == "FLOOR":
                 fno = ch.get("floor_no")
                 for inv in available_inv:
                     if inv.get("floor_no") == fno:
                         cap = int(inv["capacity"])
-                        if (fill_rule == "EXACT" and cap == gsize) or (fill_rule == "AT_MOST" and gsize <= cap):
+                        if (fill_rule == "EXACT" and cap == gsize) or (
+                            fill_rule == "AT_MOST" and gsize <= cap
+                        ):
                             return False
     return True
 
 
 async def run_close_cycle_check(db, client):
     """Close ALLOTMENT_ACTIVE cycles if all rooms consumed, deadline reached, or nothing can fit."""
-    from app.repositories.catalogue import count_inventory_by_status, list_cycles, list_inventory
-    from app.repositories.core_repos import list_waitlisted_by_cycle, mark_unallotted
+    from app.repositories.catalogue import (
+        count_inventory_by_status,
+        list_cycles,
+        list_inventory,
+    )
+    from app.repositories.core_repos import list_waitlisted_by_cycle
 
     cycles = await list_cycles(db, status="ALLOTMENT_ACTIVE")
     now = _clock.now()
@@ -222,7 +205,7 @@ async def run_close_cycle_check(db, client):
         if available == 0 and held == 0:
             should_close = True
             reason = "all rooms consumed"
-        elif final_deadline and now > final_deadline:
+        elif final_deadline and now >= final_deadline:
             should_close = True
             reason = "final deadline reached"
         elif held == 0:
@@ -233,23 +216,24 @@ async def run_close_cycle_check(db, client):
                 reason = "no remaining waitlist group fits available rooms"
 
         if should_close:
-            await db["cycles"].update_one(
-                {"_id": cycle["_id"], "status": "ALLOTMENT_ACTIVE"},
-                {"$set": {"status": "CLOSED", "closed_at": now, "updated_at": now}},
+            from app.services.allotment_service import finalize_cycle
+
+            await finalize_cycle(
+                db,
+                cycle_id,
+                deadline=bool(final_deadline and now >= final_deadline),
+                automatic=True,
             )
-            await db["room_inventory"].update_many(
-                {"cycle_id": cycle_id, "is_live": True},
-                {"$set": {"is_live": False, "updated_at": now}},
-            )
-            await mark_unallotted(db, cycle_id)
             logger.info("Cycle %s closed (%s)", cycle_id, reason)
 
 
 async def run_invariant_check(db):
     violations = []
-    inventory = await db["room_inventory"].find(
-        {"status": {"$in": ["HELD", "CONFIRMED"]}}
-    ).to_list(length=5000)
+    inventory = (
+        await db["room_inventory"]
+        .find({"status": {"$in": ["HELD", "CONFIRMED"]}})
+        .to_list(length=5000)
+    )
     for inv in inventory:
         active_allotments = await db["allotments"].count_documents(
             {"cycle_id": inv["cycle_id"], "room_id": inv["room_id"], "is_active": True}
@@ -275,6 +259,26 @@ async def run_invariant_check(db):
     return violations
 
 
+async def recover_lifecycle_claims(db):
+    cutoff = _clock.now() - timedelta(minutes=5)
+    for old, restored in [
+        ("ALLOCATING", "APPLICATIONS_CLOSED"),
+        ("APPLICATIONS_OPEN_PENDING", "SCHEDULED"),
+    ]:
+        async for cycle in db["cycles"].find({"status": old, "updated_at": {"$lt": cutoff}}):
+            await db["cycles"].update_one(
+                {"_id": cycle["_id"], "status": old},
+                {"$set": {"status": restored, "updated_at": _clock.now()}},
+            )
+
+
+async def run_settlement(db, client):
+    from app.services.allotment_service import settle_cycle
+
+    async for cycle in db["cycles"].find({"status": "CLOSED"}):
+        await settle_cycle(db, client, str(cycle["_id"]))
+
+
 async def main():
     settings = get_settings()
     configure_logging(settings.LOG_LEVEL)
@@ -288,11 +292,25 @@ async def main():
     tick = 0
     while True:
         try:
+            await recover_lifecycle_claims(db)
+            from app.services.email_service import dispatch_outbox
+
+            await dispatch_outbox(db)
             await run_hold_reminders(db)
             await run_expire_holds(db, client)
             await run_open_window(db, client)
             await run_close_window(db, client)
+            from app.services.allotment_service import run_cascade
+
+            async for cycle in db["cycles"].find({"status": "ALLOTMENT_ACTIVE"}):
+                await run_cascade(db, client, str(cycle["_id"]))
             await run_close_cycle_check(db, client)
+            await run_settlement(db, client)
+            await db["job_locks"].update_one(
+                {"job_name": "worker_heartbeat"},
+                {"$set": {"last_seen_at": _clock.now()}},
+                upsert=True,
+            )
             tick += 1
             if tick % 20 == 0:
                 await run_invariant_check(db)
