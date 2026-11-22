@@ -5,10 +5,11 @@ import {
   DialogTitle, DialogContent, DialogActions, Alert, Stack,
 } from '@mui/material'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { listUsers, importUsers, enableUser, disableUser, unlockUser } from '../../api/admin'
+import { listUsers, importUsers, enableUser, disableUser, unlockUser, reissueActivation } from '../../api/admin'
 import { useAuth } from '../../auth/AuthContext'
 import LoadingSpinner from '../../components/common/LoadingSpinner'
 import ErrorAlert from '../../components/common/ErrorAlert'
+import { saveBlob } from '../../utils/download'
 import { formatDatetime } from '../../utils/dates'
 import { getErrorMessage } from '../../utils/errors'
 
@@ -57,6 +58,18 @@ export default function UsersPage() {
       setMutError(null)
       qc.invalidateQueries({ queryKey: ['admin-users'] })
     },
+    onError: (e) => setMutError(getErrorMessage(e)),
+  })
+
+  const downloadActivations = (rows) => {
+    saveBlob(new Blob([JSON.stringify(rows.map((row) => ({
+      ...row, url: `${window.location.origin}/activate?token=${encodeURIComponent(row.token)}`,
+    })), null, 2)], { type: 'application/json' }), 'fairnest-activation-links.json')
+  }
+
+  const activationMut = useMutation({
+    mutationFn: reissueActivation,
+    onSuccess: (row) => { setMutError(null); downloadActivations([row]) },
     onError: (e) => setMutError(getErrorMessage(e)),
   })
 
@@ -119,6 +132,9 @@ export default function UsersPage() {
                   <TableCell>{formatDatetime(u.created_at)}</TableCell>
                   <TableCell>
                     <Stack direction="row" spacing={1}>
+                      {u.status === 'INVITED' && currentUser?.role === 'SUPER_ADMIN' && (
+                        <Button size="small" disabled={activationMut.isPending} onClick={() => activationMut.mutate(u._id)}>Resend activation</Button>
+                      )}
                       {u.status === 'DISABLED' && (
                         <Button
                           size="small"
@@ -173,6 +189,9 @@ export default function UsersPage() {
             CSV columns: <code>roll_no, name, email, gender, year, program, hostel_code</code>
           </Typography>
           {importError && <Alert severity="error" sx={{ mb: 2 }}>{importError}</Alert>}
+          {importResult?.activation_tokens?.length > 0 && (
+            <Button onClick={() => downloadActivations(importResult.activation_tokens)}>Download all activation links</Button>
+          )}
           {importResult && (
             <Alert severity={importResult.errors > 0 ? 'warning' : 'success'} sx={{ mb: 2 }}>
               Created: {importResult.created} · Updated: {importResult.updated} · Errors: {importResult.errors}

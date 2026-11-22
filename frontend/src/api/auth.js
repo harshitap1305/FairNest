@@ -1,10 +1,10 @@
-import client from './client'
+import client, { refreshAccessToken } from './client'
 
 export const login = (identifier, password) =>
   client.post('/auth/login', { identifier, password }).then((r) => r.data)
 
 export const refreshSession = () =>
-  client.post('/auth/refresh').then((r) => r.data)
+  refreshAccessToken().then((access_token) => ({ access_token }))
 
 export const activate = (token, password) =>
   client.post('/auth/activate', { token, password }).then((r) => r.data)

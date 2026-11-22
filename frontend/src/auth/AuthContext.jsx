@@ -1,10 +1,14 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react'
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react'
 import { login as apiLogin, logout as apiLogout, refreshSession, getMe } from '../api/auth'
+import { clearPrivateQueries } from './session'
 import { setToken } from '../api/client'
+import { useQueryClient } from '@tanstack/react-query'
 
 const AuthContext = createContext(null)
 
 export function AuthProvider({ children }) {
+  const queryClient = useQueryClient()
+  const generation = useRef(0)
   const [user, setUser] = useState(null)
   const [accessToken, setAccessToken] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -15,24 +19,28 @@ export function AuthProvider({ children }) {
   }, [])
 
   const clearSession = useCallback(() => {
+    generation.current += 1
+    clearPrivateQueries(queryClient)
     setToken(null)
     setAccessToken(null)
     setUser(null)
-  }, [])
+  }, [queryClient])
 
   const silentRefresh = useCallback(async () => {
+    const started = generation.current
     try {
       const data = await refreshSession()
       const token = data?.access_token
+      if (started !== generation.current) return
       if (token) {
         storeToken(token)
         const me = await getMe()
-        setUser(me)
+        if (started === generation.current) setUser(me)
       } else {
         clearSession()
       }
     } catch {
-      clearSession()
+      if (started === generation.current) clearSession()
     } finally {
       setLoading(false)
     }
@@ -46,16 +54,20 @@ export function AuthProvider({ children }) {
   }, [silentRefresh, clearSession])
 
   const login = useCallback(async (identifier, password) => {
+    clearSession()
+    const started = generation.current
     const res = await apiLogin(identifier, password)
     const token = res?.access_token
+    if (started !== generation.current) return null
     if (token) {
       storeToken(token)
       const me = await getMe()
+      if (started !== generation.current) return null
       setUser(me)
       return me
     }
     return res
-  }, [storeToken])
+  }, [storeToken, clearSession])
 
   const logout = useCallback(async () => {
     try {
@@ -68,7 +80,9 @@ export function AuthProvider({ children }) {
   }, [clearSession])
 
   const refreshUser = useCallback(async () => {
+    const started = generation.current
     const me = await getMe()
+    if (started !== generation.current) return null
     setUser(me)
     return me
   }, [])

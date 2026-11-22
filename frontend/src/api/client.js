@@ -2,8 +2,10 @@ import axios from 'axios'
 
 // ─── Token store (in-memory only) ───────────────────────────────────────────
 let _accessToken = null
+let _sessionVersion = 0
 
 export function setToken(token) {
+  if (token === null) _sessionVersion += 1
   _accessToken = token
 }
 
@@ -43,6 +45,23 @@ client.interceptors.request.use(
 // Track whether a refresh is in-flight to avoid multiple concurrent refreshes
 let _refreshPromise = null
 
+export function refreshAccessToken() {
+  if (!_refreshPromise) {
+    const started = _sessionVersion
+    _refreshPromise = client.post('/auth/refresh').then((res) => {
+      if (started !== _sessionVersion) {
+        const error = new Error('Session changed during refresh')
+        error.sessionChanged = true
+        throw error
+      }
+      const token = res.data?.access_token
+      if (token) setToken(token)
+      return token
+    }).finally(() => { _refreshPromise = null })
+  }
+  return _refreshPromise
+}
+
 // Response interceptor: silent refresh on 401
 client.interceptors.response.use(
   (response) => response,
@@ -58,25 +77,13 @@ client.interceptors.response.use(
       originalRequest._retried = true
 
       try {
-        if (!_refreshPromise) {
-          _refreshPromise = client
-            .post('/auth/refresh')
-            .then((res) => {
-              const newToken = res.data?.access_token
-              if (newToken) setToken(newToken)
-              return newToken
-            })
-            .finally(() => {
-              _refreshPromise = null
-            })
-        }
-
-        const newToken = await _refreshPromise
+        const newToken = await refreshAccessToken()
         if (newToken) {
           originalRequest.headers.Authorization = `Bearer ${newToken}`
           return client(originalRequest)
         }
       } catch (_refreshError) {
+        if (_refreshError.sessionChanged) return Promise.reject(_refreshError)
         setToken(null)
         window.dispatchEvent(new CustomEvent('auth:logout'))
         return Promise.reject(_refreshError)

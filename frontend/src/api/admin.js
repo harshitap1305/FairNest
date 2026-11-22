@@ -90,3 +90,6 @@ export const verifyAccessibility = (userId, data) =>
 
 export const listAllotments = (params = {}) =>
   client.get('/admin/allotments', { params }).then((r) => r.data)
+
+export const reissueActivation = (userId) =>
+  client.post(`/admin/users/${userId}/activation`).then((r) => r.data)
