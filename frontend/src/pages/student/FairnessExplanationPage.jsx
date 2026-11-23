@@ -21,7 +21,7 @@ const FAQ = [
   },
   {
     q: 'How is a room confirmed?',
-    a: 'There is no payment step. When offered a HELD room, every group member clicks Accept before the hold expires to confirm the room.',
+    a: 'When offered a HELD room, every group member clicks Accept before the hold expires to confirm the room.',
   },
   {
     q: 'What happens at cycle settlement?',

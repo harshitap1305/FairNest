@@ -1,6 +1,6 @@
 import client, { generateIdempotencyKey } from './client'
 
-// NO payment APIs — flow is HELD -> all members accept -> CONFIRMED
+// Confirmation flow is HELD -> all members accept -> CONFIRMED
 
 export const getMyAllotment = (cycleId) =>
   (cycleId

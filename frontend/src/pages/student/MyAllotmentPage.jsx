@@ -44,7 +44,7 @@ export default function MyAllotmentPage() {
         <Card elevation={2}>
           <CardContent>
             <Typography color="text.secondary">
-              You have no allotment yet. Once allocation runs for your cycle, any room offered to your group will appear here for member acceptance (no payment step).
+              You have no allotment yet. Once allocation runs for your cycle, any room offered to your group will appear here for member acceptance.
             </Typography>
           </CardContent>
         </Card>

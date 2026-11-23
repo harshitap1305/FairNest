@@ -31,7 +31,7 @@ const STATUS_COLOR = {
 
 /**
  * Panel shown when a student has a HELD allotment.
- * No payment UI — flow is HELD -> all members accept -> CONFIRMED.
+ * Confirmation flow is HELD -> all members accept -> CONFIRMED.
  */
 export default function HoldPanel({ allotment }) {
   const { user } = useAuth()
@@ -146,7 +146,7 @@ export default function HoldPanel({ allotment }) {
         </List>
       </Card>
 
-      {/* Action buttons — NO payment */}
+      {/* Acceptance actions */}
       <Stack direction="row" spacing={2}>
         <Button
           variant="contained"

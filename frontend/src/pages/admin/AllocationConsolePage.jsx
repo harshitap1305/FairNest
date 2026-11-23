@@ -177,7 +177,7 @@ export default function AllocationConsolePage() {
       <ConfirmDialog
         open={confirmRun}
         title="Run Allocation"
-        message={`This will execute Round-1 allocation for cycle "${selectedCycle?.name}". Rooms will be HELD pending member acceptance (no payment step). Continue?`}
+        message={`This will execute Round-1 allocation for cycle "${selectedCycle?.name}". Rooms will be HELD pending member acceptance. Continue?`}
         onConfirm={() => { setConfirmRun(false); runMut.mutate() }}
         onCancel={() => setConfirmRun(false)}
       />

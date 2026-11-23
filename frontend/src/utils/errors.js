@@ -27,7 +27,7 @@ export const API_ERRORS = {
   VERSION_CONFLICT: 'Application was modified concurrently. Please refresh and try again.',
   IDEMPOTENCY_CONFLICT: 'Duplicate request with conflicting payload.',
 
-  // Allotment (NO payment flow — hold acceptance only)
+  // Allotment acceptance
   ALLOTMENT_NOT_FOUND: 'Allotment not found.',
   HOLD_EXPIRED: 'The hold deadline has expired.',
   ALREADY_CONFIRMED: 'Allotment is already confirmed.',
