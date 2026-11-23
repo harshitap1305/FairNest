@@ -17,7 +17,7 @@ def configure():
     from app.core.config import Settings, get_settings
 
     uri = os.environ.get("FAIRNEST_BROWSER_MONGO_URI", "mongodb://127.0.0.1:27017/?replicaSet=rs0")
-    database = os.environ.get("FAIRNEST_BROWSER_MONGO_DB", "fairnest_browser_phase6")
+    database = os.environ.get("FAIRNEST_BROWSER_MONGO_DB", "fairnest_browser_verification")
     if not database.startswith("fairnest_browser_"):
         raise ValueError("Browser fixtures require a dedicated fairnest_browser_* database")
     # Override every app field, so a developer's local production .env cannot

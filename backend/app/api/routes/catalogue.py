@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import gzip
 
+import orjson
 from fastapi import APIRouter, Depends, Query, Request
-from fastapi.responses import ORJSONResponse
 from pymongo.errors import DuplicateKeyError
 from starlette.responses import Response
 
@@ -143,7 +143,7 @@ async def list_cycle_rooms(
         with section("room_sort"):
             result.sort(key=lambda r: (r.get("floor_no", 0), _room_sort_key(r.get("room_no", ""))))
         with section("encode"):
-            body = ORJSONResponse(result).body
+            body = orjson.dumps(result, option=orjson.OPT_NON_STR_KEYS | orjson.OPT_SERIALIZE_NUMPY)
         with section("compress"):
             compressed = (
                 gzip.compress(body, compresslevel=1, mtime=0) if len(body) >= 1024 else None

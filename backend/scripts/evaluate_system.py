@@ -178,7 +178,13 @@ async def seed_allocation_case(db, users, now, index):
 
 
 async def main(
-    out, load_only=False, api_instances=2, allocation_runs=3, driver="users", distinct_accepts=False
+    out,
+    load_only=False,
+    api_instances=2,
+    allocation_runs=3,
+    driver="users",
+    distinct_accepts=False,
+    journal_interval_ms=100,
 ):
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
@@ -197,6 +203,8 @@ async def main(
             "load_only": load_only,
             "driver": driver,
             "distinct_accepts": distinct_accepts,
+            "journal_interval_ms": journal_interval_ms,
+            "write_concern": "majority",
         },
     }
     children = []
@@ -250,6 +258,8 @@ async def main(
                 "evalrs",
                 "--oplogSize",
                 "64",
+                "--journalCommitInterval",
+                str(journal_interval_ms),
             ],
             f"mongo{index}",
         )
@@ -272,6 +282,10 @@ async def main(
         await direct.close()
         client = AsyncMongoClient(uri, w="majority", tz_aware=True)
         await wait_until(lambda: client.admin.command("ping"))
+        replica_config = (await client.admin.command("replSetGetConfig"))["config"]
+        result["configuration"]["majority_journaling"] = replica_config.get(
+            "writeConcernMajorityJournalDefault", True
+        )
         from app.core.config import get_settings
         from app.core.security import create_access_token
         from app.db.indexes import create_indexes
@@ -754,17 +768,11 @@ async def main(
                 }
 
             if allocation_runs:
-                from app.repositories.catalogue import room_availability_pipeline
-
-                plan = await db.command(
-                    "explain",
-                    {
-                        "aggregate": "room_inventory",
-                        "pipeline": room_availability_pipeline(scale_cid, {}),
-                        "cursor": {},
-                    },
-                    verbosity="executionStats",
+                from app.repositories.catalogue import (
+                    AVAILABILITY_INVENTORY_PROJECTION,
+                    AVAILABILITY_ROOM_PROJECTION,
                 )
+
                 indexes = set()
 
                 def collect_indexes(value):
@@ -772,17 +780,43 @@ async def main(
                         for name, item in value.items():
                             if name == "indexName":
                                 indexes.add(item)
-                            elif name == "indexesUsed":
-                                indexes.update(item)
                             collect_indexes(item)
                     elif isinstance(value, list):
                         for item in value:
                             collect_indexes(item)
 
-                collect_indexes(plan)
+                plans = {}
+                for name, collection, query, projection in [
+                    (
+                        "inventory",
+                        "room_inventory",
+                        {"cycle_id": scale_cid},
+                        AVAILABILITY_INVENTORY_PROJECTION,
+                    ),
+                    (
+                        "room_metadata",
+                        "rooms",
+                        {"_id": {"$in": [r["_id"] for r in scale_rooms]}},
+                        AVAILABILITY_ROOM_PROJECTION,
+                    ),
+                ]:
+                    plan = await db.command(
+                        "explain",
+                        {"find": collection, "filter": query, "projection": projection},
+                        verbosity="executionStats",
+                    )
+                    collect_indexes(plan)
+                    plans[name] = {
+                        "collection_scan": '"COLLSCAN"'
+                        in json.dumps(plan["queryPlanner"], default=str),
+                        "returned": plan["executionStats"]["nReturned"],
+                        "docs_examined": plan["executionStats"]["totalDocsExamined"],
+                    }
                 result["availability_query_plan"] = {
-                    "collection_scan": '"COLLSCAN"' in json.dumps(plan, default=str),
+                    "strategy": "batched_indexed_reads",
+                    "collection_scan": any(plan["collection_scan"] for plan in plans.values()),
                     "indexes_used": sorted(indexes),
+                    "queries": plans,
                 }
                 admin_id = ObjectId()
                 await db.users.insert_one(
@@ -1030,6 +1064,13 @@ if __name__ == "__main__":
     )
     parser.add_argument("--allocation-runs", type=int, choices=range(0, 11), default=3)
     parser.add_argument(
+        "--journal-interval-ms",
+        type=int,
+        choices=range(1, 501),
+        default=100,
+        help="Explicit MongoDB journal interval; lower intervals trade more disk I/O for shorter journal waits, without disabling majority journaling",
+    )
+    parser.add_argument(
         "--driver",
         choices=("users", "shared", "aiohttp"),
         default="users",
@@ -1044,5 +1085,6 @@ if __name__ == "__main__":
             args.allocation_runs,
             args.driver,
             args.distinct_accepts,
+            args.journal_interval_ms,
         )
     )

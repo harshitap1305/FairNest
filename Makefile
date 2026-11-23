@@ -29,12 +29,13 @@ evaluate-sim:
 	cd simulator && python -m simulator.evaluation --seeds 30 --cycles 20 --out ../evaluation/simulation
 
 evaluate-system:
-	python backend/scripts/evaluate_system.py --out evaluation/system-final
+	python backend/scripts/evaluate_system.py --out evaluation/system-latest
 
 # Evaluated capacity profile: disposable processes, independent load-driver cross-check.
-# Install backend/requirements-evaluation.txt first; see the phase 3 report for limits.
+# Install backend/requirements-evaluation.txt first; see the current capacity report.
+JOURNAL_INTERVAL_MS ?= 100
 evaluate-performance:
-	MONGO_MIN_POOL_SIZE=8 MONGO_MAX_CONNECTING=8 python backend/scripts/evaluate_system.py --load-only --driver aiohttp --api-instances 8 --distinct-accepts --out evaluation/performance-latest
+	MONGO_MIN_POOL_SIZE=8 MONGO_MAX_CONNECTING=8 python backend/scripts/evaluate_system.py --load-only --driver aiohttp --api-instances 8 --distinct-accepts --journal-interval-ms $(JOURNAL_INTERVAL_MS) --out evaluation/performance-latest
 
 test-sim:
 	cd simulator && python -m pytest tests -q

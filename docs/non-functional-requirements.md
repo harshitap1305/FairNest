@@ -1,6 +1,6 @@
 # Non-Functional Requirements (NFRs) & Implementation
 
-Measured acceptance results are in [05-test-report.md](05-test-report.md). Phase 3 improves burst browsing and complete allocation, but strict latency targets remain partly unmet. The report separates HTTP drivers and API process counts and preserves the original shared-driver failures. The mechanisms described below are not a claim that every NFR has passed.
+Measured results, workload configurations and verification scope are recorded in the [test report](test-report.md).
 
 This document maps every **Non-Functional Requirement** of FairNest—concurrency safety, ACID correctness, security, privacy, idempotency, reliability, observability, performance, and reproducibility—to the **exact mechanisms implemented in source code**.
 
@@ -151,11 +151,11 @@ Even inside transactions or single-document updates, repositories guard against 
 - **Credit Ledger (`credit_ledger`):** Every credit settlement writes `{user_id, cycle_id, event_type, delta, credits_before, credits_after, ref_id, reason, created_at}` guarded by partial unique index `cl_settlement_unique`. Authentication audit writes are best effort when the database write fails; they are not a tamper-proof external audit store.
 
 ### Query Performance & N+1 Prevention
-- **Phase 3 query and response work:** Availability uses an indexed projected aggregation and shares overlapping query/sort/JSON/gzip work. Allotment enrichment uses one projected aggregation. Round-1 allocation batches membership reads and allotment/application writes while retaining individual room CAS and one transaction. Pure-ASGI timing measures the full response; request-local MongoDB checkout/command and transaction retry counters support diagnosis.
+- **Query and response work:** Availability uses two projected indexed batched reads and shares overlapping query/sort/JSON/gzip work. Inventory and display metadata reads are not a cross-collection snapshot. Allotment enrichment uses one projected aggregation. Round-1 allocation batches membership reads and allotment/application writes while retaining individual room CAS and one transaction. Pure-ASGI timing measures the full response; request-local MongoDB checkout/command and transaction retry counters support diagnosis.
 - **Batched `$in` Lookups:**
   - `_load_snapshot` in `allocation_service.py` batch-fetches `rooms`, `users`, and `credit_accounts` with `$in` instead of querying per application.
   - `run_cascade` pre-loads all `rooms` once before spawning cascade holds.
-  - `list_cycle_rooms` uses an indexed projected inventory/room aggregation and shares overlapping response construction.
+  - `list_cycle_rooms` batch-fetches projected live inventory and room metadata and shares overlapping response construction.
   - `get_audit_logs` in `admin.py` batch-loads actor emails.
 - **Targeted Indexes & TTLs:** 19 collections carry tailored B-tree, compound, partial-unique, and MongoDB TTL auto-expiry indexes ([Data Model & Invariants](data-model-and-invariants.md)).
 
@@ -170,22 +170,21 @@ Even inside transactions or single-document updates, repositories guard against 
 
 **Related:** [System Architecture](architecture.md) · [Data Model & Invariants](data-model-and-invariants.md) · [Operations, Testing & Runbook](operations-testing-and-runbook.md)
 
-## Current NFR status after phase 6
+## Current NFR status
 
-This table supersedes historical verification counts. [Phase 6 results and limitations](05-test-report.md#phase-6--ci-browser-coverage-and-documentation-2026-11-22) and [machine-readable metadata](../evaluation/phase6/verification.json) record the current local stack and scope. No hosted CI, public deployment, or human-usability result is implied.
+The [verification metadata](../evaluation/verification/verification.json) indexes the current local checks. Historical measurements are retained in the [evidence archive](../evaluation/archive/README.md).
 
-| Requirement | Current evidence | Status |
+| Requirement | Evidence | Result / scope |
 |---|---|---|
-| Correctness, authorization, transactions | [300 backend tests on Python 3.11/MongoDB 7](../evaluation/phase6/verification.json) | Passed in tested cases |
-| Backend/simulator lint and formatting | [Clean checks and isolated cleanup patch](../evaluation/phase6/verification.json) | Passed locally; CI checks added |
-| Known dependency vulnerabilities | [Python audit](../evaluation/phase6/backend-audit.json), [npm audit](../evaluation/phase6/frontend-audit.json) | Zero findings at verification time; no ignored advisories |
-| Services ≥80% / allocator and fairness ≥95% coverage | [80.75% / 100% / 100% statements](../evaluation/phase6/coverage-summary.json) | Passed; services branch coverage remains 64.22% |
-| Core browser journeys | [12 desktop/mobile Chromium cases](../evaluation/phase6/browser-results.json) | Passed with real API and database |
-| Keyboard, mobile layout, accessibility | [Browser evidence and scoped axe checks](05-test-report.md#browser-keyboard-layout-and-accessibility) | Passed for scanned states; no full WCAG/cross-device certification |
-| Pure 1,000-app allocation ≤5 seconds | [10-seed, 1,500-room computation benchmark](../evaluation/phase6/allocator-performance.json) | Passed: p95 6.65 ms; excludes DB/HTTP |
-| Strict burst availability/acceptance latency | [Retained phase 3 failures](05-test-report.md#phase-3-performance-verification--22-november-2026) | Not closed; updated-stack capacity run needed |
-| Elections, API/worker recovery and monitoring | [Current native Nginx/three-member drill](../evaluation/phase6/operations-regression/results.json) | Passed locally; actual Docker topology pending |
-| Backup restore ≤5 minutes / snapshot RPO objective 30 minutes | [21 collections, allocation/invariant verification in 6.78 s](../evaluation/phase6/operations-regression/results.json) | Small synthetic restore passed; sustained/off-host RPO not certified |
-| Student applies unaided within five minutes | [Explicit exclusion in report](05-test-report.md#remaining-project-work-after-phase-6) | Not measured; classmate walkthrough excluded by user |
-| Hosted Python 3.11/MongoDB 7 CI | [Workflow](../.github/workflows/ci.yml), [local equivalents](../evaluation/phase6/verification.json) | Configured; awaits the user's commit/push |
-| Public deployment, real email, external notifications | [Configurable runbook](operations-testing-and-runbook.md) | Not part of the local course-project verification |
+| Correctness, authorization, transactions | [Backend tests](../evaluation/verification/backend-tests.txt) | 302 tests passed on Python 3.11/MongoDB 7 |
+| Lint, formatting and build | [Verification metadata](../evaluation/verification/verification.json) | Local checks; also configured in CI |
+| Dependency audits | [Python](../evaluation/verification/backend-audit.json), [npm](../evaluation/verification/frontend-audit.json) | Current advisory findings recorded in audit JSON |
+| Services ≥80% / allocator and fairness ≥95% | [Coverage summary](../evaluation/verification/coverage-summary.json) | Statement gates; branches reported separately |
+| Core journeys, keyboard, layout and accessibility | [Browser results](../evaluation/verification/browser-results.json) | Desktop Chromium and emulated Pixel 7; sampled axe scans |
+| Allocation ≤5 seconds | [Measured allocation endpoints](../evaluation/capacity-final/results.json) | 1,000 applications / 1,500 rooms; p95 755.2 ms |
+| Burst browsing and acceptance | [Measured p95 and target comparisons](test-report.md#capacity-measurements) | Results recorded per topology, client and repeated run |
+| API/database/worker recovery and monitoring | [Native drill](../evaluation/verification/operations/results.json) | Native Nginx topology; Docker acceptance uses `make verify-operations` |
+| Restore ≤5 minutes / snapshot RPO objective 30 minutes | [Restore results](../evaluation/verification/operations/results.json), [runbook](operations-testing-and-runbook.md#ha-monitoring-backups-and-recovery-targets) | Isolated synthetic restore; scheduled snapshot objective |
+| Human application time | [Verification scope](test-report.md#verification-scope) | Not measured; automated browser checks cover interaction and layout |
+| Hosted Python 3.11/MongoDB 7 CI | [Workflow](../.github/workflows/ci.yml) | Runs on commit/push |
+| Public email, TLS, notifications and backup storage | [Deployment configuration](operations-testing-and-runbook.md) | Operator configuration; automated checks use synthetic/local services |

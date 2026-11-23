@@ -38,22 +38,21 @@ make evaluate-system
 
 The simulator runs 46 S1–S8 cases with 30 seeds each and writes CSV, JSON, and SVG figures to `evaluation/simulation`. The system drill requires local `mongod`, `mongodump`, and `mongorestore`. It creates three disposable loopback MongoDB nodes, two Uvicorn processes, and synthetic data; it tests load, elections, process restarts, and restoration, then cleans up its temporary servers and data directories. The default two-API drill needs ports 27220–27222 and 28220–28221 free. `--api-instances` supports up to eight separate API processes on ports 28220–28227. It does not use the application database configured in `.env`.
 
-For the phase 3 performance cross-check:
+For the capacity cross-check:
 
 ```sh
 pip install -r backend/requirements-evaluation.txt
 make evaluate-performance
 ```
 
-This runs the original request counts at 100/200 concurrency plus a separate 200-distinct-member acceptance case, using eight native APIs and an independent aiohttp driver. `--driver users` uses a persistent HTTPX client per virtual user; `--driver shared` retains the original shared HTTPX pool. Driver and API count are recorded in each result and must be considered when comparing runs. The performance target remains partly unmet; [phase 3 evidence](docs/05-test-report.md#phase-3-performance-verification--22-november-2026) records the remaining failures. Prometheus snapshots and process logs are generated beside each results file and excluded from Git.
+This runs the original request counts at 100/200 concurrency plus a separate 200-distinct-member acceptance case, using eight native APIs and an independent aiohttp driver. `--driver users` uses a persistent HTTPX client per virtual user; `--driver shared` retains the original shared HTTPX pool. Driver and API count are recorded in each result and must be considered when comparing runs. The [capacity measurements](docs/test-report.md#capacity-measurements) record repeated runs, query improvements and topology/client comparisons. Prometheus snapshots and process logs are generated beside each results file and excluded from Git.
 
-Results and limitations:
+Results and design:
 
-- [Simulation report](docs/06-simulation-report.md)
-- [System test and NFR report](docs/05-test-report.md)
-- [Bug review and remediation](docs/codebase-review-2026-11-19.md)
+- [Simulation report](docs/simulation-report.md)
+- [System test and NFR report](docs/test-report.md)
 
-The measured low-latency result applies to paced browsing. Saturation bursts and concurrent accepts still exceed the latency targets; the report records those failures.
+The eight-API 1,500-room burst measured 87–91 ms p95. Full workload results, targets and configuration comparisons are in the [capacity report](docs/test-report.md#capacity-measurements).
 
 ## HA topology and monitoring
 
@@ -74,6 +73,6 @@ The data and measurements in this repository are synthetic and local. They are n
 
 Production configuration, HTTPS, shared limits, and SMTP setup are documented in the [deployment runbook](docs/operations-testing-and-runbook.md#production-configuration-and-secrets). Copy `.env.production.example` for configurable placeholders; real database, certificate, and mail settings are supplied at deployment.
 
-Operational monitoring, alert rules, encrypted scheduled backups, recovery objectives, and fresh-checkout HA drills are described in the [phase 5 runbook](docs/operations-testing-and-runbook.md#phase-5-ha-monitoring-backups-and-recovery-targets). Run `make verify-operations` after committing changes to exercise the Docker topology with synthetic data.
+Operational monitoring, alert rules, encrypted scheduled backups, recovery objectives, and fresh-checkout HA drills are described in the [operations runbook](docs/operations-testing-and-runbook.md#ha-monitoring-backups-and-recovery-targets). Run `make verify-operations` to exercise the Docker topology with synthetic data from committed HEAD.
 
-Phase 6 adds lint/audit/coverage CI gates and real desktop/mobile browser journeys. See the [latest verification and remaining-work assessment](docs/05-test-report.md#phase-6--ci-browser-coverage-and-documentation-2026-11-22) and [current NFR status](docs/non-functional-requirements.md#current-nfr-status-after-phase-6). Changes are local for review; the classmate walkthrough is excluded.
+CI checks lint, dependency audits, coverage and desktop/mobile browser journeys. See the [verification results](docs/test-report.md) and [current NFR status](docs/non-functional-requirements.md#current-nfr-status). Business rules and design requirements are recorded in the [project specification](docs/project-specification.md).

@@ -1,7 +1,0 @@
-Title: Normalize Python lint and formatting
-
-The isolated lint-cleanup.patch contains import/type-annotation cleanup, consistent 100-column formatter configuration, and the patched Black pin. It excludes browser journeys, coverage gates, runtime dependency upgrades, and application UI fixes.
-
-Validation: Ruff and Black pass across backend and simulator. The phase 6 regression report records the complete runtime checks.
-
-Local handoff: per the user's instruction, no commits, pushes, or PRs are created. Apply this patch on a dedicated branch based on commit 8213235 if a separate cleanup PR is desired.

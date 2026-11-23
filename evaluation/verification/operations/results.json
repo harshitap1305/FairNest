@@ -1,0 +1,66 @@
+{
+  "api_down_alert_fired": true,
+  "api_failover_seconds": 0.004381544997158926,
+  "backup": {
+    "archive": "fairnest-20261123T050357238926Z-f0bc66ba.cms",
+    "bytes": 7199,
+    "collections": 21,
+    "duration_seconds": 0.09485199199843919
+  },
+  "confirmed_after_failures": 2,
+  "docker_runtime_verified": false,
+  "election_recovery_seconds": 1.4567095839993272,
+  "email_worker_recovery_seconds": 1.022435642000346,
+  "injected_alerts_fired": [
+    "FairNestEmailBacklog",
+    "FairNestInvariantViolation",
+    "FairNestOverdueHolds"
+  ],
+  "lifecycle_worker_recovery_seconds": 1.231819639000605,
+  "mode": "native",
+  "passed": true,
+  "restore": {
+    "allocation_records_verified": 1,
+    "counts": {
+      "allocation_runs": 1,
+      "allotments": 2,
+      "applications": 2,
+      "audit_logs": 1,
+      "credit_accounts": 2,
+      "credit_ledger": 2,
+      "cycles": 1,
+      "floors": 0,
+      "groups": 2,
+      "hostels": 1,
+      "idempotency_keys": 0,
+      "job_locks": 19,
+      "memberships": 2,
+      "notifications": 4,
+      "outbox": 0,
+      "rate_limits": 0,
+      "refresh_tokens": 0,
+      "role_grants": 0,
+      "room_inventory": 2,
+      "rooms": 2,
+      "users": 3
+    },
+    "database": "fairnest_restore_bad98729a0fd48768c8000b2f48116d4",
+    "duration_seconds": 4.780718090998562,
+    "invariant_violations": 0
+  },
+  "scraped_targets": 4,
+  "source_commit": "70c9944e5d57d96b27d1bb2b6e7e91914183c418",
+  "targets_seconds": {
+    "api_recovery": 15,
+    "election_recovery": 30,
+    "restore": 300,
+    "snapshot_rpo": 1800,
+    "worker_recovery": 30
+  },
+  "traffic": {
+    "errors": 0,
+    "max_seconds": 1.4565541279989702,
+    "requests": 1554
+  },
+  "uncommitted_source": true
+}

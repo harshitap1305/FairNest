@@ -1,22 +1,13 @@
-# Hostel Allotment System: Detailed Technical Implementation Plan
+# Hostel Allotment System: Technical Specification
 
 **Project:** Fairness-Based Hostel Allotment with Group Preferences and a Credit System
 **Course:** Computer System Design (Booking Systems theme)
 **Stack:** React (JavaScript) · Python FastAPI · MongoDB
 **Deliverables:** (1) working web application, (2) simulator that compares allocation policies, (3) tests, performance numbers, and an analysis of advantages and limitations.
 
-> **Revision 2 (what changed):** this version adds four things, each folded into the sections shown.
->
-> | # | Requirement | Where it lives |
-> |---|---|---|
-> | 1 | **Admin roles are granted by email.** A super admin types an email and a role (and which hostels). It takes effect as soon as that person has an account, even if they have not signed up yet. | §3, §4.4, §8.14 |
-> | 2 | **Rooms are entered as a comma-separated list** (`201, 202, 203:3, 204`). The system turns it into individual rooms, with a preview before saving. | §8.0 (R-INV-8), §11.2, §13.1 |
-> | 3 | **Releases are fully controlled by the hostel admin.** No fixed day. The admin picks when it opens (now or later) and when it closes, and can extend, close early, reopen or cancel. | §6.1, §8.12, §11.3 |
-> | 4 | **Hostel scoping.** Every student carries a hostel ID. A release is tied to one hostel, so a boy never sees or applies to a girls' hostel release (and the reverse). Hostel admins only manage their own hostel. | §3, §8.13, §7.1 |
->
 > Scale used throughout: **about 300 students competing for 100 beds**, in rooms of 1 to 4 beds, with solo and group applicants and a few very popular rooms.
 
-> This plan implements the "hostel" slice of the HLD. It reuses the HLD's ideas (hold → confirm, atomic inventory update, idempotency, request window, weighted lottery, credits, commit-reveal seed) and maps them onto **MongoDB** instead of PostgreSQL.
+> This specification describes the "hostel" slice of the HLD. It reuses the HLD's ideas (hold → confirm, atomic inventory update, idempotency, request window, weighted lottery, credits, commit-reveal seed) and maps them onto **MongoDB** instead of PostgreSQL.
 
 ---
 
@@ -39,9 +30,9 @@
 15. [Non-Functional Requirements and How They Are Met](#15-non-functional-requirements-and-how-they-are-met)
 16. [Testing Strategy](#16-testing-strategy)
 17. [Simulator & Evaluation Plan](#17-simulator--evaluation-plan)
-18. [The 8 Phases](#18-the-8-phases)
-19. [Risks, Priorities & Definition of Done](#19-risks-priorities--definition-of-done)
-20. [Appendix: Config, Docker, Env, References](#20-appendix-config-docker-env-references)
+18. [Verification](#18-verification)
+19. [Operational Requirements](#19-operational-requirements)
+20. [Configuration and References](#20-configuration-and-references)
 
 ---
 
@@ -771,7 +762,7 @@ At the start of a new cycle: `credits = C_INIT + round((credits − C_INIT) × c
 2. **After allocation:** `seed_revealed`, `algorithm_version`, the `credit_snapshot` of every application and the ordered list are visible to the auditor.
 3. **Verification:** `scripts/verify_allocation.py --cycle <id>` (or the Auditor page) checks `sha256(seed) == commitment`, recomputes the order and allotments, and compares `output_hash`.
 4. **Student explanation:** "Your group's weight was 5 (credits 2, 4, 6). You were placed 17th of 140. Your rank-1 and rank-3 rooms were already full; you received your rank-2 room. Your credits change by −2 each after the cycle closes."
-5. **Limitation (state it honestly in the report):** an admin with database access could read `seed_secret` before the reveal. A stronger design uses a public randomness source or multiple parties' commitments. That is documented as future work.
+5. **Seed access:** an admin with database access could read `seed_secret` before the reveal. A stronger design uses a public randomness source or multiple parties' commitments. That is documented as future work.
 
 ### 9.8 Fairness metrics (computed by the reports API and the simulator)
 
@@ -1071,8 +1062,8 @@ hostel-allotment/
 │   ├── 02-rulebook.md               # §8 rules (R-xxx ids)
 │   ├── 03-fairness-spec.md          # §9
 │   ├── 04-api.md                    # exported OpenAPI summary
-│   ├── 05-test-report.md            # concurrency, failover, load results
-│   ├── 06-simulation-report.md      # plots, tables, analysis
+│   ├── test-report.md            # concurrency, failover, load results
+│   ├── simulation-report.md      # plots, tables, analysis
 │   └── adr/                         # decisions: 0001-mongo-transactions.md, 0002-pymongo-async.md, 0003-commit-reveal.md
 │
 ├── backend/
@@ -1341,7 +1332,7 @@ All jobs run in the **worker process** (`python -m app.worker`) and are **idempo
 | **Observability** | Diagnose any failure from logs | JSON logs with `request_id`, per-request timing, `/health/live` and `/health/ready`, optional `/metrics` (request rate, latency, holds active, invariant violations), job heartbeat logs | Manual checks, dashboards (optional Grafana) |
 | **Maintainability** | New policy added without touching the core | Layered architecture, pure allocator/fairness packages, policy as data (cycle config), ADR documents, lint/format/type checks, CI | CI green, code review checklist |
 | **Testability** | Deterministic tests | Injectable clock, seeded randomness, pure functions, factories | Coverage target of 80% on services and 95% on allocator/fairness |
-| **Usability** | Student completes apply flow in under 5 minutes without help | Guided stepper, drag-to-rank with keyboard alternative, clear errors, countdowns, plain-language explanations | Walkthrough with 3 to 5 classmates, notes in the report |
+| **Usability** | Student completes apply flow in under 5 minutes without help | Guided stepper, drag-to-rank with keyboard alternative, clear errors, countdowns, plain-language explanations | Human task-completion study; not part of the automated checks |
 | **Reproducibility** | Same seed gives same result in app and simulator | Single shared allocator, seeded HMAC randomness, config files, fixed simulator seeds | Cross-check test (app run vs simulator on the same input) |
 | **Portability** | One command to run | Docker Compose, `.env.example`, `make up`, `make seed` | Fresh-clone test on another machine |
 
@@ -1456,7 +1447,7 @@ Compare allocation **policies** on fairness and efficiency using the **same allo
 
 - **Seeds:** at least 30 independent seeds per scenario. Report mean ± 95% confidence interval.
 - **Metrics:** all of §9.8 (Jain's index, success by credit band, average rank, top-1/top-3 rate, group vs solo success, longest losing streak, % never allotted, concentration, forfeit rate, empty rooms, cascade rounds).
-- **Outputs:** CSV per scenario, plots (bar/line with error bars), a summary table, and the interpretation in `docs/06-simulation-report.md`.
+- **Outputs:** CSV per scenario, plots (bar/line with error bars), a summary table, and the interpretation in `docs/simulation-report.md`.
 - **Honesty rule:** report results even if credit weighting does not win everywhere. The limitations section lists where it does not.
 - **Data note:** the simulator uses synthetic data unless the team collects real hostel preference data (for example a survey). Say this explicitly in the report.
 
@@ -1469,294 +1460,21 @@ python -m simulator.experiments --all            # runs S1..S7, writes tables an
 
 ---
 
-## 18. The 8 Phases
+## 18. Verification
 
-Effort is given in **person-days** (assumption: 3 team members, so about 3 to 4 calendar weeks in parallel). Each phase ends with a demo-able increment and passing tests.
+Current implementation checks, capacity measurements and operational recovery evidence are recorded in the [test report](test-report.md). Reproduction commands are in the [runbook](operations-testing-and-runbook.md).
 
-### Phase 1: Foundation & Tooling (3 days)
+## 19. Operational Requirements
 
-**Goal:** a running skeleton of all three parts, with the replica-set database.
+Allocation writes require a MongoDB replica set and majority write concern. Confirmation, cascade and credit settlement preserve transactional inventory and ledger invariants. Concurrent acceptance and retries must not confirm a room twice.
 
-| Task | Details |
-|---|---|
-| Repo and structure | Create the §12 skeleton, `.gitignore`, `README`, `Makefile` |
-| Docker Compose | `mongo` as a **single-node replica set** (healthcheck initiates it), `backend`, `worker`, `frontend`. Provide `docker-compose.ha.yml` placeholder for later |
-| Backend core | `config.py`, `logging.py`, `middleware.py` (request-id), `errors.py` + handlers, `clock.py`, FastAPI app with lifespan creating the `AsyncMongoClient`, `/health/live` and `/health/ready` |
-| DB layer | `client.py` (w=majority, tz_aware), `transactions.py` (`with_transaction` wrapper), `indexes.py` and `validators.py` stubs run at startup |
-| Frontend skeleton | Vite React app, router, MUI theme, Axios client, layout shell, login placeholder |
-| Tooling | ruff/black, ESLint/Prettier, pytest config, GitHub Actions (backend tests with Mongo service, frontend build) |
-| ADRs | Why MongoDB transactions, why PyMongo async (Motor deprecated), why modular monolith |
+The [operations runbook](operations-testing-and-runbook.md) describes configuration, monitoring, backup retention, recovery targets and restore verification. The [test report](test-report.md) records execution results and verification scope.
 
-**Deliverable:** `make up` starts everything. `/health/ready` reports DB OK. CI passes on an empty test.
-**Acceptance:** a test creates a transaction successfully on the replica set.
+## 20. Configuration and References
 
-### Phase 2: Authentication, RBAC, Users & Role Grants (5 days)
+Configuration examples and dependency versions are maintained with the executable project:
 
-**Goal:** secure login and role-based access for all roles, with hostel scoping and role grants by email.
-
-| Task | Details |
-|---|---|
-| Users | `users` model, repository, unique indexes, CSV import (`scripts/import_students.py` and `POST /admin/users/import`) |
-| Activation and login | §4: Argon2id, JWT access token, rotating refresh (httpOnly cookie), reuse detection, lockout, password rules, rate limiting |
-| Reset and sessions | forgot/reset, change password, logout, logout-all, session list |
-| RBAC | `permissions.py` (`require_roles`), object-level helpers, deny-by-default review |
-| Audit | `audit_service` + `audit_logs`, log auth events and admin actions |
-| Credit accounts | Create the account with `C_INIT` at activation |
-| Frontend | Login, Activate, Forgot/Reset pages, `AuthContext`, silent refresh, `RoleRoute`, role-based sidebar, Admin Users page |
-| Seed | `create_super_admin.py` for the first super admin (admin, warden, auditor come from role grants) |
-| Role grants by email | `role_grants` collection, `role_grant_service`, `POST/GET/DELETE /admin/role-grants`, pending grants applied on activation, revoke bumps `token_version` (§4.4, R-ROLE) |
-| Hostel IDs | `hostel_ids` on students (CSV `hostel_code`), `managed_hostel_ids` on staff, `core/scope.py` helper used by every router (R-SCOPE) |
-
-**Deliverable:** all roles can log in and see only their menus. Super admin imports 300 demo students with hostel IDs and grants an admin role to an email.
-**Acceptance:** T13, T15, T21, T22, T23, the RBAC matrix test, lockout test, expired-token test, refresh rotation test.
-
-### Phase 3: Inventory, Hostels/Rooms & Releases (5 days)
-
-**Goal:** physical inventory and the cycle lifecycle with policy configuration.
-
-| Task | Details |
-|---|---|
-| Hostels, floors and rooms | CRUD for Hostel → Floor → Room (warden/admin), **bulk create** a room-number range per floor, validation (capacity 1 to 4), maintenance flag, features |
-| Cycles | Model, state machine (§6.1), validation of windows, policy JSON schema with defaults (§9.2) |
-| Open cycle | Snapshot active rooms to `room_inventory` (`status = AVAILABLE`, maintenance rooms excluded), generate **seed** and store `seed_commitment` (secret hidden), set status `APPLICATIONS_OPEN` |
-| Availability API | Hostel → floor → room availability with live status, filters, eligibility highlighting |
-| Validators and indexes | Add the `$jsonSchema` validator and unique indexes for inventory |
-| Eligibility | R-ELIG-2 helper plus the hostel check of R-SCOPE-1, shared by later phases |
-| Comma-list room entry | `room_list_parser.py` (pure function with unit tests), `from-list` endpoint with `dry_run`, `RoomListInput` component with live preview (R-INV-8) |
-| Release scheduling | Open now / schedule, extend, close early, reopen, cancel, `schedule_history`, `open_window` job, `is_live` flag and unique partial index so a room is in only one live release (R-RLS) |
-| Frontend | Admin: Release Scheduler and Cycle List/Editor (windows, freeze hours, payment toggle, policy fields). Warden: Hostels, Floors & Rooms. Student: hostel → floor → room browser (read-only) |
-| Demo data | `load_demo_data.py` creates 4 hostels (2 boys, 2 girls) × 5 floors with about 43 rooms of 1 to 4 beds = **100 beds**, and 300 students tagged with hostel IDs |
-
-**Deliverable:** a hostel admin pastes a comma list of rooms, creates a release, schedules or opens it, and extends it. Students of other hostels never see it.
-**Acceptance:** T19, T20, T24, T25, T26, T27, state machine tests (illegal transitions rejected), validator rejects negative counters, seed commitment equals `sha256(seed)`.
-
-### Phase 4: Groups & Applications (5 days)
-
-**Goal:** friends can form groups and submit locked, validated preferences.
-
-| Task | Details |
-|---|---|
-| Groups and invites | R-GRP rules, membership states, unique partial index (one accepted group per student per cycle), auto-decline other invites on accept |
-| Application | R-APP validation (eligibility, fill rule, distinct ROOM/FLOOR choices, max 10, fallback), optimistic versioning (`If-Match`), idempotent submit, withdraw |
-| Window lock | `close_window` job: lock, snapshot credits (`credit_snapshot`), compute group weight and tier, move cycle to `APPLICATIONS_CLOSED` |
-| Accessibility tier | Warden verification endpoint and tier calculation |
-| Notifications v1 | In-app notifications for invites and submission |
-| Frontend | My Group (invites, statuses), Preferences (room browser plus **drag-and-drop ranking** with keyboard alternative), submit/edit/withdraw, locked banner, Warden Accessibility Queue |
-
-**Deliverable:** a full group of 4 submits a ranked list. After the window closes, edits are blocked.
-**Acceptance:** T6, T7, T8, group rule tests (R-GRP-1 to 7), concurrency test for double submit.
-
-### Phase 5: Fairness Engine, Allocator & Allocation Run (6 days)
-
-**Goal:** the core algorithm, verifiable and tested.
-
-| Task | Details |
-|---|---|
-| Fairness package | `policy.py` (parse and validate the credit table), `weights.py` (member and group weights: MEAN/MIN/MAX), unit tests |
-| Allocator | `ordering.py` (HMAC uniform, `ln(u)/w` keys, tiers, deterministic ties), `core.py` (assignment, fallback), `types.py`, `verify.py` (`output_hash`) |
-| Property tests | hypothesis invariants (no overbooking, group fits, ranked or fallback only, determinism, tier order) |
-| Allocation service | `preview` (dry run, temporary seed, no writes), `run` (use the cycle's secret seed, **single transaction commit** per §10.2, `allocation_runs` record, reveal seed) |
-| Verification | `verify_allocation.py` and `GET /cycles/{id}/audit`, Auditor verify page |
-| Student explanation | `GET /me/fairness` with weight, position, which choices were full |
-| Frontend | Admin Allocation Console (preview stats, run, commit/reveal display), Student "Why this result?", Auditor Verify page |
-
-**Deliverable:** after the window closes, the admin previews and runs round 1. Results appear (allotted vs waitlisted). A verifier script reproduces them from the revealed seed.
-**Acceptance:** T9, T10, property tests, allocation of 1,000 synthetic applications in under 5 s, rollback test (inject a failure mid-commit, nothing persists).
-
-### Phase 6: Freeze, Confirm, Payment, Release, Cascade & Settlement (7 days)
-
-**Goal:** the complete lifecycle after allocation: the "lock then confirm" rules of §8.5 to §8.8, and credit settlement.
-
-| Task | Details |
-|---|---|
-| Hold lifecycle | Allotments start `HELD` with `expires_at`. Countdown API |
-| Accept and confirm | §10.4 with race safety, all-members rule (R-CONF-3), idempotency |
-| Mock payment | `payments/mock_gateway.py` (configurable probabilities, callback endpoint), `payment_service`, retry while the hold is active, `PENDING` grace |
-| Release paths | Decline, expiry (`expire_holds` job), cancel after confirm (cutoff), admin/warden revoke and extend (reason, audit) |
-| Cascade | `cascade_service` and job: original-order re-offer, re-insertion priority, new freeze windows, `CASCADE` runs |
-| Cycle close | `close_cycle_check`: all rooms confirmed, deadline, or nothing fits. Remaining applications `UNALLOTTED` |
-| Credit settlement | `credit_service.settle()` (§9.3, §10.6), idempotent ledger, clamping, carry-over to the next cycle |
-| Notifications v2 | Allocation result, reminders (50%/90%), expiry, cascade offer, confirmation, credit change. Outbox plus email dispatcher |
-| Invariant job | `invariant_check` |
-| Frontend | My Allotment (countdown, per-member status, Accept/Pay/Decline), Credits page with ledger, Warden Allotment Monitor, Admin Cascade page |
-
-**Deliverable:** end-to-end demo: allocate, some members accept and pay, one declines, a waitlisted group receives the freed room, the cycle closes, credits update.
-**Acceptance:** T1 to T5, T11 to T14, T16, concurrency tests on accept/decline.
-
-### Phase 7: Simulator & Evaluation (5 days, can start after Phase 5 and run in parallel with Phase 6)
-
-**Goal:** quantitative comparison of policies using the shared allocator.
-
-| Task | Details |
-|---|---|
-| Generators and behaviour | §17.2 models (groups, Zipf preferences, confirm/pay behaviour, cohort option) |
-| Engine | Multi-cycle loop calling `allocator.core.allocate` and `fairness.settlement`, with cascade rounds |
-| Policies | P0 to P4 and group weight variants |
-| Metrics | Reuse `fairness.metrics` (Jain, success by credit band, rank stats, streaks, concentration, empty rooms) |
-| Experiments | S1 to S7, 30 seeds each, confidence intervals, CSV export |
-| Plots and report | matplotlib figures and `docs/06-simulation-report.md` with interpretation and limitations |
-| Cross-check test | The same input through the app (test DB) and the simulator gives identical allotments |
-| Optional UI | Admin page that displays pre-computed result charts |
-
-**Deliverable:** reproducible `python -m simulator.experiments --all` that regenerates every table and plot.
-**Acceptance:** determinism test (same seed gives the same CSV), invariant tests on every simulated cycle, cross-check test.
-
-### Phase 8: Hardening, NFR Validation, Polish & Documentation (5 days)
-
-**Goal:** prove the non-functional requirements, finish the UX, and prepare the demo and report.
-
-| Task | Details |
-|---|---|
-| Load and concurrency | `k6_accept_hold.js` and `k6_browse.js` at 100 and 200 concurrent users, record p50/p95/p99, error rates. Run `explain()` on key queries and fix scans |
-| Chaos and HA | `docker-compose.ha.yml` (3-node replica set): `rs.stepDown()` under load, kill backend and worker mid-flow, restore from `mongodump`. Record recovery times |
-| Security review | RBAC matrix re-run, rate-limit checks, `pip-audit`, `npm audit`, secrets review, security headers |
-| Observability | Metrics endpoint, structured logs, optional Grafana dashboard |
-| UX polish | Empty/error/loading states, accessibility pass, mobile layout, a walkthrough with 3 to 5 classmates, fix the top issues |
-| Documentation | README (run, demo script), API docs (OpenAPI export), rule book, fairness spec, test report, simulation report, ADRs, limitations and future work |
-| Demo rehearsal | Script in §19.3, seeded data, timing, backup plan (recorded video) |
-
-**Deliverable:** final repository, test report, simulation report, demo.
-**Acceptance:** all mandatory tests T1 to T27 green in CI, NFR table filled with measured numbers, a fresh-clone `make up && make seed` works.
-
-### Phase summary
-
-| Phase | Theme | Days | Depends on |
-|---|---|---|---|
-| 1 | Foundation & tooling | 3 | none |
-| 2 | Auth, RBAC, users, role grants | 5 | 1 |
-| 3 | Inventory, rooms, releases | 5 | 2 |
-| 4 | Groups & applications | 5 | 3 |
-| 5 | Fairness engine & allocation | 6 | 4 (the allocator itself can start earlier, it is pure) |
-| 6 | Freeze/confirm/payment/cascade/settlement | 7 | 5 |
-| 7 | Simulator & evaluation | 5 | 5 (parallel with 6) |
-| 8 | Hardening, NFR validation, docs, demo | 5 | 6 and 7 |
-| | **Total** | **≈ 41 person-days** | |
-
-**Suggested split for 3 people:** (A) backend core: phases 1, 2, 3, 6; (B) frontend: all UI items in phases 2 to 6 and 8; (C) fairness/allocator/simulator: phases 5 and 7 (starting the pure allocator in week 1), then the testing parts of phase 8.
-
----
-
-## 19. Risks, Priorities & Definition of Done
-
-### 19.1 Risks and mitigations
-
-| Risk | Impact | Mitigation |
-|---|---|---|
-| Mongo transactions need a replica set | Tests/dev fail on a plain `mongod` | Compose starts a single-node replica set from day 1. Documented in README |
-| Using Motor from older tutorials | Deprecated and end-of-life | Use `AsyncMongoClient` from `pymongo` (decision recorded in an ADR) |
-| Write conflicts under concurrent accepts | Spurious errors | `with_transaction` retries. Tests cover T2 |
-| Cascade starvation of large groups | Groups of 4 stay waitlisted | R-CASC-3 re-checks them first on every release. Measured in S2 of the simulator. Documented limitation |
-| Weighted lottery perceived as "unfair" | Disputes | Commit-reveal, explanation page, published rules |
-| Seed secret readable by DB admin | Trust gap | State the limitation. Future work: public randomness or multi-party commit |
-| Scope creep | Late delivery | Priorities below. Phase 7 starts early in parallel |
-| Real data unavailable | Weaker evidence | Synthetic data is labelled clearly. Optionally run a small survey for preference distributions |
-| Time-zone and clock bugs | Wrong expiry | Server UTC only, injectable clock, tests with a fake clock |
-
-### 19.2 Priorities (MoSCoW)
-
-| Priority | Items |
-|---|---|
-| **Must** | Auth + RBAC, **role grants by email**, **hostel scoping (hostel IDs, scoped admins)**, hostels/rooms with **comma-list room entry**, cycles as **admin-scheduled releases**, groups, ranked preferences with lock, weighted allocation with commit-reveal, freeze → accept → confirm, expiry and decline with cascade, credits and settlement, simulator with S1 to S5, tests T1 to T16 |
-| **Should** | Mock payment with failure and grace, notifications with email outbox, audit/verify page, fairness dashboard, S6 and S7, load tests |
-| **Could** | `SHRINK` partial confirmation, leadership transfer, accessibility-reserved rooms, SSE live updates, HA 3-node drill, Grafana |
-| **Won't (now)** | Campus SSO, real payment gateway, multi-campus tenancy, sharding |
-
-### 19.3 Demo script (about 9 minutes)
-
-1. **Setup (1 min):** show `make up`, 300 imported students with hostel IDs, 100 beds. Super admin grants an admin role to an email. That admin pastes `201, 202, 203:3, 204` to add rooms, creates a release, and opens it now. Log in as a student of the other hostel to show the release is invisible. Show the published `seed_commitment`.
-2. **Groups and preferences (2 min):** a group of 3 accepts invites, drags to rank 5 rooms, submits. Show a rejected invalid choice (room too small).
-3. **Close and allocate (1.5 min):** window closes (short demo window). Admin runs **preview**, then **run**. Show results and the revealed seed. Run `verify_allocation.py` to prove reproducibility.
-4. **Freeze and confirm (2 min):** allotted group sees the countdown. Two members accept and pay, one declines. Show the room released, a waitlisted group receiving the freed room (cascade), and an expiry with grace.
-5. **Credits (1 min):** cycle closes, settlement runs. Show a winner's credits dropping and a loser's rising, with the ledger and "Why this result?" page.
-6. **Evidence (1 min):** show the concurrency test result (200 parallel accepts, zero violations) and one simulator plot (Jain's index across policies).
-
-### 19.4 Definition of Done (project level)
-
-- [ ] All Must items implemented and demonstrated end to end
-- [ ] T1 to T27 pass in CI. No invariant violations in any test run
-- [ ] Measured numbers recorded for latency, concurrency and failover
-- [ ] Simulator reproduces all tables and plots with one command
-- [ ] README, rule book, fairness spec, test report and simulation report finished
-- [ ] Limitations (seed trust, synthetic data, single-campus scale) written down honestly
-
----
-
-## 20. Appendix: Config, Docker, Env, References
-
-### 20.1 `docker-compose.yml` (core services)
-
-```yaml
-services:
-  mongo:
-    image: mongo:7
-    command: ["--replSet", "rs0", "--bind_ip_all", "--port", "27017"]
-    ports: ["27017:27017"]
-    volumes: ["mongo_data:/data/db"]
-    healthcheck:
-      test: >
-        echo "try { rs.status() } catch (err) { rs.initiate({_id:'rs0',members:[{_id:0,host:'mongo:27017'}]}) }"
-        | mongosh --port 27017 --quiet
-      interval: 5s
-      timeout: 30s
-      retries: 30
-  backend:
-    build: ./backend
-    env_file: .env
-    depends_on: { mongo: { condition: service_healthy } }
-    ports: ["8000:8000"]
-  worker:
-    build: ./backend
-    command: python -m app.worker
-    env_file: .env
-    depends_on: { mongo: { condition: service_healthy } }
-  frontend:
-    build: ./frontend
-    ports: ["5173:80"]
-    depends_on: [backend]
-volumes: { mongo_data: {} }
-```
-From inside Docker use `mongodb://mongo:27017/?replicaSet=rs0`. From the host machine use `mongodb://localhost:27017/?directConnection=true`.
-
-### 20.2 `.env.example`
-
-```
-MONGO_URI=mongodb://mongo:27017/?replicaSet=rs0
-MONGO_DB=hostel_allotment
-JWT_SECRET=change-me-to-a-long-random-string
-JWT_ACCESS_MINUTES=15
-REFRESH_DAYS=7
-COOKIE_SECURE=false            # true behind HTTPS
-CORS_ORIGINS=http://localhost:5173
-FREEZE_HOURS_DEFAULT=48
-PAYMENT_GRACE_MINUTES=10
-MOCK_PAY_SUCCESS=0.95
-MOCK_PAY_FAIL=0.03
-MOCK_PAY_TIMEOUT=0.02
-SMTP_HOST=
-SMTP_PORT=587
-SMTP_USER=
-SMTP_PASSWORD=
-LOG_LEVEL=INFO
-```
-
-### 20.3 Python dependencies (indicative)
-
-`fastapi`, `uvicorn[standard]`, `gunicorn`, `pydantic`, `pydantic-settings`, `pymongo` (async API), `pyjwt`, `argon2-cffi`, `python-multipart`, `aiosmtplib`, `prometheus-client` (optional), `structlog` (optional) — dev: `pytest`, `pytest-asyncio`, `httpx`, `hypothesis`, `ruff`, `black`, `mypy`, `pip-audit`. Simulator: `numpy`, `pandas`, `matplotlib`, `pyyaml`.
-
-### 20.4 Frontend dependencies (indicative)
-
-`react`, `react-dom`, `react-router-dom`, `@tanstack/react-query`, `axios`, `@mui/material`, `@emotion/react`, `@emotion/styled`, `react-hook-form`, `@dnd-kit/core`, `@dnd-kit/sortable`, `recharts`; dev: `vite`, `eslint`, `prettier`, `vitest`, `@testing-library/react`.
-
-### 20.5 References
-
-| Source | Used for |
-|---|---|
-| Project HLD (this team) | Hold → confirm, atomic inventory update, idempotency, request window, weighted lottery, credits, commit-reveal, failure handling |
-| MongoDB docs: Motor deprecation and "Migrate to PyMongo Async" guide | Decision to use `AsyncMongoClient` (Motor deprecated May 2025, end of life May 2026). `https://www.mongodb.com/docs/drivers/motor` |
-| MongoDB docs: transactions, `$jsonSchema` validation, partial and TTL indexes, aggregation-pipeline updates | Schema and atomicity design (check the current MongoDB manual for exact syntax) |
-| ByteByteGo, Hotel Reservation System | Inventory counters, idempotency key, locking trade-offs |
-| Bailis et al., Highly Available Transactions (arXiv 1302.0309) | Consistency-vs-availability choice (strong consistency for allocation writes) |
-| Zhou et al., Concurrency Control as a Service (PVLDB 2025) | Batch/epoch resolution with a deterministic rule and a fair tie-break |
-| Efraimidis & Spirakis (weighted random sampling), Random Serial Dictatorship, Jain's fairness index | Allocation order, assignment and fairness metric (standard techniques, from general knowledge) |
-
-> **Version note:** library versions are intentionally not pinned in this plan. Pin exact versions in `requirements.txt` / `package-lock.json` at the start of Phase 1 and commit the lock files.
+- [Environment template](../.env.example) and [production template](../.env.production.example).
+- [Development Compose](../docker-compose.yml), [HA Compose](../docker-compose.ha.yml) and [production Compose](../docker-compose.production.yml).
+- [Backend requirements](../backend/requirements.txt), [simulator requirements](../simulator/requirements.txt) and [frontend package manifest](../frontend/package.json).
+- [Architecture decisions](README.md#architecture-decisions), including transaction consistency, weighted allocation, bounded credits and unanimous group consent.

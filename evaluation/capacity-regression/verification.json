@@ -1,0 +1,48 @@
+{
+  "base_commit": "70c9944",
+  "scope": "Local capacity fixes; no commits or pushes. Capacity measurements finished before regression suites; backend and browser regressions then ran concurrently against separate synthetic databases.",
+  "stack": {
+    "python": "3.11.18",
+    "mongo": "7.0.48",
+    "node": "22.23.5"
+  },
+  "backend": {
+    "passed": 302,
+    "duration_seconds": 235.55,
+    "output": "backend-tests.txt",
+    "coverage": "coverage.json",
+    "coverage_summary": "coverage-summary.json",
+    "new_regressions": [
+      "Missing/deleted and invalid room metadata preserve inventory rows and filters",
+      "Confirmed response exactly matches committed status, member consent and millisecond timestamps"
+    ]
+  },
+  "browser": {
+    "passed": 12,
+    "failed": 0,
+    "skipped": 0,
+    "flaky": 0,
+    "duration_seconds": 96.69746,
+    "report": "browser-results.json",
+    "projects": [
+      "desktop-chromium",
+      "mobile-chromium"
+    ],
+    "production_bundle": true
+  },
+  "checks": {
+    "ruff_backend_simulator": "passed",
+    "black_backend_simulator": "142 files unchanged",
+    "frontend_eslint": "passed",
+    "git_diff_check": "passed",
+    "capacity_evidence_consistency": "8 completed runs, 68000 requests, zero errors, expected rooms/confirmations, clean invariants, all allocation API p95 <5s"
+  },
+  "statement_coverage_percent": {
+    "allocator": 100.0,
+    "fairness": 100.0,
+    "services": 80.77562326869806
+  },
+  "docker_capacity_verified": false,
+  "classmate_walkthrough": "excluded by user",
+  "capacity_summary": "../capacity-summary.json"
+}

@@ -1,0 +1,1216 @@
+{
+  "scope": "Sequential native loopback runs on one host; not Docker/Nginx or production capacity. Each of nine complete runs retains all 8500 requests, 200 expected confirmations and three 1000-application allocation API samples. Regression suites ran only after capacity measurements.",
+  "targets_ms": {
+    "availability_p95": 150,
+    "api_p95": 300,
+    "allocation_api_p95": 5000
+  },
+  "application_versions": {
+    "baseline": "committed baseline 70c9944",
+    "optimized": "batched availability reads and direct orjson serialization",
+    "optimized-repeat": "same as optimized",
+    "final": "optimized plus redundant confirmation reread removed",
+    "final-repeat": "same as final",
+    "two-api": "same as final",
+    "shared-driver": "same as final",
+    "journal10": "same as final",
+    "wrapup": "same application fixes as final; documentation and operational naming cleanup"
+  },
+  "runs": {
+    "baseline": {
+      "evidence": "evaluation/capacity-baseline/results.json",
+      "configuration": {
+        "api_instances": 8,
+        "allocation_runs": 3,
+        "http_max_connections": 250,
+        "load_only": true,
+        "driver": "aiohttp",
+        "distinct_accepts": true,
+        "mongo_pool": {
+          "MONGO_MAX_POOL_SIZE": 100,
+          "MONGO_MIN_POOL_SIZE": 8,
+          "MONGO_MAX_CONNECTING": 8,
+          "MONGO_WAIT_QUEUE_TIMEOUT_MS": 5000
+        },
+        "aiohttp_version": "3.14.5"
+      },
+      "journal_interval_ms": 100,
+      "journal_interval_source": "MongoDB default 100 ms; no override in these runs",
+      "requests": 8500,
+      "errors": 0,
+      "completed": true,
+      "scale_rows_returned": 1500,
+      "confirmed_after_load": 200,
+      "invariants_after_load": [],
+      "invariants_after_allocation": [],
+      "allocation_api_p95_ms": 547.5663572997291,
+      "cases": [
+        {
+          "name": "browse_project_scale_cold",
+          "concurrency": 100,
+          "requests": 600,
+          "errors": 0,
+          "p50_ms": 32.18654400006926,
+          "p95_ms": 92.88560129698453,
+          "p99_ms": 105.45130837235774,
+          "target_ms": 150,
+          "target_met": true
+        },
+        {
+          "name": "browse_user_paced",
+          "users": 100,
+          "requests": 1000,
+          "errors": 0,
+          "p50_ms": 8.198774501579464,
+          "p95_ms": 13.812054601839918,
+          "p99_ms": 15.852749090227006,
+          "target_ms": 150,
+          "target_met": true
+        },
+        {
+          "name": "browse_user_paced",
+          "users": 200,
+          "requests": 2000,
+          "errors": 0,
+          "p50_ms": 4.486933001317084,
+          "p95_ms": 9.949218302244839,
+          "p99_ms": 13.64820279268315,
+          "target_ms": 150,
+          "target_met": true
+        },
+        {
+          "name": "browse_project_scale_warm",
+          "concurrency": 100,
+          "requests": 2000,
+          "errors": 0,
+          "p50_ms": 32.5920129998849,
+          "p95_ms": 59.95669979802187,
+          "p99_ms": 65.31698185233836,
+          "target_ms": 150,
+          "target_met": true
+        },
+        {
+          "name": "browse_project_scale_warm",
+          "concurrency": 200,
+          "requests": 2000,
+          "errors": 0,
+          "p50_ms": 47.386074997120886,
+          "p95_ms": 67.48222900096152,
+          "p99_ms": 82.73340561881923,
+          "target_ms": 150,
+          "target_met": true
+        },
+        {
+          "name": "browse_5000_students_1500_rooms",
+          "concurrency": 100,
+          "requests": 400,
+          "errors": 0,
+          "p50_ms": 86.83779999955732,
+          "p95_ms": 175.77831544895162,
+          "p99_ms": 184.21890217945474,
+          "target_ms": 150,
+          "target_met": false
+        },
+        {
+          "name": "accept_group_holds",
+          "concurrency": 100,
+          "requests": 100,
+          "errors": 0,
+          "p50_ms": 102.27312549977796,
+          "p95_ms": 144.8706452987608,
+          "p99_ms": 146.09026735986848,
+          "target_ms": 300,
+          "target_met": true
+        },
+        {
+          "name": "accept_group_holds",
+          "concurrency": 200,
+          "requests": 200,
+          "errors": 0,
+          "p50_ms": 165.47114000059082,
+          "p95_ms": 227.91640299910793,
+          "p99_ms": 232.87044026943477,
+          "target_ms": 300,
+          "target_met": true
+        },
+        {
+          "name": "accept_200_distinct_members",
+          "concurrency": 200,
+          "requests": 200,
+          "errors": 0,
+          "p50_ms": 111.49302450030518,
+          "p95_ms": 193.6867254500612,
+          "p99_ms": 197.4488880791978,
+          "target_ms": 300,
+          "target_met": true
+        }
+      ]
+    },
+    "optimized": {
+      "evidence": "evaluation/capacity-optimized/results.json",
+      "configuration": {
+        "api_instances": 8,
+        "allocation_runs": 3,
+        "http_max_connections": 250,
+        "load_only": true,
+        "driver": "aiohttp",
+        "distinct_accepts": true,
+        "mongo_pool": {
+          "MONGO_MAX_POOL_SIZE": 100,
+          "MONGO_MIN_POOL_SIZE": 8,
+          "MONGO_MAX_CONNECTING": 8,
+          "MONGO_WAIT_QUEUE_TIMEOUT_MS": 5000
+        },
+        "aiohttp_version": "3.14.5"
+      },
+      "journal_interval_ms": 100,
+      "journal_interval_source": "MongoDB default 100 ms; no override in these runs",
+      "requests": 8500,
+      "errors": 0,
+      "completed": true,
+      "scale_rows_returned": 1500,
+      "confirmed_after_load": 200,
+      "invariants_after_load": [],
+      "invariants_after_allocation": [],
+      "allocation_api_p95_ms": 534.5237743997131,
+      "cases": [
+        {
+          "name": "browse_project_scale_cold",
+          "concurrency": 100,
+          "requests": 600,
+          "errors": 0,
+          "p50_ms": 37.480769999092445,
+          "p95_ms": 92.71772385000077,
+          "p99_ms": 101.92056545263767,
+          "target_ms": 150,
+          "target_met": true
+        },
+        {
+          "name": "browse_user_paced",
+          "users": 100,
+          "requests": 1000,
+          "errors": 0,
+          "p50_ms": 7.85115950020554,
+          "p95_ms": 11.833969948747834,
+          "p99_ms": 13.41727936262032,
+          "target_ms": 150,
+          "target_met": true
+        },
+        {
+          "name": "browse_user_paced",
+          "users": 200,
+          "requests": 2000,
+          "errors": 0,
+          "p50_ms": 5.221040499236551,
+          "p95_ms": 9.031941551074851,
+          "p99_ms": 11.581269699636323,
+          "target_ms": 150,
+          "target_met": true
+        },
+        {
+          "name": "browse_project_scale_warm",
+          "concurrency": 100,
+          "requests": 2000,
+          "errors": 0,
+          "p50_ms": 38.15452600065328,
+          "p95_ms": 69.93083795023267,
+          "p99_ms": 76.86983804844203,
+          "target_ms": 150,
+          "target_met": true
+        },
+        {
+          "name": "browse_project_scale_warm",
+          "concurrency": 200,
+          "requests": 2000,
+          "errors": 0,
+          "p50_ms": 52.90113600131008,
+          "p95_ms": 67.88062655305112,
+          "p99_ms": 77.02562730857606,
+          "target_ms": 150,
+          "target_met": true
+        },
+        {
+          "name": "browse_5000_students_1500_rooms",
+          "concurrency": 100,
+          "requests": 400,
+          "errors": 0,
+          "p50_ms": 45.63164700084599,
+          "p95_ms": 103.7604969989843,
+          "p99_ms": 115.01508316938269,
+          "target_ms": 150,
+          "target_met": true
+        },
+        {
+          "name": "accept_group_holds",
+          "concurrency": 100,
+          "requests": 100,
+          "errors": 0,
+          "p50_ms": 91.30501049912709,
+          "p95_ms": 321.7529043486138,
+          "p99_ms": 324.0962880405641,
+          "target_ms": 300,
+          "target_met": false
+        },
+        {
+          "name": "accept_group_holds",
+          "concurrency": 200,
+          "requests": 200,
+          "errors": 0,
+          "p50_ms": 159.10867100137693,
+          "p95_ms": 197.46544820063716,
+          "p99_ms": 203.00290433922783,
+          "target_ms": 300,
+          "target_met": true
+        },
+        {
+          "name": "accept_200_distinct_members",
+          "concurrency": 200,
+          "requests": 200,
+          "errors": 0,
+          "p50_ms": 116.19378999967012,
+          "p95_ms": 187.41795544774504,
+          "p99_ms": 191.84448075284308,
+          "target_ms": 300,
+          "target_met": true
+        }
+      ]
+    },
+    "optimized-repeat": {
+      "evidence": "evaluation/capacity-optimized-repeat/results.json",
+      "configuration": {
+        "api_instances": 8,
+        "allocation_runs": 3,
+        "http_max_connections": 250,
+        "load_only": true,
+        "driver": "aiohttp",
+        "distinct_accepts": true,
+        "mongo_pool": {
+          "MONGO_MAX_POOL_SIZE": 100,
+          "MONGO_MIN_POOL_SIZE": 8,
+          "MONGO_MAX_CONNECTING": 8,
+          "MONGO_WAIT_QUEUE_TIMEOUT_MS": 5000
+        },
+        "aiohttp_version": "3.14.5"
+      },
+      "journal_interval_ms": 100,
+      "journal_interval_source": "MongoDB default 100 ms; no override in these runs",
+      "requests": 8500,
+      "errors": 0,
+      "completed": true,
+      "scale_rows_returned": 1500,
+      "confirmed_after_load": 200,
+      "invariants_after_load": [],
+      "invariants_after_allocation": [],
+      "allocation_api_p95_ms": 569.8470070972689,
+      "cases": [
+        {
+          "name": "browse_project_scale_cold",
+          "concurrency": 100,
+          "requests": 600,
+          "errors": 0,
+          "p50_ms": 37.39995700016152,
+          "p95_ms": 102.33111070028825,
+          "p99_ms": 109.43458822035609,
+          "target_ms": 150,
+          "target_met": true
+        },
+        {
+          "name": "browse_user_paced",
+          "users": 100,
+          "requests": 1000,
+          "errors": 0,
+          "p50_ms": 8.415563501330325,
+          "p95_ms": 11.754266448770068,
+          "p99_ms": 12.90305369773705,
+          "target_ms": 150,
+          "target_met": true
+        },
+        {
+          "name": "browse_user_paced",
+          "users": 200,
+          "requests": 2000,
+          "errors": 0,
+          "p50_ms": 7.099640501110116,
+          "p95_ms": 11.95209800152952,
+          "p99_ms": 14.051664812213856,
+          "target_ms": 150,
+          "target_met": true
+        },
+        {
+          "name": "browse_project_scale_warm",
+          "concurrency": 100,
+          "requests": 2000,
+          "errors": 0,
+          "p50_ms": 29.847405501641333,
+          "p95_ms": 63.87502584984758,
+          "p99_ms": 81.15295434305153,
+          "target_ms": 150,
+          "target_met": true
+        },
+        {
+          "name": "browse_project_scale_warm",
+          "concurrency": 200,
+          "requests": 2000,
+          "errors": 0,
+          "p50_ms": 48.00890200021968,
+          "p95_ms": 74.13643784984741,
+          "p99_ms": 90.66663599085587,
+          "target_ms": 150,
+          "target_met": true
+        },
+        {
+          "name": "browse_5000_students_1500_rooms",
+          "concurrency": 100,
+          "requests": 400,
+          "errors": 0,
+          "p50_ms": 51.04805249902711,
+          "p95_ms": 105.51627019831358,
+          "p99_ms": 109.93342941164883,
+          "target_ms": 150,
+          "target_met": true
+        },
+        {
+          "name": "accept_group_holds",
+          "concurrency": 100,
+          "requests": 100,
+          "errors": 0,
+          "p50_ms": 121.43124550129869,
+          "p95_ms": 149.32932064748456,
+          "p99_ms": 154.01623120051227,
+          "target_ms": 300,
+          "target_met": true
+        },
+        {
+          "name": "accept_group_holds",
+          "concurrency": 200,
+          "requests": 200,
+          "errors": 0,
+          "p50_ms": 158.78118450200418,
+          "p95_ms": 196.23279524930695,
+          "p99_ms": 201.05602773932333,
+          "target_ms": 300,
+          "target_met": true
+        },
+        {
+          "name": "accept_200_distinct_members",
+          "concurrency": 200,
+          "requests": 200,
+          "errors": 0,
+          "p50_ms": 115.95108899928164,
+          "p95_ms": 179.80954860013298,
+          "p99_ms": 183.83715854015463,
+          "target_ms": 300,
+          "target_met": true
+        }
+      ]
+    },
+    "final": {
+      "evidence": "evaluation/capacity-final/results.json",
+      "configuration": {
+        "api_instances": 8,
+        "allocation_runs": 3,
+        "http_max_connections": 250,
+        "load_only": true,
+        "driver": "aiohttp",
+        "distinct_accepts": true,
+        "mongo_pool": {
+          "MONGO_MAX_POOL_SIZE": 100,
+          "MONGO_MIN_POOL_SIZE": 8,
+          "MONGO_MAX_CONNECTING": 8,
+          "MONGO_WAIT_QUEUE_TIMEOUT_MS": 5000
+        },
+        "aiohttp_version": "3.14.5"
+      },
+      "journal_interval_ms": 100,
+      "journal_interval_source": "MongoDB default 100 ms; no override in these runs",
+      "requests": 8500,
+      "errors": 0,
+      "completed": true,
+      "scale_rows_returned": 1500,
+      "confirmed_after_load": 200,
+      "invariants_after_load": [],
+      "invariants_after_allocation": [],
+      "allocation_api_p95_ms": 755.190967400631,
+      "cases": [
+        {
+          "name": "browse_project_scale_cold",
+          "concurrency": 100,
+          "requests": 600,
+          "errors": 0,
+          "p50_ms": 37.73052500037011,
+          "p95_ms": 120.49673619840169,
+          "p99_ms": 135.69197844110022,
+          "target_ms": 150,
+          "target_met": true
+        },
+        {
+          "name": "browse_user_paced",
+          "users": 100,
+          "requests": 1000,
+          "errors": 0,
+          "p50_ms": 7.193815501523204,
+          "p95_ms": 11.456549898139201,
+          "p99_ms": 13.714053720541415,
+          "target_ms": 150,
+          "target_met": true
+        },
+        {
+          "name": "browse_user_paced",
+          "users": 200,
+          "requests": 2000,
+          "errors": 0,
+          "p50_ms": 6.40039450081531,
+          "p95_ms": 12.504967950735585,
+          "p99_ms": 19.44346345087979,
+          "target_ms": 150,
+          "target_met": true
+        },
+        {
+          "name": "browse_project_scale_warm",
+          "concurrency": 100,
+          "requests": 2000,
+          "errors": 0,
+          "p50_ms": 38.98194249813969,
+          "p95_ms": 81.17180140216078,
+          "p99_ms": 89.32918271955714,
+          "target_ms": 150,
+          "target_met": true
+        },
+        {
+          "name": "browse_project_scale_warm",
+          "concurrency": 200,
+          "requests": 2000,
+          "errors": 0,
+          "p50_ms": 64.76230750013201,
+          "p95_ms": 91.49372430092626,
+          "p99_ms": 101.9962062581908,
+          "target_ms": 150,
+          "target_met": true
+        },
+        {
+          "name": "browse_5000_students_1500_rooms",
+          "concurrency": 100,
+          "requests": 400,
+          "errors": 0,
+          "p50_ms": 70.38687649946951,
+          "p95_ms": 90.62763080110017,
+          "p99_ms": 97.73542183858807,
+          "target_ms": 150,
+          "target_met": true
+        },
+        {
+          "name": "accept_group_holds",
+          "concurrency": 100,
+          "requests": 100,
+          "errors": 0,
+          "p50_ms": 300.0720370000636,
+          "p95_ms": 319.9455592504819,
+          "p99_ms": 323.77030502018897,
+          "target_ms": 300,
+          "target_met": false
+        },
+        {
+          "name": "accept_group_holds",
+          "concurrency": 200,
+          "requests": 200,
+          "errors": 0,
+          "p50_ms": 204.1112549995887,
+          "p95_ms": 256.21800090102624,
+          "p99_ms": 262.580016030588,
+          "target_ms": 300,
+          "target_met": true
+        },
+        {
+          "name": "accept_200_distinct_members",
+          "concurrency": 200,
+          "requests": 200,
+          "errors": 0,
+          "p50_ms": 148.0078530003084,
+          "p95_ms": 234.75337140080228,
+          "p99_ms": 238.16010669059324,
+          "target_ms": 300,
+          "target_met": true
+        }
+      ]
+    },
+    "final-repeat": {
+      "evidence": "evaluation/capacity-final-repeat/results.json",
+      "configuration": {
+        "api_instances": 8,
+        "allocation_runs": 3,
+        "http_max_connections": 250,
+        "load_only": true,
+        "driver": "aiohttp",
+        "distinct_accepts": true,
+        "mongo_pool": {
+          "MONGO_MAX_POOL_SIZE": 100,
+          "MONGO_MIN_POOL_SIZE": 8,
+          "MONGO_MAX_CONNECTING": 8,
+          "MONGO_WAIT_QUEUE_TIMEOUT_MS": 5000
+        },
+        "aiohttp_version": "3.14.5"
+      },
+      "journal_interval_ms": 100,
+      "journal_interval_source": "MongoDB default 100 ms; no override in these runs",
+      "requests": 8500,
+      "errors": 0,
+      "completed": true,
+      "scale_rows_returned": 1500,
+      "confirmed_after_load": 200,
+      "invariants_after_load": [],
+      "invariants_after_allocation": [],
+      "allocation_api_p95_ms": 696.0661230004916,
+      "cases": [
+        {
+          "name": "browse_project_scale_cold",
+          "concurrency": 100,
+          "requests": 600,
+          "errors": 0,
+          "p50_ms": 48.6125594979967,
+          "p95_ms": 118.36897084885993,
+          "p99_ms": 129.32060757211727,
+          "target_ms": 150,
+          "target_met": true
+        },
+        {
+          "name": "browse_user_paced",
+          "users": 100,
+          "requests": 1000,
+          "errors": 0,
+          "p50_ms": 7.763322999380762,
+          "p95_ms": 12.445833598940226,
+          "p99_ms": 13.619635450850183,
+          "target_ms": 150,
+          "target_met": true
+        },
+        {
+          "name": "browse_user_paced",
+          "users": 200,
+          "requests": 2000,
+          "errors": 0,
+          "p50_ms": 6.741168499502237,
+          "p95_ms": 12.62959795021743,
+          "p99_ms": 15.944351729231126,
+          "target_ms": 150,
+          "target_met": true
+        },
+        {
+          "name": "browse_project_scale_warm",
+          "concurrency": 100,
+          "requests": 2000,
+          "errors": 0,
+          "p50_ms": 42.05108449968975,
+          "p95_ms": 86.67766755224875,
+          "p99_ms": 110.95297529864183,
+          "target_ms": 150,
+          "target_met": true
+        },
+        {
+          "name": "browse_project_scale_warm",
+          "concurrency": 200,
+          "requests": 2000,
+          "errors": 0,
+          "p50_ms": 65.9613174993865,
+          "p95_ms": 103.03963374935846,
+          "p99_ms": 124.95077803996537,
+          "target_ms": 150,
+          "target_met": true
+        },
+        {
+          "name": "browse_5000_students_1500_rooms",
+          "concurrency": 100,
+          "requests": 400,
+          "errors": 0,
+          "p50_ms": 53.484691999983625,
+          "p95_ms": 86.56399370047438,
+          "p99_ms": 106.51206419017397,
+          "target_ms": 150,
+          "target_met": true
+        },
+        {
+          "name": "accept_group_holds",
+          "concurrency": 100,
+          "requests": 100,
+          "errors": 0,
+          "p50_ms": 98.9498265007569,
+          "p95_ms": 130.69061165060702,
+          "p99_ms": 131.05373434042124,
+          "target_ms": 300,
+          "target_met": true
+        },
+        {
+          "name": "accept_group_holds",
+          "concurrency": 200,
+          "requests": 200,
+          "errors": 0,
+          "p50_ms": 177.71014000027208,
+          "p95_ms": 213.10478879913717,
+          "p99_ms": 219.83689517033778,
+          "target_ms": 300,
+          "target_met": true
+        },
+        {
+          "name": "accept_200_distinct_members",
+          "concurrency": 200,
+          "requests": 200,
+          "errors": 0,
+          "p50_ms": 128.31430599908344,
+          "p95_ms": 186.9689756529624,
+          "p99_ms": 190.1132017395139,
+          "target_ms": 300,
+          "target_met": true
+        }
+      ]
+    },
+    "two-api": {
+      "evidence": "evaluation/capacity-two-api/results.json",
+      "configuration": {
+        "api_instances": 2,
+        "allocation_runs": 3,
+        "http_max_connections": 250,
+        "load_only": true,
+        "driver": "aiohttp",
+        "distinct_accepts": true,
+        "mongo_pool": {
+          "MONGO_MAX_POOL_SIZE": 100,
+          "MONGO_MIN_POOL_SIZE": 8,
+          "MONGO_MAX_CONNECTING": 8,
+          "MONGO_WAIT_QUEUE_TIMEOUT_MS": 5000
+        },
+        "aiohttp_version": "3.14.5"
+      },
+      "journal_interval_ms": 100,
+      "journal_interval_source": "MongoDB default 100 ms; no override in these runs",
+      "requests": 8500,
+      "errors": 0,
+      "completed": true,
+      "scale_rows_returned": 1500,
+      "confirmed_after_load": 200,
+      "invariants_after_load": [],
+      "invariants_after_allocation": [],
+      "allocation_api_p95_ms": 733.7947366002481,
+      "cases": [
+        {
+          "name": "browse_project_scale_cold",
+          "concurrency": 100,
+          "requests": 600,
+          "errors": 0,
+          "p50_ms": 55.06147649975901,
+          "p95_ms": 102.98514135156438,
+          "p99_ms": 109.36996390995773,
+          "target_ms": 150,
+          "target_met": true
+        },
+        {
+          "name": "browse_user_paced",
+          "users": 100,
+          "requests": 1000,
+          "errors": 0,
+          "p50_ms": 7.667081499675987,
+          "p95_ms": 12.816060001387086,
+          "p99_ms": 15.464695190785275,
+          "target_ms": 150,
+          "target_met": true
+        },
+        {
+          "name": "browse_user_paced",
+          "users": 200,
+          "requests": 2000,
+          "errors": 0,
+          "p50_ms": 5.261757998596295,
+          "p95_ms": 10.972120050064404,
+          "p99_ms": 13.64973319839919,
+          "target_ms": 150,
+          "target_met": true
+        },
+        {
+          "name": "browse_project_scale_warm",
+          "concurrency": 100,
+          "requests": 2000,
+          "errors": 0,
+          "p50_ms": 54.456548001326155,
+          "p95_ms": 75.9371927493703,
+          "p99_ms": 79.09531387183961,
+          "target_ms": 150,
+          "target_met": true
+        },
+        {
+          "name": "browse_project_scale_warm",
+          "concurrency": 200,
+          "requests": 2000,
+          "errors": 0,
+          "p50_ms": 118.7088530004985,
+          "p95_ms": 158.1037148478572,
+          "p99_ms": 208.2720357594735,
+          "target_ms": 150,
+          "target_met": false
+        },
+        {
+          "name": "browse_5000_students_1500_rooms",
+          "concurrency": 100,
+          "requests": 400,
+          "errors": 0,
+          "p50_ms": 82.80941950033593,
+          "p95_ms": 100.34719755203695,
+          "p99_ms": 104.31240410296596,
+          "target_ms": 150,
+          "target_met": true
+        },
+        {
+          "name": "accept_group_holds",
+          "concurrency": 100,
+          "requests": 100,
+          "errors": 0,
+          "p50_ms": 160.69354950013803,
+          "p95_ms": 250.96575869883964,
+          "p99_ms": 252.05965002169253,
+          "target_ms": 300,
+          "target_met": true
+        },
+        {
+          "name": "accept_group_holds",
+          "concurrency": 200,
+          "requests": 200,
+          "errors": 0,
+          "p50_ms": 217.70804900006624,
+          "p95_ms": 297.19062655021844,
+          "p99_ms": 302.3272447596173,
+          "target_ms": 300,
+          "target_met": true
+        },
+        {
+          "name": "accept_200_distinct_members",
+          "concurrency": 200,
+          "requests": 200,
+          "errors": 0,
+          "p50_ms": 335.0819204988511,
+          "p95_ms": 536.1292204997881,
+          "p99_ms": 546.5418251190204,
+          "target_ms": 300,
+          "target_met": false
+        }
+      ]
+    },
+    "shared-driver": {
+      "evidence": "evaluation/capacity-shared-driver/results.json",
+      "configuration": {
+        "api_instances": 2,
+        "allocation_runs": 3,
+        "http_max_connections": 250,
+        "load_only": true,
+        "driver": "shared",
+        "distinct_accepts": true,
+        "mongo_pool": {
+          "MONGO_MAX_POOL_SIZE": 100,
+          "MONGO_MIN_POOL_SIZE": 8,
+          "MONGO_MAX_CONNECTING": 8,
+          "MONGO_WAIT_QUEUE_TIMEOUT_MS": 5000
+        }
+      },
+      "journal_interval_ms": 100,
+      "journal_interval_source": "MongoDB default 100 ms; no override in these runs",
+      "requests": 8500,
+      "errors": 0,
+      "completed": true,
+      "scale_rows_returned": 1500,
+      "confirmed_after_load": 200,
+      "invariants_after_load": [],
+      "invariants_after_allocation": [],
+      "allocation_api_p95_ms": 749.8566207996191,
+      "cases": [
+        {
+          "name": "browse_project_scale_cold",
+          "concurrency": 100,
+          "requests": 600,
+          "errors": 0,
+          "p50_ms": 498.3544624992646,
+          "p95_ms": 2800.9970044000506,
+          "p99_ms": 4145.603140759158,
+          "target_ms": 150,
+          "target_met": false
+        },
+        {
+          "name": "browse_user_paced",
+          "users": 100,
+          "requests": 1000,
+          "errors": 0,
+          "p50_ms": 6.3865989995974815,
+          "p95_ms": 9.428083648526808,
+          "p99_ms": 11.588341679889709,
+          "target_ms": 150,
+          "target_met": true
+        },
+        {
+          "name": "browse_user_paced",
+          "users": 200,
+          "requests": 2000,
+          "errors": 0,
+          "p50_ms": 6.537219498568447,
+          "p95_ms": 12.67711640048219,
+          "p99_ms": 23.39052018996881,
+          "target_ms": 150,
+          "target_met": true
+        },
+        {
+          "name": "browse_project_scale_warm",
+          "concurrency": 100,
+          "requests": 2000,
+          "errors": 0,
+          "p50_ms": 172.16879499937932,
+          "p95_ms": 668.7711954511541,
+          "p99_ms": 1011.955280729853,
+          "target_ms": 150,
+          "target_met": false
+        },
+        {
+          "name": "browse_project_scale_warm",
+          "concurrency": 200,
+          "requests": 2000,
+          "errors": 0,
+          "p50_ms": 364.1441495001345,
+          "p95_ms": 1406.8647754516858,
+          "p99_ms": 2169.4828768286243,
+          "target_ms": 150,
+          "target_met": false
+        },
+        {
+          "name": "browse_5000_students_1500_rooms",
+          "concurrency": 100,
+          "requests": 400,
+          "errors": 0,
+          "p50_ms": 253.67808049850282,
+          "p95_ms": 814.9449304484727,
+          "p99_ms": 1055.2939203001729,
+          "target_ms": 150,
+          "target_met": false
+        },
+        {
+          "name": "accept_group_holds",
+          "concurrency": 100,
+          "requests": 100,
+          "errors": 0,
+          "p50_ms": 315.82650150267,
+          "p95_ms": 484.1536260004432,
+          "p99_ms": 508.89698280199815,
+          "target_ms": 300,
+          "target_met": false
+        },
+        {
+          "name": "accept_group_holds",
+          "concurrency": 200,
+          "requests": 200,
+          "errors": 0,
+          "p50_ms": 535.1567165016604,
+          "p95_ms": 948.1041925011594,
+          "p99_ms": 1028.9929492601732,
+          "target_ms": 300,
+          "target_met": false
+        },
+        {
+          "name": "accept_200_distinct_members",
+          "concurrency": 200,
+          "requests": 200,
+          "errors": 0,
+          "p50_ms": 685.8305890000338,
+          "p95_ms": 1675.5765330990469,
+          "p99_ms": 1728.6361163610852,
+          "target_ms": 300,
+          "target_met": false
+        }
+      ]
+    },
+    "journal10": {
+      "evidence": "evaluation/capacity-journal10/results.json",
+      "configuration": {
+        "api_instances": 8,
+        "allocation_runs": 3,
+        "http_max_connections": 250,
+        "load_only": true,
+        "driver": "aiohttp",
+        "distinct_accepts": true,
+        "journal_interval_ms": 10,
+        "write_concern": "majority",
+        "majority_journaling": true,
+        "mongo_pool": {
+          "MONGO_MAX_POOL_SIZE": 100,
+          "MONGO_MIN_POOL_SIZE": 8,
+          "MONGO_MAX_CONNECTING": 8,
+          "MONGO_WAIT_QUEUE_TIMEOUT_MS": 5000
+        },
+        "aiohttp_version": "3.14.5"
+      },
+      "journal_interval_ms": 10,
+      "journal_interval_source": "explicit flag",
+      "requests": 8500,
+      "errors": 0,
+      "completed": true,
+      "scale_rows_returned": 1500,
+      "confirmed_after_load": 200,
+      "invariants_after_load": [],
+      "invariants_after_allocation": [],
+      "allocation_api_p95_ms": 727.5642829001299,
+      "cases": [
+        {
+          "name": "browse_project_scale_cold",
+          "concurrency": 100,
+          "requests": 600,
+          "errors": 0,
+          "p50_ms": 50.945309001690475,
+          "p95_ms": 117.02825039883461,
+          "p99_ms": 138.9923515213377,
+          "target_ms": 150,
+          "target_met": true
+        },
+        {
+          "name": "browse_user_paced",
+          "users": 100,
+          "requests": 1000,
+          "errors": 0,
+          "p50_ms": 7.744782000372652,
+          "p95_ms": 12.57564695115434,
+          "p99_ms": 15.170957430636914,
+          "target_ms": 150,
+          "target_met": true
+        },
+        {
+          "name": "browse_user_paced",
+          "users": 200,
+          "requests": 2000,
+          "errors": 0,
+          "p50_ms": 5.806332999782171,
+          "p95_ms": 11.881618350889767,
+          "p99_ms": 17.458852040799684,
+          "target_ms": 150,
+          "target_met": true
+        },
+        {
+          "name": "browse_project_scale_warm",
+          "concurrency": 100,
+          "requests": 2000,
+          "errors": 0,
+          "p50_ms": 42.304938500819844,
+          "p95_ms": 77.5305990498964,
+          "p99_ms": 90.66332657079329,
+          "target_ms": 150,
+          "target_met": true
+        },
+        {
+          "name": "browse_project_scale_warm",
+          "concurrency": 200,
+          "requests": 2000,
+          "errors": 0,
+          "p50_ms": 63.59044449891371,
+          "p95_ms": 95.0563890986814,
+          "p99_ms": 106.123767280842,
+          "target_ms": 150,
+          "target_met": true
+        },
+        {
+          "name": "browse_5000_students_1500_rooms",
+          "concurrency": 100,
+          "requests": 400,
+          "errors": 0,
+          "p50_ms": 64.26832549914252,
+          "p95_ms": 91.48640119783522,
+          "p99_ms": 98.41812667898921,
+          "target_ms": 150,
+          "target_met": true
+        },
+        {
+          "name": "accept_group_holds",
+          "concurrency": 100,
+          "requests": 100,
+          "errors": 0,
+          "p50_ms": 143.48753600097552,
+          "p95_ms": 179.41900984933454,
+          "p99_ms": 182.76867751963437,
+          "target_ms": 300,
+          "target_met": true
+        },
+        {
+          "name": "accept_group_holds",
+          "concurrency": 200,
+          "requests": 200,
+          "errors": 0,
+          "p50_ms": 278.77674699993804,
+          "p95_ms": 356.7596962528114,
+          "p99_ms": 365.24338488867215,
+          "target_ms": 300,
+          "target_met": false
+        },
+        {
+          "name": "accept_200_distinct_members",
+          "concurrency": 200,
+          "requests": 200,
+          "errors": 0,
+          "p50_ms": 181.8254515001172,
+          "p95_ms": 254.54494220175548,
+          "p99_ms": 262.3438419592276,
+          "target_ms": 300,
+          "target_met": true
+        }
+      ]
+    },
+    "wrapup": {
+      "evidence": "evaluation/verification/capacity/results.json",
+      "configuration": {
+        "api_instances": 8,
+        "allocation_runs": 3,
+        "http_max_connections": 250,
+        "load_only": true,
+        "driver": "aiohttp",
+        "distinct_accepts": true,
+        "journal_interval_ms": 100,
+        "write_concern": "majority",
+        "majority_journaling": true,
+        "mongo_pool": {
+          "MONGO_MAX_POOL_SIZE": 100,
+          "MONGO_MIN_POOL_SIZE": 8,
+          "MONGO_MAX_CONNECTING": 8,
+          "MONGO_WAIT_QUEUE_TIMEOUT_MS": 5000
+        },
+        "aiohttp_version": "3.14.5"
+      },
+      "journal_interval_ms": 100,
+      "requests": 8500,
+      "errors": 0,
+      "completed": true,
+      "scale_rows_returned": 1500,
+      "confirmed_after_load": 200,
+      "invariants_after_load": [],
+      "invariants_after_allocation": [],
+      "allocation_api_p95_ms": 1925.1328642989392,
+      "cases": [
+        {
+          "name": "browse_project_scale_cold",
+          "concurrency": 100,
+          "requests": 600,
+          "errors": 0,
+          "p50_ms": 49.45876050078368,
+          "p95_ms": 127.64240844844606,
+          "p99_ms": 147.1869693076951,
+          "target_ms": 150,
+          "target_met": true
+        },
+        {
+          "name": "browse_user_paced",
+          "users": 100,
+          "requests": 1000,
+          "errors": 0,
+          "p50_ms": 10.575820499070687,
+          "p95_ms": 14.951810750062577,
+          "p99_ms": 18.431871590728406,
+          "target_ms": 150,
+          "target_met": true
+        },
+        {
+          "name": "browse_user_paced",
+          "users": 200,
+          "requests": 2000,
+          "errors": 0,
+          "p50_ms": 11.303328999929363,
+          "p95_ms": 16.021834801722434,
+          "p99_ms": 20.184626422960715,
+          "target_ms": 150,
+          "target_met": true
+        },
+        {
+          "name": "browse_project_scale_warm",
+          "concurrency": 100,
+          "requests": 2000,
+          "errors": 0,
+          "p50_ms": 45.579012999951374,
+          "p95_ms": 81.91714875028993,
+          "p99_ms": 108.24731327025802,
+          "target_ms": 150,
+          "target_met": true
+        },
+        {
+          "name": "browse_project_scale_warm",
+          "concurrency": 200,
+          "requests": 2000,
+          "errors": 0,
+          "p50_ms": 70.70161649789952,
+          "p95_ms": 93.91673609989084,
+          "p99_ms": 109.96665351132833,
+          "target_ms": 150,
+          "target_met": true
+        },
+        {
+          "name": "browse_5000_students_1500_rooms",
+          "concurrency": 100,
+          "requests": 400,
+          "errors": 0,
+          "p50_ms": 77.5535744996887,
+          "p95_ms": 125.06309984928518,
+          "p99_ms": 135.96322605008024,
+          "target_ms": 150,
+          "target_met": true
+        },
+        {
+          "name": "accept_group_holds",
+          "concurrency": 100,
+          "requests": 100,
+          "errors": 0,
+          "p50_ms": 148.67743449758564,
+          "p95_ms": 192.13404869842634,
+          "p99_ms": 198.6920664596619,
+          "target_ms": 300,
+          "target_met": true
+        },
+        {
+          "name": "accept_group_holds",
+          "concurrency": 200,
+          "requests": 200,
+          "errors": 0,
+          "p50_ms": 228.50484950140526,
+          "p95_ms": 279.64330650102056,
+          "p99_ms": 292.136360361037,
+          "target_ms": 300,
+          "target_met": true
+        },
+        {
+          "name": "accept_200_distinct_members",
+          "concurrency": 200,
+          "requests": 200,
+          "errors": 0,
+          "p50_ms": 221.14273599800072,
+          "p95_ms": 305.8450896993236,
+          "p99_ms": 317.9187218994775,
+          "target_ms": 300,
+          "target_met": false
+        }
+      ]
+    }
+  },
+  "diagnostics": {
+    "optimized": {
+      "slow_commit_log_entries": 48,
+      "longest_write_concern_wait": {
+        "durationMillis": 212,
+        "waitForWriteConcernDurationMillis": 212,
+        "cpuNanos": 356847
+      },
+      "scope": "Only slow commits logged by MongoDB; not all commits. Correlation does not prove sole cause."
+    },
+    "final": {
+      "slow_commit_log_entries": 88,
+      "longest_write_concern_wait": {
+        "durationMillis": 192,
+        "waitForWriteConcernDurationMillis": 191,
+        "cpuNanos": 312957
+      },
+      "scope": "Only slow commits logged by MongoDB; not all commits. Correlation does not prove sole cause."
+    },
+    "shared-driver": {
+      "slow_commit_log_entries": 18,
+      "longest_write_concern_wait": {
+        "durationMillis": 205,
+        "waitForWriteConcernDurationMillis": 204,
+        "cpuNanos": 186445
+      },
+      "scope": "Only slow commits logged by MongoDB; not all commits. Correlation does not prove sole cause."
+    }
+  },
+  "conclusion": "Scale query bottleneck improved; unrestricted latency remains unmet across repeated runs, two-API profile and original shared driver. Shorter journaling did not reliably close acceptance failures. Keep default journaling and majority writes."
+}

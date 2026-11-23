@@ -7,7 +7,7 @@ export default defineConfig({
   timeout: 90_000,
   expect: { timeout: 15_000 },
   retries: 0,
-  reporter: [['list'], ['json', { outputFile: '../evaluation/phase6/browser-results.json' }]],
+  reporter: [['list'], ['json', { outputFile: process.env.FAIRNEST_BROWSER_REPORT || '../evaluation/verification/browser-results.json' }]],
   use: {
     baseURL: 'http://127.0.0.1:5174',
     trace: 'retain-on-failure',

@@ -1,0 +1,1422 @@
+{
+  "recorded_at_utc": "2026-11-22T17:40:12.860777+00:00",
+  "host": {
+    "platform": "Linux-7.0.0-43-generic-x86_64-with-glibc2.39",
+    "cpu_count": 20,
+    "python": "3.11.18"
+  },
+  "scope": "loopback TCP, 8 single-process Uvicorn instances, three local MongoDB nodes; synthetic data",
+  "configuration": {
+    "api_instances": 8,
+    "allocation_runs": 3,
+    "http_max_connections": 250,
+    "load_only": true,
+    "driver": "aiohttp",
+    "distinct_accepts": true,
+    "mongo_pool": {
+      "MONGO_MAX_POOL_SIZE": 100,
+      "MONGO_MIN_POOL_SIZE": 8,
+      "MONGO_MAX_CONNECTING": 8,
+      "MONGO_WAIT_QUEUE_TIMEOUT_MS": 5000
+    },
+    "aiohttp_version": "3.14.5"
+  },
+  "mongo_version": "7.0.48",
+  "load": [
+    {
+      "name": "browse_project_scale_cold",
+      "concurrency": 100,
+      "requests": 600,
+      "seconds": 0.34861550200002966,
+      "requests_per_second": 1721.0938600198822,
+      "errors": 0,
+      "error_examples": [],
+      "p50_ms": 37.480769999092445,
+      "p95_ms": 92.71772385000077,
+      "p99_ms": 101.92056545263767,
+      "max_ms": 105.91876299804426,
+      "profiles": {
+        "pool": {
+          "samples": 600,
+          "mean": 5.646071666666664,
+          "p50": 0.0475,
+          "p95": 25.87599999999998,
+          "p99": 34.33570999999996,
+          "max": 51.651
+        },
+        "db": {
+          "samples": 600,
+          "mean": 11.28568166666666,
+          "p50": 8.544,
+          "p95": 36.429149999999964,
+          "p99": 45.95042,
+          "max": 52.635
+        },
+        "room_sort": {
+          "samples": 72,
+          "mean": 0.14579166666666668,
+          "p50": 0.145,
+          "p95": 0.2500500000000001,
+          "p99": 0.32522000000000073,
+          "max": 0.409
+        },
+        "encode": {
+          "samples": 72,
+          "mean": 0.02711111111111111,
+          "p50": 0.024,
+          "p95": 0.053450000000000004,
+          "p99": 0.08124000000000035,
+          "max": 0.121
+        },
+        "compress": {
+          "samples": 72,
+          "mean": 0.07047222222222221,
+          "p50": 0.062,
+          "p95": 0.12325000000000001,
+          "p99": 0.16607000000000052,
+          "max": 0.225
+        },
+        "availability_wait": {
+          "samples": 600,
+          "mean": 5.0306750000000005,
+          "p50": 4.3355,
+          "p95": 10.084949999999994,
+          "p99": 14.583959999999998,
+          "max": 43.72
+        },
+        "server": {
+          "samples": 600,
+          "mean": 23.74416666666668,
+          "p50": 19.407,
+          "p95": 55.07044999999999,
+          "p99": 71.80556999999999,
+          "max": 79.021
+        },
+        "outside_app": {
+          "samples": 600,
+          "mean": 22.650070368359017,
+          "p50": 15.597449499628624,
+          "p95": 70.09225800232274,
+          "p99": 77.38776882192978,
+          "max": 79.40648200052418
+        },
+        "decoded_bytes": {
+          "samples": 600,
+          "mean": 7691.0,
+          "p50": 7691.0,
+          "p95": 7691.0,
+          "p99": 7691.0,
+          "max": 7691
+        },
+        "wire_bytes": {
+          "samples": 600,
+          "mean": 531.0,
+          "p50": 531.0,
+          "p95": 531.0,
+          "p99": 531.0,
+          "max": 531
+        },
+        "db_commands": {
+          "samples": 600,
+          "mean": 2.24,
+          "p50": 2.0,
+          "p95": 4.0,
+          "p99": 4.0,
+          "max": 4
+        },
+        "transaction_retries": {
+          "samples": 600,
+          "mean": 0.0,
+          "p50": 0.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "max": 0
+        }
+      },
+      "metric_snapshots": {
+        "before": [
+          "0-before-api0.prom",
+          "0-before-api1.prom",
+          "0-before-api2.prom",
+          "0-before-api3.prom",
+          "0-before-api4.prom",
+          "0-before-api5.prom",
+          "0-before-api6.prom",
+          "0-before-api7.prom"
+        ],
+        "after": [
+          "0-after-api0.prom",
+          "0-after-api1.prom",
+          "0-after-api2.prom",
+          "0-after-api3.prom",
+          "0-after-api4.prom",
+          "0-after-api5.prom",
+          "0-after-api6.prom",
+          "0-after-api7.prom"
+        ]
+      },
+      "api_target_ms": 300,
+      "availability_target_ms": 150,
+      "api_target_met": true,
+      "availability_target_met": true
+    },
+    {
+      "name": "browse_user_paced",
+      "users": 100,
+      "think_seconds": 1,
+      "requests": 1000,
+      "seconds": 11.069964934999007,
+      "errors": 0,
+      "p50_ms": 7.85115950020554,
+      "p95_ms": 11.833969948747834,
+      "p99_ms": 13.41727936262032,
+      "max_ms": 16.81011799882981,
+      "profiles": {
+        "pool": {
+          "samples": 1000,
+          "mean": 0.11745600000000003,
+          "p50": 0.115,
+          "p95": 0.18,
+          "p99": 0.22801,
+          "max": 0.303
+        },
+        "db": {
+          "samples": 1000,
+          "mean": 3.2499620000000005,
+          "p50": 3.208,
+          "p95": 4.791,
+          "p99": 5.59129,
+          "max": 6.888
+        },
+        "room_sort": {
+          "samples": 1000,
+          "mean": 0.15993500000000022,
+          "p50": 0.147,
+          "p95": 0.305,
+          "p99": 0.35803999999999997,
+          "max": 0.504
+        },
+        "encode": {
+          "samples": 1000,
+          "mean": 0.02852799999999991,
+          "p50": 0.027,
+          "p95": 0.048049999999999954,
+          "p99": 0.063,
+          "max": 0.116
+        },
+        "compress": {
+          "samples": 1000,
+          "mean": 0.06246899999999997,
+          "p50": 0.059,
+          "p95": 0.09804999999999996,
+          "p99": 0.12503999999999996,
+          "max": 0.27
+        },
+        "availability_wait": {
+          "samples": 1000,
+          "mean": 3.003467000000002,
+          "p50": 2.907,
+          "p95": 4.598299999999999,
+          "p99": 5.13405,
+          "max": 7.229
+        },
+        "server": {
+          "samples": 1000,
+          "mean": 6.501925999999994,
+          "p50": 6.4415,
+          "p95": 9.563599999999997,
+          "p99": 11.01947,
+          "max": 14.288
+        },
+        "outside_app": {
+          "samples": 1000,
+          "mean": 1.3950792920158186,
+          "p50": 1.3380515009704976,
+          "p95": 2.169726297452837,
+          "p99": 2.7277714376817426,
+          "max": 3.171870999296429
+        },
+        "decoded_bytes": {
+          "samples": 1000,
+          "mean": 7691.0,
+          "p50": 7691.0,
+          "p95": 7691.0,
+          "p99": 7691.0,
+          "max": 7691
+        },
+        "wire_bytes": {
+          "samples": 1000,
+          "mean": 531.0,
+          "p50": 531.0,
+          "p95": 531.0,
+          "p99": 531.0,
+          "max": 531
+        },
+        "db_commands": {
+          "samples": 1000,
+          "mean": 4.0,
+          "p50": 4.0,
+          "p95": 4.0,
+          "p99": 4.0,
+          "max": 4
+        },
+        "transaction_retries": {
+          "samples": 1000,
+          "mean": 0.0,
+          "p50": 0.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "max": 0
+        }
+      },
+      "metric_snapshots": {
+        "before": [
+          "1-before-api0.prom",
+          "1-before-api1.prom",
+          "1-before-api2.prom",
+          "1-before-api3.prom",
+          "1-before-api4.prom",
+          "1-before-api5.prom",
+          "1-before-api6.prom",
+          "1-before-api7.prom"
+        ],
+        "after": [
+          "1-after-api0.prom",
+          "1-after-api1.prom",
+          "1-after-api2.prom",
+          "1-after-api3.prom",
+          "1-after-api4.prom",
+          "1-after-api5.prom",
+          "1-after-api6.prom",
+          "1-after-api7.prom"
+        ]
+      },
+      "api_target_met": true,
+      "availability_target_met": true
+    },
+    {
+      "name": "browse_user_paced",
+      "users": 200,
+      "think_seconds": 1,
+      "requests": 2000,
+      "seconds": 11.056631415001902,
+      "errors": 0,
+      "p50_ms": 5.221040499236551,
+      "p95_ms": 9.031941551074851,
+      "p99_ms": 11.581269699636323,
+      "max_ms": 15.207169999484904,
+      "profiles": {
+        "pool": {
+          "samples": 2000,
+          "mean": 0.08249549999999992,
+          "p50": 0.075,
+          "p95": 0.14,
+          "p99": 0.19401,
+          "max": 0.288
+        },
+        "db": {
+          "samples": 2000,
+          "mean": 2.319994000000001,
+          "p50": 2.19,
+          "p95": 3.7430499999999998,
+          "p99": 4.76744,
+          "max": 7.292
+        },
+        "room_sort": {
+          "samples": 2000,
+          "mean": 0.1221009999999998,
+          "p50": 0.106,
+          "p95": 0.24604999999999996,
+          "p99": 0.35901,
+          "max": 0.42
+        },
+        "encode": {
+          "samples": 2000,
+          "mean": 0.021301000000000018,
+          "p50": 0.019,
+          "p95": 0.038,
+          "p99": 0.05600999999999999,
+          "max": 0.188
+        },
+        "compress": {
+          "samples": 2000,
+          "mean": 0.04650400000000011,
+          "p50": 0.043,
+          "p95": 0.07904999999999995,
+          "p99": 0.11301,
+          "max": 0.246
+        },
+        "availability_wait": {
+          "samples": 2000,
+          "mean": 2.2014534999999977,
+          "p50": 2.0425,
+          "p95": 3.734949999999999,
+          "p99": 5.08962,
+          "max": 7.933
+        },
+        "server": {
+          "samples": 2000,
+          "mean": 4.599795500000001,
+          "p50": 4.2905,
+          "p95": 7.4525999999999994,
+          "p99": 9.658439999999999,
+          "max": 12.912
+        },
+        "outside_app": {
+          "samples": 2000,
+          "mean": 0.9694950370960956,
+          "p50": 0.9080180002226261,
+          "p95": 1.5050405018710533,
+          "p99": 1.9977698823661498,
+          "max": 2.7308930004949215
+        },
+        "decoded_bytes": {
+          "samples": 2000,
+          "mean": 7691.0,
+          "p50": 7691.0,
+          "p95": 7691.0,
+          "p99": 7691.0,
+          "max": 7691
+        },
+        "wire_bytes": {
+          "samples": 2000,
+          "mean": 531.0,
+          "p50": 531.0,
+          "p95": 531.0,
+          "p99": 531.0,
+          "max": 531
+        },
+        "db_commands": {
+          "samples": 2000,
+          "mean": 4.0,
+          "p50": 4.0,
+          "p95": 4.0,
+          "p99": 4.0,
+          "max": 4
+        },
+        "transaction_retries": {
+          "samples": 2000,
+          "mean": 0.0,
+          "p50": 0.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "max": 0
+        }
+      },
+      "metric_snapshots": {
+        "before": [
+          "2-before-api0.prom",
+          "2-before-api1.prom",
+          "2-before-api2.prom",
+          "2-before-api3.prom",
+          "2-before-api4.prom",
+          "2-before-api5.prom",
+          "2-before-api6.prom",
+          "2-before-api7.prom"
+        ],
+        "after": [
+          "2-after-api0.prom",
+          "2-after-api1.prom",
+          "2-after-api2.prom",
+          "2-after-api3.prom",
+          "2-after-api4.prom",
+          "2-after-api5.prom",
+          "2-after-api6.prom",
+          "2-after-api7.prom"
+        ]
+      },
+      "api_target_met": true,
+      "availability_target_met": true
+    },
+    {
+      "name": "browse_project_scale_warm",
+      "concurrency": 100,
+      "requests": 2000,
+      "seconds": 0.8363802500025486,
+      "requests_per_second": 2391.256847580877,
+      "errors": 0,
+      "error_examples": [],
+      "p50_ms": 38.15452600065328,
+      "p95_ms": 69.93083795023267,
+      "p99_ms": 76.86983804844203,
+      "max_ms": 88.55045599921141,
+      "profiles": {
+        "pool": {
+          "samples": 2000,
+          "mean": 0.6369934999999924,
+          "p50": 0.032,
+          "p95": 0.10614999999999986,
+          "p99": 16.476869999999995,
+          "max": 60.555
+        },
+        "db": {
+          "samples": 2000,
+          "mean": 20.750193000000035,
+          "p50": 18.7075,
+          "p95": 43.87709999999999,
+          "p99": 56.707339999999995,
+          "max": 78.438
+        },
+        "room_sort": {
+          "samples": 113,
+          "mean": 0.1319026548672567,
+          "p50": 0.115,
+          "p95": 0.22039999999999998,
+          "p99": 0.25067999999999996,
+          "max": 0.275
+        },
+        "encode": {
+          "samples": 113,
+          "mean": 0.024230088495575213,
+          "p50": 0.022,
+          "p95": 0.037,
+          "p99": 0.09151999999999975,
+          "max": 0.099
+        },
+        "compress": {
+          "samples": 113,
+          "mean": 0.05632743362831857,
+          "p50": 0.053,
+          "p95": 0.09559999999999996,
+          "p99": 0.119,
+          "max": 0.23
+        },
+        "availability_wait": {
+          "samples": 2000,
+          "mean": 4.9968625,
+          "p50": 4.4465,
+          "p95": 9.26635,
+          "p99": 14.45014,
+          "max": 28.005
+        },
+        "server": {
+          "samples": 2000,
+          "mean": 27.251671999999953,
+          "p50": 24.068,
+          "p95": 55.8454,
+          "p99": 71.63525,
+          "max": 84.802
+        },
+        "outside_app": {
+          "samples": 2000,
+          "mean": 13.094733081991182,
+          "p50": 11.684012500101467,
+          "p95": 29.178765551400204,
+          "p99": 45.738832082215815,
+          "max": 53.76691299947933
+        },
+        "decoded_bytes": {
+          "samples": 2000,
+          "mean": 7691.0,
+          "p50": 7691.0,
+          "p95": 7691.0,
+          "p99": 7691.0,
+          "max": 7691
+        },
+        "wire_bytes": {
+          "samples": 2000,
+          "mean": 531.0,
+          "p50": 531.0,
+          "p95": 531.0,
+          "p99": 531.0,
+          "max": 531
+        },
+        "db_commands": {
+          "samples": 2000,
+          "mean": 2.113,
+          "p50": 2.0,
+          "p95": 4.0,
+          "p99": 4.0,
+          "max": 4
+        },
+        "transaction_retries": {
+          "samples": 2000,
+          "mean": 0.0,
+          "p50": 0.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "max": 0
+        }
+      },
+      "metric_snapshots": {
+        "before": [
+          "3-before-api0.prom",
+          "3-before-api1.prom",
+          "3-before-api2.prom",
+          "3-before-api3.prom",
+          "3-before-api4.prom",
+          "3-before-api5.prom",
+          "3-before-api6.prom",
+          "3-before-api7.prom"
+        ],
+        "after": [
+          "3-after-api0.prom",
+          "3-after-api1.prom",
+          "3-after-api2.prom",
+          "3-after-api3.prom",
+          "3-after-api4.prom",
+          "3-after-api5.prom",
+          "3-after-api6.prom",
+          "3-after-api7.prom"
+        ]
+      },
+      "api_target_ms": 300,
+      "availability_target_ms": 150,
+      "api_target_met": true,
+      "availability_target_met": true
+    },
+    {
+      "name": "browse_project_scale_warm",
+      "concurrency": 200,
+      "requests": 2000,
+      "seconds": 0.5769232650018239,
+      "requests_per_second": 3466.665536522742,
+      "errors": 0,
+      "error_examples": [],
+      "p50_ms": 52.90113600131008,
+      "p95_ms": 67.88062655305112,
+      "p99_ms": 77.02562730857606,
+      "max_ms": 87.29312399736955,
+      "profiles": {
+        "pool": {
+          "samples": 2000,
+          "mean": 0.03916300000000021,
+          "p50": 0.034,
+          "p95": 0.063,
+          "p99": 0.11002999999999998,
+          "max": 0.41
+        },
+        "db": {
+          "samples": 2000,
+          "mean": 23.798307499999954,
+          "p50": 21.795,
+          "p95": 44.1852,
+          "p99": 54.25864,
+          "max": 63.68
+        },
+        "room_sort": {
+          "samples": 85,
+          "mean": 0.13105882352941176,
+          "p50": 0.108,
+          "p95": 0.2018,
+          "p99": 0.22515999999999992,
+          "max": 0.247
+        },
+        "encode": {
+          "samples": 85,
+          "mean": 0.025929411764705864,
+          "p50": 0.024,
+          "p95": 0.042,
+          "p99": 0.05395999999999998,
+          "max": 0.059
+        },
+        "compress": {
+          "samples": 85,
+          "mean": 0.050917647058823526,
+          "p50": 0.047,
+          "p95": 0.0754,
+          "p99": 0.08587999999999994,
+          "max": 0.101
+        },
+        "availability_wait": {
+          "samples": 2000,
+          "mean": 4.995684500000011,
+          "p50": 4.5745000000000005,
+          "p95": 7.751349999999999,
+          "p99": 9.148029999999997,
+          "max": 38.845
+        },
+        "server": {
+          "samples": 2000,
+          "mean": 29.678186500000002,
+          "p50": 27.701,
+          "p95": 49.6382,
+          "p99": 58.31309,
+          "max": 69.331
+        },
+        "outside_app": {
+          "samples": 2000,
+          "mean": 23.601930873442438,
+          "p50": 22.44572650180664,
+          "p95": 42.26205990250483,
+          "p99": 46.27006509852223,
+          "max": 51.347863998898305
+        },
+        "decoded_bytes": {
+          "samples": 2000,
+          "mean": 7691.0,
+          "p50": 7691.0,
+          "p95": 7691.0,
+          "p99": 7691.0,
+          "max": 7691
+        },
+        "wire_bytes": {
+          "samples": 2000,
+          "mean": 531.0,
+          "p50": 531.0,
+          "p95": 531.0,
+          "p99": 531.0,
+          "max": 531
+        },
+        "db_commands": {
+          "samples": 2000,
+          "mean": 2.085,
+          "p50": 2.0,
+          "p95": 2.0,
+          "p99": 4.0,
+          "max": 4
+        },
+        "transaction_retries": {
+          "samples": 2000,
+          "mean": 0.0,
+          "p50": 0.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "max": 0
+        }
+      },
+      "metric_snapshots": {
+        "before": [
+          "4-before-api0.prom",
+          "4-before-api1.prom",
+          "4-before-api2.prom",
+          "4-before-api3.prom",
+          "4-before-api4.prom",
+          "4-before-api5.prom",
+          "4-before-api6.prom",
+          "4-before-api7.prom"
+        ],
+        "after": [
+          "4-after-api0.prom",
+          "4-after-api1.prom",
+          "4-after-api2.prom",
+          "4-after-api3.prom",
+          "4-after-api4.prom",
+          "4-after-api5.prom",
+          "4-after-api6.prom",
+          "4-after-api7.prom"
+        ]
+      },
+      "api_target_ms": 300,
+      "availability_target_ms": 150,
+      "api_target_met": true,
+      "availability_target_met": true
+    },
+    {
+      "name": "browse_5000_students_1500_rooms",
+      "concurrency": 100,
+      "requests": 400,
+      "seconds": 0.24737304199879873,
+      "requests_per_second": 1616.9910705223185,
+      "errors": 0,
+      "error_examples": [],
+      "p50_ms": 45.63164700084599,
+      "p95_ms": 103.7604969989843,
+      "p99_ms": 115.01508316938269,
+      "max_ms": 121.23203900046065,
+      "profiles": {
+        "pool": {
+          "samples": 400,
+          "mean": 0.03820749999999994,
+          "p50": 0.0315,
+          "p95": 0.07514999999999986,
+          "p99": 0.11952999999999951,
+          "max": 0.388
+        },
+        "db": {
+          "samples": 400,
+          "mean": 19.601527499999996,
+          "p50": 16.235500000000002,
+          "p95": 61.714599999999976,
+          "p99": 72.38892999999997,
+          "max": 87.826
+        },
+        "room_sort": {
+          "samples": 27,
+          "mean": 2.039851851851852,
+          "p50": 1.758,
+          "p95": 3.3482,
+          "p99": 3.6123199999999995,
+          "max": 3.695
+        },
+        "encode": {
+          "samples": 27,
+          "mean": 0.4127407407407408,
+          "p50": 0.369,
+          "p95": 0.6404,
+          "p99": 0.66862,
+          "max": 0.672
+        },
+        "compress": {
+          "samples": 27,
+          "mean": 0.5263333333333333,
+          "p50": 0.503,
+          "p95": 0.7728999999999999,
+          "p99": 0.8352999999999999,
+          "max": 0.847
+        },
+        "availability_wait": {
+          "samples": 400,
+          "mean": 18.957352500000006,
+          "p50": 17.929499999999997,
+          "p95": 26.451699999999995,
+          "p99": 36.96685,
+          "max": 37.551
+        },
+        "server": {
+          "samples": 400,
+          "mean": 38.925920000000005,
+          "p50": 35.705,
+          "p95": 80.34209999999999,
+          "p99": 97.88161,
+          "max": 101.795
+        },
+        "outside_app": {
+          "samples": 400,
+          "mean": 11.63102342743665,
+          "p50": 8.820114999260174,
+          "p95": 34.754475550645935,
+          "p99": 49.468490878626106,
+          "max": 66.0997680001019
+        },
+        "decoded_bytes": {
+          "samples": 400,
+          "mean": 236001.0,
+          "p50": 236001.0,
+          "p95": 236001.0,
+          "p99": 236001.0,
+          "max": 236001
+        },
+        "wire_bytes": {
+          "samples": 400,
+          "mean": 11988.0,
+          "p50": 11988.0,
+          "p95": 11988.0,
+          "p99": 11988.0,
+          "max": 11988
+        },
+        "db_commands": {
+          "samples": 400,
+          "mean": 2.135,
+          "p50": 2.0,
+          "p95": 4.0,
+          "p99": 4.0,
+          "max": 4
+        },
+        "transaction_retries": {
+          "samples": 400,
+          "mean": 0.0,
+          "p50": 0.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "max": 0
+        }
+      },
+      "metric_snapshots": {
+        "before": [
+          "5-before-api0.prom",
+          "5-before-api1.prom",
+          "5-before-api2.prom",
+          "5-before-api3.prom",
+          "5-before-api4.prom",
+          "5-before-api5.prom",
+          "5-before-api6.prom",
+          "5-before-api7.prom"
+        ],
+        "after": [
+          "5-after-api0.prom",
+          "5-after-api1.prom",
+          "5-after-api2.prom",
+          "5-after-api3.prom",
+          "5-after-api4.prom",
+          "5-after-api5.prom",
+          "5-after-api6.prom",
+          "5-after-api7.prom"
+        ]
+      },
+      "api_target_ms": 300,
+      "availability_target_ms": 150,
+      "api_target_met": true,
+      "availability_target_met": true
+    },
+    {
+      "name": "accept_group_holds",
+      "concurrency": 100,
+      "requests": 100,
+      "seconds": 0.3265217849984765,
+      "requests_per_second": 306.2582792154789,
+      "errors": 0,
+      "error_examples": [],
+      "p50_ms": 91.30501049912709,
+      "p95_ms": 321.7529043486138,
+      "p99_ms": 324.0962880405641,
+      "max_ms": 324.6639579992916,
+      "profiles": {
+        "pool": {
+          "samples": 100,
+          "mean": 0.17443000000000006,
+          "p50": 0.1915,
+          "p95": 0.28529999999999994,
+          "p99": 0.5018500000000005,
+          "max": 0.586
+        },
+        "db": {
+          "samples": 100,
+          "mean": 139.43377999999998,
+          "p50": 47.498999999999995,
+          "p95": 267.15445,
+          "p99": 272.41476,
+          "max": 274.47
+        },
+        "transaction": {
+          "samples": 100,
+          "mean": 127.64471999999998,
+          "p50": 40.1275,
+          "p95": 262.8351,
+          "p99": 266.1623,
+          "max": 269.063
+        },
+        "accept_wait": {
+          "samples": 100,
+          "mean": 131.38897999999995,
+          "p50": 42.144999999999996,
+          "p95": 267.4487,
+          "p99": 269.49393,
+          "max": 270.477
+        },
+        "allotment_enrichment": {
+          "samples": 100,
+          "mean": 6.979620000000002,
+          "p50": 6.942,
+          "p95": 10.70555,
+          "p99": 12.69183000000001,
+          "max": 14.556
+        },
+        "server": {
+          "samples": 100,
+          "mean": 151.62322,
+          "p50": 73.7635,
+          "p95": 283.89995,
+          "p99": 312.86449,
+          "max": 314.596
+        },
+        "outside_app": {
+          "samples": 100,
+          "mean": 41.8303513002697,
+          "p50": 38.28989749954769,
+          "p95": 63.43380064883341,
+          "p99": 65.84162844093758,
+          "max": 66.15896700140206
+        },
+        "decoded_bytes": {
+          "samples": 100,
+          "mean": 1066.2,
+          "p50": 1064.0,
+          "p95": 1110.0,
+          "p99": 1110.0,
+          "max": 1110
+        },
+        "wire_bytes": {
+          "samples": 100,
+          "mean": 488.63,
+          "p50": 431.0,
+          "p95": 1018.2,
+          "p99": 1022.0,
+          "max": 1022
+        },
+        "db_commands": {
+          "samples": 100,
+          "mean": 7.78,
+          "p50": 7.5,
+          "p95": 12.0,
+          "p99": 12.0,
+          "max": 12
+        },
+        "transaction_retries": {
+          "samples": 100,
+          "mean": 0.14,
+          "p50": 0.0,
+          "p95": 1.0,
+          "p99": 1.0,
+          "max": 1
+        }
+      },
+      "metric_snapshots": {
+        "before": [
+          "6-before-api0.prom",
+          "6-before-api1.prom",
+          "6-before-api2.prom",
+          "6-before-api3.prom",
+          "6-before-api4.prom",
+          "6-before-api5.prom",
+          "6-before-api6.prom",
+          "6-before-api7.prom"
+        ],
+        "after": [
+          "6-after-api0.prom",
+          "6-after-api1.prom",
+          "6-after-api2.prom",
+          "6-after-api3.prom",
+          "6-after-api4.prom",
+          "6-after-api5.prom",
+          "6-after-api6.prom",
+          "6-after-api7.prom"
+        ]
+      },
+      "api_target_ms": 300,
+      "availability_target_ms": null,
+      "api_target_met": false,
+      "availability_target_met": null
+    },
+    {
+      "name": "accept_group_holds",
+      "concurrency": 200,
+      "requests": 200,
+      "seconds": 0.20798672399905627,
+      "requests_per_second": 961.5998375016835,
+      "errors": 0,
+      "error_examples": [],
+      "p50_ms": 159.10867100137693,
+      "p95_ms": 197.46544820063716,
+      "p99_ms": 203.00290433922783,
+      "max_ms": 204.32178300325177,
+      "profiles": {
+        "pool": {
+          "samples": 200,
+          "mean": 0.198315,
+          "p50": 0.201,
+          "p95": 0.2680999999999996,
+          "p99": 0.49279999999999197,
+          "max": 1.365
+        },
+        "db": {
+          "samples": 200,
+          "mean": 104.10941499999997,
+          "p50": 116.9885,
+          "p95": 144.3669,
+          "p99": 151.92929,
+          "max": 153.23
+        },
+        "transaction": {
+          "samples": 200,
+          "mean": 90.84475000000002,
+          "p50": 91.3135,
+          "p95": 148.70354999999998,
+          "p99": 152.51089,
+          "max": 154.846
+        },
+        "accept_wait": {
+          "samples": 200,
+          "mean": 96.71109499999999,
+          "p50": 98.15350000000001,
+          "p95": 152.03824999999998,
+          "p99": 156.57651999999996,
+          "max": 159.769
+        },
+        "allotment_enrichment": {
+          "samples": 200,
+          "mean": 10.951120000000008,
+          "p50": 10.944500000000001,
+          "p95": 19.94919999999999,
+          "p99": 23.644239999999993,
+          "max": 25.802
+        },
+        "server": {
+          "samples": 200,
+          "mean": 126.40329999999994,
+          "p50": 135.142,
+          "p95": 180.84529999999998,
+          "p99": 186.11719,
+          "max": 191.044
+        },
+        "outside_app": {
+          "samples": 200,
+          "mean": 19.560372060024687,
+          "p50": 19.054397998407822,
+          "p95": 27.547646747854735,
+          "p99": 30.989524289387703,
+          "max": 32.59751500103948
+        },
+        "decoded_bytes": {
+          "samples": 200,
+          "mean": 1066.2,
+          "p50": 1064.0,
+          "p95": 1110.0,
+          "p99": 1110.0,
+          "max": 1110
+        },
+        "wire_bytes": {
+          "samples": 200,
+          "mean": 487.94,
+          "p50": 430.0,
+          "p95": 1018.1999999999999,
+          "p99": 1022.0,
+          "max": 1022
+        },
+        "db_commands": {
+          "samples": 200,
+          "mean": 9.18,
+          "p50": 10.0,
+          "p95": 14.0,
+          "p99": 14.0,
+          "max": 16
+        },
+        "transaction_retries": {
+          "samples": 200,
+          "mean": 1.215,
+          "p50": 1.0,
+          "p95": 4.0,
+          "p99": 4.0,
+          "max": 5
+        }
+      },
+      "metric_snapshots": {
+        "before": [
+          "7-before-api0.prom",
+          "7-before-api1.prom",
+          "7-before-api2.prom",
+          "7-before-api3.prom",
+          "7-before-api4.prom",
+          "7-before-api5.prom",
+          "7-before-api6.prom",
+          "7-before-api7.prom"
+        ],
+        "after": [
+          "7-after-api0.prom",
+          "7-after-api1.prom",
+          "7-after-api2.prom",
+          "7-after-api3.prom",
+          "7-after-api4.prom",
+          "7-after-api5.prom",
+          "7-after-api6.prom",
+          "7-after-api7.prom"
+        ]
+      },
+      "api_target_ms": 300,
+      "availability_target_ms": null,
+      "api_target_met": true,
+      "availability_target_met": null
+    },
+    {
+      "name": "accept_200_distinct_members",
+      "concurrency": 200,
+      "requests": 200,
+      "seconds": 0.1999212599985185,
+      "requests_per_second": 1000.3938550681507,
+      "errors": 0,
+      "error_examples": [],
+      "p50_ms": 116.19378999967012,
+      "p95_ms": 187.41795544774504,
+      "p99_ms": 191.84448075284308,
+      "max_ms": 196.69508899823995,
+      "profiles": {
+        "pool": {
+          "samples": 200,
+          "mean": 0.168875,
+          "p50": 0.187,
+          "p95": 0.25714999999999993,
+          "p99": 0.3202299999999998,
+          "max": 0.904
+        },
+        "db": {
+          "samples": 200,
+          "mean": 99.21716999999995,
+          "p50": 80.8535,
+          "p95": 151.39675,
+          "p99": 160.28014999999996,
+          "max": 163.888
+        },
+        "transaction": {
+          "samples": 200,
+          "mean": 78.758445,
+          "p50": 55.814,
+          "p95": 137.01600000000002,
+          "p99": 144.14332,
+          "max": 149.454
+        },
+        "accept_wait": {
+          "samples": 200,
+          "mean": 84.56840000000003,
+          "p50": 61.9015,
+          "p95": 142.0906,
+          "p99": 150.85374000000002,
+          "max": 153.211
+        },
+        "allotment_enrichment": {
+          "samples": 200,
+          "mean": 12.183449999999999,
+          "p50": 12.4785,
+          "p95": 19.070149999999998,
+          "p99": 21.0101,
+          "max": 21.53
+        },
+        "server": {
+          "samples": 200,
+          "mean": 114.70513999999997,
+          "p50": 99.011,
+          "p95": 171.39155,
+          "p99": 177.44944999999998,
+          "max": 184.303
+        },
+        "outside_app": {
+          "samples": 200,
+          "mean": 19.712503459892122,
+          "p50": 18.823718001394305,
+          "p95": 31.47610049991079,
+          "p99": 34.86028639655332,
+          "max": 36.509580999996516
+        },
+        "decoded_bytes": {
+          "samples": 200,
+          "mean": 1084.6,
+          "p50": 1082.0,
+          "p95": 1130.0,
+          "p99": 1130.0,
+          "max": 1130
+        },
+        "wire_bytes": {
+          "samples": 200,
+          "mean": 441.125,
+          "p50": 441.5,
+          "p95": 448.04999999999995,
+          "p99": 450.0,
+          "max": 450
+        },
+        "db_commands": {
+          "samples": 200,
+          "mean": 8.51,
+          "p50": 8.5,
+          "p95": 12.0,
+          "p99": 12.0,
+          "max": 14
+        },
+        "transaction_retries": {
+          "samples": 200,
+          "mean": 0.505,
+          "p50": 0.5,
+          "p95": 1.0,
+          "p99": 1.0,
+          "max": 2
+        }
+      },
+      "metric_snapshots": {
+        "before": [
+          "8-before-api0.prom",
+          "8-before-api1.prom",
+          "8-before-api2.prom",
+          "8-before-api3.prom",
+          "8-before-api4.prom",
+          "8-before-api5.prom",
+          "8-before-api6.prom",
+          "8-before-api7.prom"
+        ],
+        "after": [
+          "8-after-api0.prom",
+          "8-after-api1.prom",
+          "8-after-api2.prom",
+          "8-after-api3.prom",
+          "8-after-api4.prom",
+          "8-after-api5.prom",
+          "8-after-api6.prom",
+          "8-after-api7.prom"
+        ]
+      },
+      "api_target_ms": 300,
+      "availability_target_ms": null,
+      "api_target_met": true,
+      "availability_target_met": null
+    }
+  ],
+  "scale_rows_returned": 1500,
+  "invariants_after_load": [],
+  "confirmed_after_load": 200,
+  "allocator_1000_applications": {
+    "p50_ms": 3.210565499102813,
+    "p95_ms": 13.672880950616653,
+    "p99_ms": 20.04056419071276,
+    "max_ms": 21.63248500073678
+  },
+  "explain": {
+    "users": {
+      "returned": 1,
+      "docs_examined": 1,
+      "keys_examined": 1,
+      "collection_scan": false
+    },
+    "room_inventory": {
+      "returned": 50,
+      "docs_examined": 50,
+      "keys_examined": 50,
+      "collection_scan": false
+    },
+    "rooms": {
+      "returned": 1500,
+      "docs_examined": 1500,
+      "keys_examined": 1501,
+      "collection_scan": false
+    },
+    "cycles": {
+      "returned": 1,
+      "docs_examined": 1,
+      "keys_examined": 1,
+      "collection_scan": false
+    },
+    "hostels": {
+      "returned": 1,
+      "docs_examined": 1,
+      "keys_examined": 1,
+      "collection_scan": false
+    },
+    "credit_accounts": {
+      "returned": 1,
+      "docs_examined": 1,
+      "keys_examined": 1,
+      "collection_scan": false
+    },
+    "applications": {
+      "returned": 50,
+      "docs_examined": 50,
+      "keys_examined": 50,
+      "collection_scan": false
+    },
+    "memberships": {
+      "returned": 0,
+      "docs_examined": 0,
+      "keys_examined": 0,
+      "collection_scan": false
+    },
+    "allotments": {
+      "returned": 1,
+      "docs_examined": 1,
+      "keys_examined": 1,
+      "collection_scan": false
+    }
+  },
+  "availability_query_plan": {
+    "strategy": "batched_indexed_reads",
+    "collection_scan": false,
+    "indexes_used": [
+      "_id_",
+      "inv_cycle_hostel_floor_status",
+      "inv_cycle_room_unique"
+    ],
+    "queries": {
+      "inventory": {
+        "collection_scan": false,
+        "returned": 1500,
+        "docs_examined": 1500
+      },
+      "room_metadata": {
+        "collection_scan": false,
+        "returned": 1500,
+        "docs_examined": 1500
+      }
+    }
+  },
+  "allocation_api_1000_applications": {
+    "samples": 3,
+    "applications": 1000,
+    "rooms": 1500,
+    "errors": 0,
+    "target_ms": 5000,
+    "p50_ms": 527.9982380016008,
+    "p95_ms": 534.5237743997131,
+    "p99_ms": 535.1038220795454,
+    "max_ms": 535.2488339995034,
+    "profiles": {
+      "pool": {
+        "samples": 3,
+        "mean": 9.077666666666667,
+        "p50": 9.006,
+        "p95": 9.2283,
+        "p99": 9.24806,
+        "max": 9.253
+      },
+      "db": {
+        "samples": 3,
+        "mean": 331.67066666666665,
+        "p50": 338.461,
+        "p95": 348.3682,
+        "p99": 349.24884,
+        "max": 349.469
+      },
+      "allocation_snapshot": {
+        "samples": 3,
+        "mean": 25.802000000000003,
+        "p50": 21.55,
+        "p95": 34.168,
+        "p99": 35.2896,
+        "max": 35.57
+      },
+      "allocation_compute": {
+        "samples": 3,
+        "mean": 5.579000000000001,
+        "p50": 5.692,
+        "p95": 6.3571,
+        "p99": 6.41622,
+        "max": 6.431
+      },
+      "transaction": {
+        "samples": 3,
+        "mean": 457.89033333333333,
+        "p50": 465.468,
+        "p95": 469.16970000000003,
+        "p99": 469.49874,
+        "max": 469.581
+      },
+      "server": {
+        "samples": 3,
+        "mean": 516.5733333333334,
+        "p50": 526.413,
+        "p95": 532.9308,
+        "p99": 533.5101599999999,
+        "max": 533.655
+      },
+      "outside_app": {
+        "samples": 3,
+        "mean": 1.6285550006242413,
+        "p50": 1.5938339995034312,
+        "p95": 1.695317100641961,
+        "p99": 1.7043378207431636,
+        "max": 1.7065930007684642
+      },
+      "decoded_bytes": {
+        "samples": 3,
+        "mean": 397.0,
+        "p50": 397.0,
+        "p95": 397.0,
+        "p99": 397.0,
+        "max": 397
+      },
+      "wire_bytes": {
+        "samples": 3,
+        "mean": 397.0,
+        "p50": 397.0,
+        "p95": 397.0,
+        "p99": 397.0,
+        "max": 397
+      },
+      "db_commands": {
+        "samples": 3,
+        "mean": 1023.0,
+        "p50": 1023.0,
+        "p95": 1023.0,
+        "p99": 1023.0,
+        "max": 1023
+      },
+      "transaction_retries": {
+        "samples": 3,
+        "mean": 0.0,
+        "p50": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "max": 0
+      }
+    },
+    "target_met": true
+  },
+  "invariants_after_allocation": [],
+  "all_api_latency_targets_met": false,
+  "all_availability_latency_targets_met": true,
+  "completed": true
+}

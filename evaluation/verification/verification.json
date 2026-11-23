@@ -1,0 +1,116 @@
+{
+  "alerts": {
+    "healthy_and_injected_cases": "passed",
+    "rules": 11,
+    "syntax": "passed"
+  },
+  "backend": {
+    "coverage": "coverage.json",
+    "coverage_summary": "coverage-summary.json",
+    "duration_seconds": 303.65,
+    "passed": 302,
+    "report": "backend-tests.txt"
+  },
+  "browser": {
+    "duration_seconds": 140.240829,
+    "failed": 0,
+    "flaky": 0,
+    "passed": 12,
+    "projects": [
+      "desktop-chromium",
+      "mobile-chromium"
+    ],
+    "report": "browser-results.json",
+    "skipped": 0
+  },
+  "capacity": {
+    "all_api_latency_targets_met": false,
+    "all_availability_latency_targets_met": true,
+    "all_recorded_runs": "../capacity-summary.json",
+    "allocation_api_p95_ms": 1925.1328642989392,
+    "completed": true,
+    "confirmed_allotments": 200,
+    "errors": 0,
+    "report": "capacity/results.json",
+    "requests": 8500,
+    "scale_rooms": 1500
+  },
+  "classmate_walkthrough": "excluded by user",
+  "commits_or_pushes_created": false,
+  "compose_configuration": {
+    "default": "passed",
+    "ha": "passed",
+    "production_monitoring_backup": "passed",
+    "production_protected_backup_storage": "passed"
+  },
+  "coverage": {
+    "allocator": {
+      "branch_percent": 98.21428571428571,
+      "passed": true,
+      "statement_percent": 100.0
+    },
+    "fairness": {
+      "branch_percent": 100.0,
+      "passed": true,
+      "statement_percent": 100.0
+    },
+    "services": {
+      "branch_percent": 64.22287390029325,
+      "passed": true,
+      "statement_percent": 80.77562326869806
+    }
+  },
+  "date": "2026-11-23",
+  "dependency_audit": {
+    "ignored_advisories": [],
+    "npm_findings": 0,
+    "npm_report": "frontend-audit.json",
+    "python_known_advisories": 0,
+    "python_report": "backend-audit.json"
+  },
+  "docker_runtime_verified": false,
+  "docker_status": "OS permission denied for /var/run/docker.sock; native verification used as authorized",
+  "documentation": {
+    "file_and_anchor_links": "passed",
+    "historical_measurements": "retained under descriptive archive names; raw original metadata unchanged",
+    "internal_phase_numbers": "removed from active docs, scripts and output paths"
+  },
+  "external_smtp": "not exercised; synthetic/local SMTP and TLS tests only",
+  "frontend": {
+    "eslint": "passed",
+    "production_build": "passed via browser webServer build",
+    "report": "frontend-tests.txt",
+    "unit_tests_passed": 1
+  },
+  "git_diff_check": "passed",
+  "hosted_ci": "not run; awaits user commit/push",
+  "lint": {
+    "black_backend_simulator": "142 files unchanged",
+    "frontend_eslint": "passed",
+    "ruff_backend_simulator": "passed"
+  },
+  "operations": {
+    "mode": "native",
+    "passed": true,
+    "report": "operations/results.json",
+    "restore_invariant_violations": 0,
+    "restore_seconds": 4.780718090998562,
+    "scraped_targets": 4,
+    "traffic_errors": 0,
+    "traffic_requests": 1554
+  },
+  "recorded_at_utc": "2026-11-23T05:08:03.874646+00:00",
+  "scope": "Final local course-project verification. Capacity ran separately before concurrent backend/browser/native recovery checks. All databases and recipients were synthetic.",
+  "simulator": {
+    "duration_seconds": 8.35,
+    "passed": 18,
+    "report": "simulator-tests.txt"
+  },
+  "source_commit": "70c9944e5d57d96b27d1bb2b6e7e91914183c418",
+  "stack": {
+    "mongo": "7.0.48",
+    "node": "22.23.5",
+    "python": "3.11.18"
+  },
+  "uncommitted_source": true
+}

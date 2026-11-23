@@ -311,7 +311,7 @@ class Docker:
             tar.extractall(self.checkout, filter="data")
         if not (self.checkout / "backend/scripts/ops_scenario.py").is_file():
             raise RuntimeError(
-                "Commit phase 5 files before running the fresh-checkout Docker drill"
+                "Commit operational files before running the fresh-checkout Docker drill"
             )
         envfile = self.root / "drill.env"
         key = secrets.token_hex(32)

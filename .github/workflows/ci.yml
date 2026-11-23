@@ -151,5 +151,5 @@ jobs:
         with:
           name: browser-evidence
           path: |
-            evaluation/phase6/browser-results.json
+            evaluation/verification/browser-results.json
             frontend/test-results/

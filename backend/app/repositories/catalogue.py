@@ -220,50 +220,55 @@ async def list_inventory(db, cycle_id: str, **filters) -> list[dict]:
     return await db["room_inventory"].find(q).to_list(length=None)
 
 
-def room_availability_pipeline(cycle_id: str, filters: dict) -> list[dict]:
-    return [
-        {"$match": {"cycle_id": cycle_id, **filters}},
-        {
-            "$set": {
-                "_room_oid": {
-                    "$convert": {
-                        "input": "$room_id",
-                        "to": "objectId",
-                        "onError": None,
-                        "onNull": None,
-                    }
-                }
-            }
-        },
-        {
-            "$lookup": {
-                "from": "rooms",
-                "localField": "_room_oid",
-                "foreignField": "_id",
-                "as": "_room",
-            }
-        },
-        {
-            "$project": {
-                "_id": 0,
-                "room_id": 1,
-                "floor_no": 1,
-                "hostel_id": 1,
-                "capacity": 1,
-                "status": 1,
-                "room_no": {"$ifNull": [{"$first": "$_room.room_no"}, ""]},
-                "features": {"$ifNull": [{"$first": "$_room.features"}, []]},
-            }
-        },
-    ]
+AVAILABILITY_INVENTORY_PROJECTION = {
+    "_id": 0,
+    "room_id": 1,
+    "floor_no": 1,
+    "hostel_id": 1,
+    "capacity": 1,
+    "status": 1,
+}
+AVAILABILITY_ROOM_PROJECTION = {"room_no": 1, "features": 1}
 
 
 async def list_room_availability(db, cycle_id: str, **filters) -> list[dict]:
-    """Project/join current inventory on the server; retain no cached booking state."""
-    cursor = await db["room_inventory"].aggregate(
-        room_availability_pipeline(cycle_id, filters), batchSize=2000
+    """Read live inventory and batch its display metadata; never cache booking state.
+
+    MongoDB 7's per-row lookup costs more than these two indexed reads at scale.
+    Availability/capacity come from the inventory read; names/features come from
+    the subsequent metadata read. This is not a cross-collection snapshot.
+    """
+    inventory = (
+        await db["room_inventory"]
+        .find(
+            {"cycle_id": cycle_id, **filters},
+            AVAILABILITY_INVENTORY_PROJECTION,
+            batch_size=2000,
+        )
+        .to_list(length=None)
     )
-    return await cursor.to_list(length=None)
+    room_ids = {
+        ObjectId(row["room_id"])
+        for row in inventory
+        if isinstance(row.get("room_id"), str | ObjectId) and ObjectId.is_valid(row["room_id"])
+    }
+    metadata = {}
+    if room_ids:
+        metadata = {
+            str(room["_id"]): room
+            for room in await db["rooms"]
+            .find(
+                {"_id": {"$in": list(room_ids)}},
+                AVAILABILITY_ROOM_PROJECTION,
+                batch_size=2000,
+            )
+            .to_list(length=None)
+        }
+    for row in inventory:
+        room = metadata.get(str(row.get("room_id")), {})
+        row["room_no"] = room.get("room_no") if room.get("room_no") is not None else ""
+        row["features"] = room.get("features") if room.get("features") is not None else []
+    return inventory
 
 
 async def allotment_metadata(db, room_id: str | None, user_ids: list[str]) -> dict:

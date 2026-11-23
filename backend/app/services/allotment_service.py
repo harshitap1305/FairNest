@@ -129,14 +129,15 @@ async def _accept_allotment(db, client, allotment_id: str, user_id: str) -> dict
             )
             if not confirmed:
                 raise ConflictError("Room state changed unexpectedly", code="ROOM_TAKEN")
-            await repo.update_allotment(
-                db,
-                allotment_id,
-                {
-                    "status": "CONFIRMED",
-                    "confirmed_at": now,
-                },
-                session=session,
+            updated_at = _clock.now()
+            # Match BSON's millisecond datetime precision in the returned record.
+            confirmation = {
+                "status": "CONFIRMED",
+                "confirmed_at": now.replace(microsecond=now.microsecond // 1000 * 1000),
+                "updated_at": updated_at.replace(microsecond=updated_at.microsecond // 1000 * 1000),
+            }
+            await db["allotments"].update_one(
+                {"_id": doc["_id"]}, {"$set": confirmation}, session=session
             )
             await db["applications"].update_one(
                 {"_id": ObjectId(doc["application_id"])},
@@ -158,7 +159,10 @@ async def _accept_allotment(db, client, allotment_id: str, user_id: str) -> dict
                 ],
                 session=session,
             )
-            return await db["allotments"].find_one({"_id": ObjectId(allotment_id)}, session=session)
+            # The member CAS supplied the full record, and these are our only
+            # allotment changes. Return that exact state after majority commit
+            # instead of issuing a redundant read inside the transaction.
+            return {**doc, **confirmation}
         return doc
 
     async with client.start_session() as session:

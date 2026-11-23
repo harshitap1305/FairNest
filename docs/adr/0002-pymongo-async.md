@@ -14,7 +14,7 @@ Using Motor introduces extra wrapper overhead, divergent cursor APIs, and migrat
 
 ## Decision
 
-Adopt **`pymongo==4.12.1`** directly using `from pymongo import AsyncMongoClient` in [`db/client.py`](../../backend/app/db/client.py), removing `motor` from backend dependencies entirely. All repository queries, aggregations (`async for doc in await col.aggregate(...)`), index/validator creation, and `async with client.start_session() as session:` transactions execute directly against `AsyncMongoClient`.
+Adopt **PyMongo’s native async API** directly using `from pymongo import AsyncMongoClient` in [`db/client.py`](../../backend/app/db/client.py), removing `motor` from backend dependencies entirely. All repository queries, aggregations (`async for doc in await col.aggregate(...)`), index/validator creation, and `async with client.start_session() as session:` transactions execute directly against `AsyncMongoClient`.
 
 ## Consequences
 

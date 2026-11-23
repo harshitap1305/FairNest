@@ -1,0 +1,37 @@
+
+> fairnest-frontend@0.1.0 test:browser
+> playwright test
+
+[WebServer] INFO:     Started server process [376089]
+[WebServer] INFO:     Waiting for application startup.
+[WebServer] INFO:     Application startup complete.
+[WebServer] INFO:     Uvicorn running on http://127.0.0.1:8001 (Press CTRL+C to quit)
+[WebServer] (node:376340) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:376354) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:377350) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:377374) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 12 tests using 1 worker
+
+(node:377514) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   1 [desktop-chromium] › e2e/journeys.spec.js:92:1 › activation and login use real tokens and accessible forms (6.6s)
+  ✓   2 [desktop-chromium] › e2e/journeys.spec.js:106:1 › group invitations and preference submission persist through the API (8.3s)
+  ✓   3 [desktop-chromium] › e2e/journeys.spec.js:117:1 › unanimous member acceptance confirms the same room for both students (9.2s)
+  ✓   4 [desktop-chromium] › e2e/journeys.spec.js:127:1 › maintenance recovery revokes and blocks the unsafe room and offers the next choice (14.9s)
+  ✓   5 [desktop-chromium] › e2e/journeys.spec.js:151:1 › hostel isolation hides foreign releases and rejects direct resource requests (7.5s)
+  ✓   6 [desktop-chromium] › e2e/journeys.spec.js:161:1 › keyboard ranking, navigation and mobile layout remain usable (13.8s)
+(node:380511) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   7 [mobile-chromium] › e2e/journeys.spec.js:92:1 › activation and login use real tokens and accessible forms (9.6s)
+  ✓   8 [mobile-chromium] › e2e/journeys.spec.js:106:1 › group invitations and preference submission persist through the API (12.2s)
+  ✓   9 [mobile-chromium] › e2e/journeys.spec.js:117:1 › unanimous member acceptance confirms the same room for both students (10.7s)
+  ✓  10 [mobile-chromium] › e2e/journeys.spec.js:127:1 › maintenance recovery revokes and blocks the unsafe room and offers the next choice (14.1s)
+  ✓  11 [mobile-chromium] › e2e/journeys.spec.js:151:1 › hostel isolation hides foreign releases and rejects direct resource requests (7.4s)
+  ✓  12 [mobile-chromium] › e2e/journeys.spec.js:161:1 › keyboard ranking, navigation and mobile layout remain usable (9.1s)
+
+  12 passed (2.3m)

@@ -2,7 +2,7 @@
 
 ## Method and reproducibility
 
-This evaluation uses **synthetic data only**: a fixed cohort of 300 students, 100 beds across four hostel scopes, groups reformed each cycle, 20 cycles per run, and 30 independent seeds. S5 runs 50 cycles. There are **46 cases and 1,380 runs**, spanning the implementation plan’s S1–S8 sweeps. No payments are simulated. Accessibility tiers are disabled in the primary comparison to isolate the lottery policies; this is a controlled policy comparison rather than a complete reproduction of the production accessibility population.
+This evaluation uses **synthetic data only**: a fixed cohort of 300 students, 100 beds across four hostel scopes, groups reformed each cycle, 20 cycles per run, and 30 independent seeds. S5 runs 50 cycles. There are **46 cases and 1,380 runs**, spanning the S1–S8 experiment matrix. No payments are simulated. Accessibility tiers are disabled in the primary comparison to isolate the lottery policies; this is a controlled policy comparison rather than a complete reproduction of the production accessibility population.
 
 Run `make evaluate-sim`. Inputs and every per-seed result are in [runs.csv](../evaluation/simulation/runs.csv); the [summary CSV](../evaluation/simulation/summary.csv) and [summary JSON](../evaluation/simulation/summary.json) contain seed-level means and 95% t intervals. Separate S1–S8 CSVs and SVG figures are alongside them. The default interval uses t(29)=2.045229642. Intervals describe variation across seeds, not across the dependent cycles inside one run. Secondary comparisons are exploratory and are not adjusted for multiple testing.
 

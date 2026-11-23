@@ -1,6 +1,6 @@
 # Operations, Testing & Runbook
 
-This guide covers environment configuration, Docker Compose and native local execution, operational CLI scripts, verification checklists, failure recovery procedures, and historical test inventory. Current verification results are in the phase sections of the test report.
+This guide covers environment configuration, Docker Compose and native local execution, operational CLI scripts, verification checklists, failure recovery procedures, and test execution. Current verification results are in the test report.
 
 ## Account email delivery
 
@@ -174,25 +174,9 @@ Use `python -m app.server` for production; it disables Uvicorn's independent pro
 
 ## 5. Testing, Linting & Build Verification
 
-### Historical Initial Test Inventory (**63 Verified Tests**)
+### Test coverage
 
-| Suite | File | Count | What Is Verified |
-|---|---|---|---|
-| **Backend Unit — Allocator** | [`test_allocator.py`](../backend/tests/unit/test_allocator.py) | `10` | Weighted RSD determinism, statistical weight bias (`10 > 0`), Tier-0 isolation, natural room sort (`21 < 201`), `FLOOR` lowest-room pickup, `EXACT` vs `AT_MOST`, spare-capacity fallback, `reinsert=True` cascade precedence without re-randomization, `compute_weight` (`MEAN`/`MIN`/`MAX`), `apply_carry_over`. |
-| **Backend Unit — Fairness** | [`test_fairness.py`](../backend/tests/unit/test_fairness.py) | `5` | Rank deltas, fallback `+1`, `UNALLOTTED +2`, `FORFEITED -2`, `LATE_CANCELLED -1`, `REVOKED 0`, clamping `[0, 10]`, Jain index equality/dispersion. |
-| **Backend Unit — Parser** | [`test_room_parser.py`](../backend/tests/unit/test_room_parser.py) | `4` | Comma/newline room tokenization, `:capacity` override parsing, duplicate detection, invalid token & `>200` cap rejection. |
-| **Backend Integration — Lifecycle** | [`test_allotments.py`](../backend/tests/integration/test_allotments.py) | `5` | End-to-end Round-1 allocation, commit–reveal audit verification (`seed_ok`, `input_ok`, `output_ok`), zero-payment unanimous confirm (`HELD → CONFIRMED`), decline cascade refill, self-cancel & cutoff guard, idempotent cycle credit settlement (`credit_ledger`), admin revoke rescue (`reinsert=True`), worker auto-grace extension (`try_extend_grace`) + expiry cascade. |
-| **Backend Concurrency** | [`test_concurrent_accept.py`](../backend/tests/concurrency/test_concurrent_accept.py) | `3` | Concurrent `asyncio.gather` member accepts promote cleanly once (`CONFIRMED`), `accept + decline` race preserves room integrity without double-booking, concurrent `Idempotency-Key` replay & payload conflict (`409 IDEMPOTENCY_CONFLICT`). |
-| **Backend Security & RBAC** | [`test_rbac.py`](../backend/tests/security/test_rbac.py) | `5` | Student `404` IDOR concealment on cross-hostel rooms/cycles/groups, Warden `403 HOSTEL_SCOPE_DENIED`, global vs scoped Auditor visibility, last active `SUPER_ADMIN` `409 LAST_SUPER_ADMIN` lockout protection, refresh token family revocation on replay (`401 TOKEN_REUSE`). |
-| **Backend Unit — Insights** | [`test_insights.py`](../backend/tests/unit/test_insights.py) | `6` | Demand counts (first choice, top-3, `1/rank` score, levels), draft/withdrawn exclusion, 3-application anonymity threshold, fill-rule-aware size competition, cascade-order waitlist position. |
-| **Backend Unit — CSV** | [`test_csv_export.py`](../backend/tests/unit/test_csv_export.py) | `3` | Formula-injection neutralisation, plain values/negative numbers untouched, quoting of commas and newlines. |
-| **Backend Integration — Notifications** | [`test_notifications.py`](../backend/tests/integration/test_notifications.py) | `3` | Mark-all-read isolation and idempotency, per-type summary, `?type=` filter and limit, `404` for malformed/foreign ids. |
-| **Backend Integration — Reminders** | [`test_hold_reminders.py`](../backend/tests/integration/test_hold_reminders.py) | `3` | Reminder only to `PENDING` members, single send under repeated passes, window/status filtering, opt-out with `0` hours. |
-| **Backend Integration — Account Security** | [`test_account_security.py`](../backend/tests/integration/test_account_security.py) | `2` | Current-device flag & ordering, per-device revoke, own-only security activity feed. |
-| **Backend Integration — Insights API** | [`test_insights_api.py`](../backend/tests/integration/test_insights_api.py) | `3` | Demand hidden until 3 applications, hostel scope `404`, waitlist positions after a real allocation. |
-| **Backend Integration — Exports** | [`test_exports.py`](../backend/tests/integration/test_exports.py) | `3` | Roster CSV content/order/status filter, injection-safe names, staff scope `403`, audit-log CSV. |
-| **Backend Integration — Overview** | [`test_overview.py`](../backend/tests/integration/test_overview.py) | `2` | Per-cycle counts before/after allocation, 6h expiring-hold window via the test clock, hostel scoping and student `403`. |
-| **Simulator Determinism** | [`test_determinism.py`](../simulator/tests/test_determinism.py) | `6` | Same-seed bit-identical replay, zero payment references, cascade waitlist refill consistency, multi-cycle bounded credit invariants, scenario config loading. |
+Backend tests cover allocation/fairness policy, catalogue validation, account security, RBAC/hostel isolation, room safety, unanimous acceptance and races, reminders/worker recovery, SMTP/TLS, monitoring and backup restore. Simulator tests cover reproducibility and experiment statistics. Browser tests cover the core student and maintenance journeys on desktop and mobile viewports. Current counts and artifacts are indexed in the [test report](test-report.md).
 
 ### Execution Commands
 
@@ -215,8 +199,10 @@ cd frontend && npm run build
 
 [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs on every push to `main` and on pull requests:
 
-- **backend**: starts a single-node `mongo:7` replica set, installs `backend/requirements.txt` on Python 3.11, runs the full backend suite and the simulator tests.
-- **frontend**: `npm ci`, `npm run lint`, `npm run build` on Node 20.
+- **backend**: starts a single-node `mongo:7` replica set on Python 3.11; runs lint/format, coverage gates, dependency audits, backend tests and simulator tests.
+- **frontend**: installs dependencies, runs unit tests, lint, a production build and dependency audit on Node 22.
+- **browser**: runs desktop/mobile Chromium journeys against the real API and MongoDB 7.
+- **deployment-config**: validates Compose profiles, monitoring configuration and alert-rule cases.
 
 ---
 
@@ -224,7 +210,7 @@ cd frontend && npm run build
 
 ## Performance diagnostics and reproduction
 
-`MONGO_MAX_POOL_SIZE` (100), `MONGO_MIN_POOL_SIZE` (0), `MONGO_MAX_CONNECTING` (2), and `MONGO_WAIT_QUEUE_TIMEOUT_MS` (5000) configure each driver's server pool. These explicit settings take precedence over equivalent URI options. Phase 3 capacity runs override the minimum and simultaneous connection creation limits to 8 on the recorded 20-logical-CPU native host; application defaults remain conservative.
+`MONGO_MAX_POOL_SIZE` (100), `MONGO_MIN_POOL_SIZE` (0), `MONGO_MAX_CONNECTING` (2), and `MONGO_WAIT_QUEUE_TIMEOUT_MS` (5000) configure each driver's server pool. These explicit settings take precedence over equivalent URI options. Recorded capacity runs override the minimum and simultaneous connection creation limits to 8 on the recorded 20-logical-CPU native host; application defaults remain conservative.
 
 `PERFORMANCE_DIAGNOSTICS=false` keeps timing headers off by default. Enable it for a controlled measurement to receive `Server-Timing`, `X-DB-Commands`, and `X-Transaction-Retries`. Component times overlap: transaction and shared-work waits include database work. `server` in the header ends at response start, while the Prometheus server histogram measures the complete response. The load report's `outside_app` remainder includes connection setup, load-client work, transport, server scheduling before ASGI, and response-body handling; it is not a direct queue measurement. Operation counters are separate from duration samples. Shared work's database time is attributed to its initiating request.
 
@@ -233,9 +219,9 @@ cd frontend && npm run build
 Install `backend/requirements-evaluation.txt` for the optional independent driver. Use `make evaluate-performance` for the measured eight-process profile, or invoke `backend/scripts/evaluate_system.py` with `--driver shared|users|aiohttp`, `--api-instances 2..8`, `--allocation-runs 0..10`, `--distinct-accepts`, and `--load-only`. The drill creates only synthetic databases and loopback servers, and removes its temporary data/processes on exit. The default driver is now `users`; explicitly pass `--driver shared` to reproduce the original load-client topology. Eight-process native measurements do not validate the two-API HA Compose topology or Nginx routing.
 
 
-## Phase 5: HA, monitoring, backups, and recovery targets
+## HA, monitoring, backups, and recovery targets
 
-For the course project, the local HA drill, four scrape targets, tested alert rules, and encrypted backup/restore demonstration are the intended scope. Off-host storage and external notification setup below are optional deployment guidance; no external provider is required for the demo. Docker runtime acceptance remains pending where daemon access is unavailable.
+The local HA drill verifies four scrape targets, alert rules, and encrypted backup/restore. Off-host storage and external notifications are configured separately for deployment. Docker runtime checks require access to a Docker daemon.
 
 The HA profile is a **local drill topology**: three replica-set members on one host, two API processes, frontend Nginx plus the internal load balancer, and independent lifecycle/email workers. The production profile uses an externally provisioned authenticated TLS database. Neither single-host Compose topology survives loss of its Docker host without external infrastructure.
 
@@ -307,7 +293,7 @@ The verifier authenticates/decrypts the archive, rejects unsafe tar entries, ver
 
 ### Reproducible acceptance drill
 
-After committing the phase 5 changes, run `make verify-operations`. It archives **committed HEAD** into a fresh temporary checkout, uses an isolated Compose project and volumes with ephemeral loopback host ports, creates only synthetic users/bookings, and runs all traffic through **frontend Nginx → load balancer → API**. It kills one API, verifies the API-down alert, steps down the database primary under browsing traffic, independently restarts both worker types, requires new heartbeat timestamps, injects alert conditions, and restores an encrypted snapshot into a fresh database. Cleanup removes only that drill's project/volumes. Real `.env` files, application databases, and secrets are not copied. The manual **HA operations acceptance** GitHub Actions workflow runs the same Docker command and saves its evidence.
+Run `make verify-operations` to archive **committed HEAD** into a fresh temporary checkout, uses an isolated Compose project and volumes with ephemeral loopback host ports, creates only synthetic users/bookings, and runs all traffic through **frontend Nginx → load balancer → API**. It kills one API, verifies the API-down alert, steps down the database primary under browsing traffic, independently restarts both worker types, requires new heartbeat timestamps, injects alert conditions, and restores an encrypted snapshot into a fresh database. Cleanup removes only that drill's project/volumes. Real `.env` files, application databases, and secrets are not copied. The manual **HA operations acceptance** GitHub Actions workflow runs the same Docker command and saves its evidence.
 
 For local executable verification:
 
@@ -317,15 +303,42 @@ python backend/scripts/verify_ha_operations.py --mode native \
   --out evaluation/operations-native
 ```
 
-Native mode requires `mongod`, OpenSSL, GNU tar, and backend dependencies; it creates three loopback replica-set members and disposable API/worker/Nginx/Prometheus processes. It uses the checked-in proxy and alert configurations, but does not validate Docker networking, image builds, file mounts, container DNS, or external storage. See [phase 5 evidence](05-test-report.md#phase-5--ha-monitoring-and-backup-operations-2026-11-22). Docker acceptance remains explicitly pending where this account lacks daemon access.
+Native mode requires `mongod`, OpenSSL, GNU tar, and backend dependencies; it creates three loopback replica-set members and disposable API/worker/Nginx/Prometheus processes. It uses the checked-in proxy and alert configurations, but does not validate Docker networking, image builds, file mounts, container DNS, or external storage. See [operational recovery evidence](test-report.md#operational-recovery). The native drill does not certify Docker runtime behavior.
 
 
-## Phase 6 verification commands and evidence
+## Verification commands and evidence
 
-Current local verification uses Python 3.11, MongoDB 7, and Node 22. Install `backend/requirements.txt` and `simulator/requirements.txt`, then run `make lint`, `make coverage` against a disposable replica set, `make test-sim`, and `make audit`. The [setup guide](../SETUP.md#phase-6-local-verification) explains `make test-browser`, its dedicated test database, ports, production-bundle preview, and Chromium installation.
+Use Python 3.11, MongoDB 7, and Node 22. Install backend/simulator requirements, then run `make lint`, `make coverage` against a disposable replica set, `make test-sim`, `make audit` and `make test-browser`. The [setup guide](../SETUP.md#local-verification) describes the test database, ports, production-bundle preview and Chromium installation.
 
-CI now runs Python lint/format checks, branch collection with explicit statement coverage gates, Python/npm dependency audits, frontend tests/build, and real desktop/mobile browser journeys with axe. Coverage gates are **80% services / 95% allocator / 95% fairness statement coverage**; branch coverage is measured and reported separately. CI uploads coverage and browser diagnostics. The hosted workflow still needs to run after the user commits/pushes; local command results are not a hosted CI status.
+CI enforces **80% services / 95% allocator / 95% fairness statement coverage**, with branch coverage measured separately. It uploads coverage and browser reports. Current local outputs live in [`evaluation/verification/`](../evaluation/verification/verification.json); the [test report](test-report.md) explains their scope. Historical measurements remain in [`evaluation/archive/`](../evaluation/archive/README.md). CI artifacts are attached to workflow runs.
 
-[Phase 6 verification metadata](../evaluation/phase6/verification.json), [coverage](../evaluation/phase6/coverage-summary.json), [browser results](../evaluation/phase6/browser-results.json), and [current-stack HA results](../evaluation/phase6/operations-regression/results.json) are the current evidence. Older sections remain historical. The separate [lint-only patch](../evaluation/phase6/lint-cleanup.patch) applies to the recorded base commit and was checked in a fresh local clone; it permits a separate cleanup commit/PR without mixing browser or runtime changes. No commits, pushes, or PRs were created by this phase.
+## Capacity follow-up reproduction
 
-The classmate walkthrough is excluded at the user's request. Browser execution time does not demonstrate that an unaided human student can apply within five minutes. Automated keyboard/mobile/axe checks are scoped to the tested Chromium screens and emulated device, not a full screen-reader, cross-browser, or WCAG certification. The [remaining-work assessment](05-test-report.md#remaining-project-work-after-phase-6) distinguishes course-project limitations from optional production deployment work.
+Use Python 3.11, MongoDB 7 `mongod` on `PATH`, the backend requirements and `backend/requirements-evaluation.txt`. Run from the repository root, with no unrelated test suites or benchmarks competing for the host. Each invocation creates three disposable MongoDB members on 27220–27222 and native APIs on 28220 onward, uses synthetic databases, terminates its children and deletes its data directories. Do not run invocations concurrently. Raw JSON is retained alongside generated local logs/metric snapshots; those detailed logs are ignored by Git. Use a different output directory for each measurement to preserve failures.
+
+```bash
+# Standard eight-API comparison; repeat into another directory to expose variation.
+MONGO_MIN_POOL_SIZE=8 MONGO_MAX_CONNECTING=8 python backend/scripts/evaluate_system.py \
+  --load-only --driver aiohttp --api-instances 8 --distinct-accepts \
+  --out evaluation/capacity-local-1
+
+# Same complete workload with two APIs.
+MONGO_MIN_POOL_SIZE=8 MONGO_MAX_CONNECTING=8 python backend/scripts/evaluate_system.py \
+  --load-only --driver aiohttp --api-instances 2 --distinct-accepts \
+  --out evaluation/capacity-local-two-api
+
+# Retain the original shared HTTPX driver cross-check.
+MONGO_MIN_POOL_SIZE=8 MONGO_MAX_CONNECTING=8 python backend/scripts/evaluate_system.py \
+  --load-only --driver shared --api-instances 2 --distinct-accepts \
+  --out evaluation/capacity-local-shared
+```
+
+The default journal interval is explicitly 100 ms. `--journal-interval-ms 10` allows a controlled diagnostic comparison, and `make evaluate-performance JOURNAL_INTERVAL_MS=10` exposes the same experiment. [MongoDB 7 documents](https://www.mongodb.com/docs/v7.0/reference/configuration-options/#mongodb-setting-storage.journal.commitIntervalMs) that shorter intervals increase disk I/O. The 10 ms diagnostic run recorded 356.8 ms acceptance p95; **the application and HA Compose defaults remain unchanged**. Majority write concern and majority journaling stay enabled. Never disable those guarantees to meet a latency target.
+
+Each run keeps the original 100/200-concurrency workload, an additional 200-distinct-member acceptance case, all 1,500 scale rows, and three full 1,000-application allocation endpoint calls. Confirm `completed`, error counts, 200 confirmations, invariant scans and allocation results in `results.json`. Also inspect `all_api_latency_targets_met` and `all_availability_latency_targets_met`: successful process exit indicates the experiment completed, not that latency targets passed. Availability has a stricter 150 ms p95 target than the generic 300 ms API target; allocation has a separate 5-second target. These scripts provide short burst measurements, not a sustainable throughput limit.
+
+The [capacity measurements](test-report.md#capacity-measurements) retain repetitions, intermediate code versions, the journal experiment and driver comparisons. The [summary JSON](../evaluation/capacity-summary.json) provides a compact comparison. Two live indexed reads now build availability: inventory determines booking status/capacity; the next read supplies room names/features. There is no cross-collection snapshot or completed-result cache. Every caller still authenticates and checks scope, and booking confirmation remains transactional.
+
+These capacity runs use native APIs directly over loopback; they do not exercise Docker, either Nginx hop, HTTPS, shared production rate-store overhead, production disk/network behavior, sustained traffic or external SMTP. Docker runtime acceptance is recorded separately from native measurements. The passing native recovery drill has a separate, smaller workload and cannot replace this capacity evidence.
+
+For a separate browser regression artifact, set `FAIRNEST_BROWSER_REPORT=../evaluation/capacity-regression/browser-results.json` when invoking `npm run test:browser` from `frontend`; the default report path is `evaluation/verification/browser-results.json`.

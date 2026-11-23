@@ -178,3 +178,51 @@ async def test_gzip_and_identity_catalogue_responses_have_identical_data(live_en
     assert "content-encoding" not in plain_response.headers
     assert len(gzip_response.content) > int(gzip_response.headers["content-length"])
     assert gzip_response.json() == plain_response.json() and len(plain_response.json()) == 16
+
+
+async def test_batched_availability_preserves_inventory_when_room_metadata_is_missing(live_env):
+    from app.repositories import catalogue
+
+    client, db, _ = live_env
+    _, hostel, cycle, students, rooms = await _open_cycle_with_solo_apps(
+        client, db, 1, "101:1,102:1"
+    )
+    missing_id = rooms[0]["room_id"]
+    await db.rooms.delete_one({"_id": ObjectId(missing_id)})
+    await db.room_inventory.insert_one(
+        {
+            "cycle_id": cycle,
+            "room_id": "invalid-room-reference",
+            "hostel_id": hostel,
+            "floor_no": 1,
+            "capacity": 1,
+            "status": "AVAILABLE",
+            "is_live": True,
+        }
+    )
+    response = await client.get(f"/api/v1/cycles/{cycle}/rooms", headers=students[0])
+    assert response.status_code == 200
+    rows = {row["room_id"]: row for row in response.json()}
+    assert len(rows) == 3
+    for room_id in (missing_id, "invalid-room-reference"):
+        assert rows[room_id]["room_no"] == "" and rows[room_id]["features"] == []
+        assert rows[room_id]["status"] == "AVAILABLE" and rows[room_id]["capacity"] == 1
+    assert await catalogue.list_room_availability(db, cycle, status="BLOCKED") == []
+
+
+async def test_confirmation_response_matches_committed_allotment_without_final_reread(live_env):
+    client, db, _ = live_env
+    _, _, _, students, _, hold = await allocated(live_env)
+    response = await client.post(f"/api/v1/allotments/{hold['_id']}/accept", headers=students[0])
+    assert response.status_code == 200
+    stored = await db.allotments.find_one({"_id": hold["_id"]})
+    body = response.json()
+    assert body["status"] == stored["status"] == "CONFIRMED"
+    assert (
+        body["members"][0]["accept_status"] == stored["members"][0]["accept_status"] == "ACCEPTED"
+    )
+    for field in ("confirmed_at", "updated_at"):
+        from datetime import datetime
+
+        returned = datetime.fromisoformat(body[field].replace("Z", "+00:00"))
+        assert returned == stored[field]
