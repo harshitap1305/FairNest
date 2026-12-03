@@ -11,7 +11,7 @@ FairNest is configured for the institutional domain **`iitbhilai.demo`** (`ALLOW
 | Account / Script | Default Email | Password | Notes |
 |---|---|---|---|
 | **Super Admin** (`scripts/create_super_admin.py`) | `admin@iitbhilai.demo` | Entered interactively (≥ 12 chars) | Full system access (`SUPER_ADMIN`) |
-| **Demo Students** (`scripts/load_demo_data.py`) | `student1@iitbhilai.demo` … `student300@iitbhilai.demo` | `demo_password_123` | 300 active students across 4 hostels (`BH1`, `BH2`, `GH1`, `GH2`) |
+| **Demo Students** (`scripts/load_demo_data.py`) | `student1@iitbhilai.demo` … `student300@iitbhilai.demo` | `demopassword` | 300 active students across 4 hostels (`BH1`, `BH2`, `GH1`, `GH2`) |
 
 > When `ALLOWED_EMAIL_DOMAINS` is non-empty (such as `iitbhilai.demo`), CSV student imports and role grants reject emails outside that domain.
 
@@ -144,7 +144,7 @@ python3 scripts/load_demo_data.py
 ```
 
 - `create_super_admin.py` prompts for a password (minimum 12 characters) and creates `admin@iitbhilai.demo` (`SUPER_ADMIN`), plus all indexes and schema validators.
-- `load_demo_data.py` seeds 4 hostels (`BH1`, `BH2`, `GH1`, `GH2`), 5 floors per hostel, ~100 beds, and 300 active demo students (`student1@iitbhilai.demo` … `student300@iitbhilai.demo`, password `demo_password_123`).
+- `load_demo_data.py` seeds 4 hostels (`BH1`, `BH2`, `GH1`, `GH2`), 5 floors per hostel, ~100 beds, and 300 active demo students (`student1@iitbhilai.demo` … `student300@iitbhilai.demo`, password `demopassword`).
 
 ### 4. Start API, Workers, and Frontend (4 Separate Terminals)
 
@@ -189,7 +189,7 @@ npm run dev
 3. Open **Roles & Access** (`/superadmin/roles`) if you want to assign `WARDEN`, `ADMIN`, or `AUDITOR` roles to `@iitbhilai.demo` emails.
 4. Open **Cycles** (`/admin/cycles`) → **+ New Cycle** → pick a hostel, create a cycle, and click **Open Now**.
    - *(Note: Students see "No active cycle" on their dashboard until at least one cycle is created and opened for their hostel.)*
-5. Sign in as a demo student (`student1@iitbhilai.demo` or roll `20240001`, password `demo_password_123`) to form groups, rank preferences, and test allocation.
+5. Sign in as a demo student (`student1@iitbhilai.demo` or roll `20240001`, password `demopassword`) to form groups, rank preferences, and test allocation.
 
 ---
 

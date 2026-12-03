@@ -64,6 +64,13 @@ function ProtectedLayout({ roles }) {
   )
 }
 
+function AllotmentMonitorRoute() {
+  const { role } = useAuth()
+  return role === 'WARDEN'
+    ? <AllotmentMonitorPage />
+    : <Navigate to="/admin/allocation?view=monitor" replace />
+}
+
 export default function App() {
   return (
     <Suspense fallback={<LoadingSpinner />}>
@@ -115,7 +122,7 @@ export default function App() {
           <Route path="/warden/users" element={<UsersPage />} />
           <Route path="/warden/rooms" element={<RoomsPage />} />
           <Route path="/warden/accessibility" element={<Navigate to="/warden/users" replace />} />
-          <Route path="/warden/allotments" element={<AllotmentMonitorPage />} />
+          <Route path="/warden/allotments" element={<AllotmentMonitorRoute />} />
           <Route path="/warden/occupancy" element={<Navigate to="/warden/rooms?view=occupancy" replace />} />
           <Route path="/warden/overview" element={<OverviewPage />} />
         </Route>

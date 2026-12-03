@@ -37,7 +37,7 @@ const ACTIONS = {
   },
 }
 
-export default function AllotmentMonitorPage() {
+export default function AllotmentMonitorPage({ embedded = false }) {
   const qc = useQueryClient()
   const [statusFilter, setStatusFilter] = useState('HELD')
   const [modalAction, setModalAction] = useState(null) // { type: 'extend' | 'revoke' | 'block', allotmentId }
@@ -93,9 +93,11 @@ export default function AllotmentMonitorPage() {
   }
 
   return (
-    <Box sx={{ p: 3 }}>
+    <Box sx={{ p: embedded ? 0 : 3 }}>
       <Box display="flex" justifyContent="space-between" alignItems="center" mb={3} flexWrap="wrap" gap={2}>
-        <Typography variant="h4" fontWeight={700}>Allotment Monitor</Typography>
+        <Typography variant={embedded ? 'h6' : 'h4'} fontWeight={700}>
+          {embedded ? 'Monitor Offers' : 'Allotment Monitor'}
+        </Typography>
         <TextField
           select
           label="Status"
@@ -110,6 +112,10 @@ export default function AllotmentMonitorPage() {
           ))}
         </TextField>
       </Box>
+
+      <Typography color="text.secondary" mb={2}>
+        Track held and confirmed room offers. Staff can extend a hold or revoke an allotment with an audit reason.
+      </Typography>
 
       {error && <Alert severity="error" sx={{ mb: 2 }}>{getErrorMessage(error)}</Alert>}
       {mutError && <Alert severity="error" sx={{ mb: 2 }}>{mutError}</Alert>}

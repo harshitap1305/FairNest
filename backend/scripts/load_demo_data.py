@@ -184,7 +184,7 @@ async def main():
                 "roll_no": roll_no,
                 "email": email,
                 "name": name,
-                "password_hash": hash_password("demo_password_123"),
+                "password_hash": hash_password("demopassword"),
                 "role": "STUDENT",
                 "hostel_ids": [hid],
                 "managed_hostel_ids": [],
@@ -201,7 +201,7 @@ async def main():
 
     print(f"  Created {created_count} students (updated email domain on {updated_count})")
     print("Demo data loaded successfully!")
-    print(f"Login: student1@{email_domain} / demo_password_123")
+    print(f"Login: student1@{email_domain} / demopassword")
     await close_db()
 
 

@@ -1,17 +1,21 @@
 import React, { useState } from 'react'
 import {
   Box, Typography, Button, Card, CardContent, Alert, Stepper,
-  Step, StepLabel, Chip, Table, TableBody, TableCell, TableRow, Paper,
+  Step, StepLabel, Chip, Table, TableBody, TableCell, TableRow, Paper, Tabs, Tab,
 } from '@mui/material'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useSearchParams } from 'react-router-dom'
 import { listCycles, previewAllocation, runAllocation, runCascade } from '../../api/cycle'
 import ConfirmDialog from '../../components/common/ConfirmDialog'
 import { getErrorMessage } from '../../utils/errors'
+import AllotmentMonitorPage from '../warden/AllotmentMonitorPage'
 
 const STEPS = ['Select Cycle', 'Preview', 'Run Allocation', 'Cascade (if needed)']
 
 export default function AllocationConsolePage() {
   const qc = useQueryClient()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const view = searchParams.get('view') === 'monitor' ? 'monitor' : 'run'
   const [selectedCycle, setSelectedCycle] = useState(null)
   const [activeStep, setActiveStep] = useState(0)
   const [preview, setPreview] = useState(null)
@@ -56,7 +60,13 @@ export default function AllocationConsolePage() {
 
   return (
     <Box sx={{ p: 3 }}>
-      <Typography variant="h4" fontWeight={700} mb={3}>Allocation Console</Typography>
+      <Typography variant="h4" fontWeight={700} mb={2}>Allocation</Typography>
+      <Tabs value={view} onChange={(_, value) => setSearchParams(value === 'run' ? {} : { view: 'monitor' })} sx={{ mb: 3 }}>
+        <Tab value="run" label="Run & Cascade" />
+        <Tab value="monitor" label="Monitor Offers" />
+      </Tabs>
+
+      {view === 'monitor' ? <AllotmentMonitorPage embedded /> : <>
 
       <Stepper activeStep={activeStep} sx={{ mb: 4 }}>
         {STEPS.map((label) => <Step key={label}><StepLabel>{label}</StepLabel></Step>)}
@@ -198,6 +208,7 @@ export default function AllocationConsolePage() {
         message={`Offer freed rooms in ${cascadeCycle?.name || 'this cycle'} to waitlisted groups in their original order?`}
         onConfirm={() => { setConfirmCascade(false); cascadeMut.mutate() }}
         onCancel={() => setConfirmCascade(false)} />
+      </>}
     </Box>
   )
 }
