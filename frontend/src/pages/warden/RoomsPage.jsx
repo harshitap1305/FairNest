@@ -52,6 +52,12 @@ export default function RoomsPage() {
     enabled: Boolean(currentHostel?._id),
   })
 
+  const { data: allRooms = [] } = useQuery({
+    queryKey: ['hostel-rooms-all', currentHostel?._id],
+    queryFn: () => listHostelRooms(currentHostel._id),
+    enabled: Boolean(currentHostel?._id),
+  })
+
   const { data: occupancy } = useQuery({
     queryKey: ['occupancy'],
     queryFn: () => getOccupancyReport(),
@@ -89,6 +95,7 @@ export default function RoomsPage() {
     onSuccess: () => {
       setMutError(null)
       qc.invalidateQueries({ queryKey: ['hostel-rooms', currentHostel?._id] })
+      qc.invalidateQueries({ queryKey: ['hostel-rooms-all', currentHostel?._id] })
     },
     onError: (e) => setMutError(getErrorMessage(e)),
   })
@@ -96,6 +103,10 @@ export default function RoomsPage() {
   if (isLoading) return <LoadingSpinner />
 
   const currentStats = occupancy?.by_hostel?.find((h) => h.hostel_id === currentHostel?._id) || {}
+  const totalBeds = allRooms.reduce((sum, room) => sum + Number(room.capacity || 0), 0)
+  const activeBeds = allRooms.reduce(
+    (sum, room) => sum + (room.status === 'ACTIVE' ? Number(room.capacity || 0) : 0), 0,
+  )
 
   return (
     <Box sx={{ p: 3 }}>
@@ -127,11 +138,11 @@ export default function RoomsPage() {
             <>
               <Grid container spacing={2} mb={3}>
                 {[
-                  { key: 'total_beds', label: 'Total Beds' },
+                  { key: 'total_beds', label: 'Total Beds', value: totalBeds },
                   { key: 'occupied_beds', label: 'Confirmed Beds' },
                   { key: 'held_beds', label: 'Held Beds' },
-                  { key: 'available_beds', label: 'Available Beds' },
-                ].map(({ key, label }) => (
+                  { key: 'active_beds', label: 'Active Beds', value: activeBeds },
+                ].map(({ key, label, value }) => (
                   <Grid item xs={6} sm={3} key={key}>
                     <Card elevation={1}>
                       <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
@@ -139,7 +150,7 @@ export default function RoomsPage() {
                           {label}
                         </Typography>
                         <Typography variant="h5" fontWeight={700}>
-                          {currentStats[key] ?? 0}
+                          {value ?? currentStats[key] ?? 0}
                         </Typography>
                       </CardContent>
                     </Card>
@@ -177,7 +188,10 @@ export default function RoomsPage() {
                   ) : (
                     <RoomListInput
                       floorId={floorId}
-                      onCreated={() => qc.invalidateQueries({ queryKey: ['hostel-rooms', currentHostel._id] })}
+                      onCreated={() => {
+                        qc.invalidateQueries({ queryKey: ['hostel-rooms', currentHostel._id] })
+                        qc.invalidateQueries({ queryKey: ['hostel-rooms-all', currentHostel._id] })
+                      }}
                     />
                   )}
                 </CardContent>
