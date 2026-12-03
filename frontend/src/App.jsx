@@ -24,9 +24,7 @@ const NotificationsPage = lazy(() => import('./pages/student/NotificationsPage')
 const UsersPage = lazy(() => import('./pages/admin/UsersPage'))
 const CycleListPage = lazy(() => import('./pages/admin/CycleListPage'))
 const CycleEditorPage = lazy(() => import('./pages/admin/CycleEditorPage'))
-const ReleaseSchedulerPage = lazy(() => import('./pages/admin/ReleaseSchedulerPage'))
 const AllocationConsolePage = lazy(() => import('./pages/admin/AllocationConsolePage'))
-const CascadePage = lazy(() => import('./pages/admin/CascadePage'))
 const FairnessDashboardPage = lazy(() => import('./pages/admin/FairnessDashboardPage'))
 const AuditLogPage = lazy(() => import('./pages/admin/AuditLogPage'))
 const OverviewPage = lazy(() => import('./pages/admin/OverviewPage'))
@@ -34,7 +32,6 @@ const OverviewPage = lazy(() => import('./pages/admin/OverviewPage'))
 // Warden pages
 const RoomsPage = lazy(() => import('./pages/warden/RoomsPage'))
 const AllotmentMonitorPage = lazy(() => import('./pages/warden/AllotmentMonitorPage'))
-const OccupancyPage = lazy(() => import('./pages/warden/OccupancyPage'))
 
 // Auditor pages
 const VerifyAllocationPage = lazy(() => import('./pages/auditor/VerifyAllocationPage'))
@@ -105,9 +102,9 @@ export default function App() {
           <Route path="/admin/cycles" element={<CycleListPage />} />
           <Route path="/admin/cycles/new" element={<CycleEditorPage />} />
           <Route path="/admin/cycles/:cycleId" element={<CycleEditorPage />} />
-          <Route path="/admin/scheduler" element={<ReleaseSchedulerPage />} />
+          <Route path="/admin/scheduler" element={<Navigate to="/admin/cycles" replace />} />
           <Route path="/admin/allocation" element={<AllocationConsolePage />} />
-          <Route path="/admin/cascade" element={<CascadePage />} />
+          <Route path="/admin/cascade" element={<Navigate to="/admin/allocation" replace />} />
           <Route path="/admin/fairness" element={<FairnessDashboardPage />} />
           <Route path="/admin/audit" element={<AuditLogPage />} />
         </Route>
@@ -119,7 +116,7 @@ export default function App() {
           <Route path="/warden/rooms" element={<RoomsPage />} />
           <Route path="/warden/accessibility" element={<Navigate to="/warden/users" replace />} />
           <Route path="/warden/allotments" element={<AllotmentMonitorPage />} />
-          <Route path="/warden/occupancy" element={<OccupancyPage />} />
+          <Route path="/warden/occupancy" element={<Navigate to="/warden/rooms?view=occupancy" replace />} />
           <Route path="/warden/overview" element={<OverviewPage />} />
         </Route>
 

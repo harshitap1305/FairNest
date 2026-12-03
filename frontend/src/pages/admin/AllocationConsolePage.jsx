@@ -18,10 +18,13 @@ export default function AllocationConsolePage() {
   const [runResult, setRunResult] = useState(null)
   const [cascadeResult, setCascadeResult] = useState(null)
   const [confirmRun, setConfirmRun] = useState(false)
+  const [confirmCascade, setConfirmCascade] = useState(false)
+  const [cascadeCycle, setCascadeCycle] = useState(null)
   const [mutError, setMutError] = useState(null)
 
   const { data: cycles } = useQuery({ queryKey: ['cycles'], queryFn: () => listCycles() })
   const readyCycles = (cycles || []).filter((c) => c.status === 'APPLICATIONS_CLOSED')
+  const activeCycles = (cycles || []).filter((c) => c.status === 'ALLOTMENT_ACTIVE')
 
   const previewMut = useMutation({
     mutationFn: () => previewAllocation(selectedCycle._id),
@@ -41,10 +44,10 @@ export default function AllocationConsolePage() {
   })
 
   const cascadeMut = useMutation({
-    mutationFn: () => runCascade(selectedCycle._id),
+    mutationFn: () => runCascade(cascadeCycle._id),
     onSuccess: (res) => {
       setCascadeResult(res)
-      setActiveStep(3)
+      if (selectedCycle?._id === cascadeCycle._id) setActiveStep(3)
       qc.invalidateQueries({ queryKey: ['cycles'] })
       setMutError(null)
     },
@@ -159,20 +162,30 @@ export default function AllocationConsolePage() {
                 </TableRow>
               </TableBody>
             </Table>
-            <Box mt={2}>
-              <Button variant="outlined" onClick={() => cascadeMut.mutate()} disabled={cascadeMut.isPending}>
-                {cascadeMut.isPending ? 'Running Cascade…' : 'Run Cascade (for freed slots)'}
-              </Button>
-            </Box>
           </CardContent>
         </Card>
       )}
 
-      {activeStep >= 3 && cascadeResult && (
-        <Alert severity="success">
-          Cascade Round #{cascadeResult.round_no}: allotted {cascadeResult.allotted ?? 0} · remaining waitlisted {cascadeResult.remaining_waitlisted ?? 0}.
-        </Alert>
-      )}
+      <Card elevation={2} sx={{ mt: 3 }}>
+        <CardContent>
+          <Typography variant="h6" mb={1}>Offer freed rooms to the waitlist</Typography>
+          <Typography color="text.secondary" mb={2}>
+            Run a cascade after a room is declined, expires, is cancelled, or is revoked. Groups keep their original allocation order.
+          </Typography>
+          {activeCycles.length === 0 && <Alert severity="info">No cycles are currently accepting allotment responses.</Alert>}
+          {activeCycles.map((cycle) => (
+            <Box key={cycle._id} display="flex" alignItems="center" justifyContent="space-between" gap={2} mb={1}>
+              <Typography>{cycle.name}</Typography>
+              <Button variant="outlined" disabled={cascadeMut.isPending}
+                onClick={() => { setCascadeCycle(cycle); setConfirmCascade(true) }}>Run cascade</Button>
+            </Box>
+          ))}
+          {cascadeResult && <Alert severity="success" sx={{ mt: 2 }}>
+            Cascade Round #{cascadeResult.round_no ?? '—'}: allotted {cascadeResult.allotted ?? 0} group(s),{' '}
+            {cascadeResult.remaining_waitlisted ?? 0} still waitlisted.
+          </Alert>}
+        </CardContent>
+      </Card>
 
       <ConfirmDialog
         open={confirmRun}
@@ -181,6 +194,10 @@ export default function AllocationConsolePage() {
         onConfirm={() => { setConfirmRun(false); runMut.mutate() }}
         onCancel={() => setConfirmRun(false)}
       />
+      <ConfirmDialog open={confirmCascade} title="Run Cascade"
+        message={`Offer freed rooms in ${cascadeCycle?.name || 'this cycle'} to waitlisted groups in their original order?`}
+        onConfirm={() => { setConfirmCascade(false); cascadeMut.mutate() }}
+        onCancel={() => setConfirmCascade(false)} />
     </Box>
   )
 }

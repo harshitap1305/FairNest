@@ -12,9 +12,13 @@ import { createHostel, createFloor, getOccupancyReport, updateRoom } from '../..
 import LoadingSpinner from '../../components/common/LoadingSpinner'
 import RoomListInput from '../../components/rooms/RoomListInput'
 import { getErrorMessage } from '../../utils/errors'
+import { useSearchParams } from 'react-router-dom'
+import OccupancyPage from './OccupancyPage'
 
 export default function RoomsPage() {
   const { role } = useAuth()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const view = searchParams.get('view') === 'occupancy' ? 'occupancy' : 'rooms'
   const qc = useQueryClient()
   const [hostelTab, setHostelTab] = useState(0)
   const [floorId, setFloorId] = useState('')
@@ -117,9 +121,14 @@ export default function RoomsPage() {
         )}
       </Box>
 
+      <Tabs value={view} onChange={(_, value) => setSearchParams(value === 'rooms' ? {} : { view: 'occupancy' })} sx={{ mb: 2 }}>
+        <Tab value="rooms" label="Room inventory" />
+        <Tab value="occupancy" label="Release occupancy" />
+      </Tabs>
+
       {mutError && <Alert severity="error" sx={{ mb: 2 }}>{mutError}</Alert>}
 
-      {!hostels.length ? (
+      {view === 'occupancy' ? <OccupancyPage embedded /> : !hostels.length ? (
         <Alert severity="info">No hostels configured yet.</Alert>
       ) : (
         <>

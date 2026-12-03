@@ -6,7 +6,7 @@ import {
   DialogContent, DialogActions, TextField, MenuItem, Alert, Stack,
 } from '@mui/material'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { listCycles, createCycle, openCycle, closeCycleEarly, cancelCycle } from '../../api/cycle'
+import { listCycles, createCycle, openCycle, closeCycleEarly, cancelCycle, scheduleCycle } from '../../api/cycle'
 import { listHostels } from '../../api/hostel'
 import LoadingSpinner from '../../components/common/LoadingSpinner'
 import ErrorAlert from '../../components/common/ErrorAlert'
@@ -27,11 +27,21 @@ const STATUS_COLORS = {
   CANCELLED: 'error',
 }
 
+const toLocalInput = (value) => {
+  if (!value) return ''
+  const date = new Date(value)
+  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000)
+  return local.toISOString().slice(0, 16)
+}
+
 export default function CycleListPage() {
   const qc = useQueryClient()
   const navigate = useNavigate()
   const [createOpen, setCreateOpen] = useState(false)
   const [cancelTarget, setCancelTarget] = useState(null)
+  const [scheduleTarget, setScheduleTarget] = useState(null)
+  const [scheduleOpenAt, setScheduleOpenAt] = useState('')
+  const [scheduleCloseAt, setScheduleCloseAt] = useState('')
   const [mutError, setMutError] = useState(null)
 
   const { data: cycles, isLoading, error } = useQuery({
@@ -93,6 +103,25 @@ export default function CycleListPage() {
     onError: (e) => setMutError(getErrorMessage(e)),
   })
 
+  const scheduleMut = useMutation({
+    mutationFn: () => scheduleCycle(scheduleTarget._id, {
+      apply_open_at: new Date(scheduleOpenAt).toISOString(),
+      apply_close_at: new Date(scheduleCloseAt).toISOString(),
+    }),
+    onSuccess: () => {
+      setMutError(null)
+      setScheduleTarget(null)
+      qc.invalidateQueries({ queryKey: ['cycles'] })
+    },
+    onError: (e) => setMutError(getErrorMessage(e)),
+  })
+
+  const editSchedule = (cycle) => {
+    setScheduleTarget(cycle)
+    setScheduleOpenAt(toLocalInput(cycle.apply_open_at))
+    setScheduleCloseAt(toLocalInput(cycle.apply_close_at))
+  }
+
   if (isLoading) return <LoadingSpinner />
   if (error) return <Box sx={{ p: 3 }}><ErrorAlert error={error} /></Box>
 
@@ -144,6 +173,9 @@ export default function CycleListPage() {
                     <Button size="small" onClick={() => navigate(`/admin/cycles/${c._id}`)}>
                       Manage
                     </Button>
+                    {['DRAFT', 'SCHEDULED'].includes(c.status) && (
+                      <Button size="small" onClick={() => editSchedule(c)}>Schedule</Button>
+                    )}
                     {['DRAFT', 'SCHEDULED'].includes(c.status) && (
                       <Button size="small" color="success" onClick={() => openMut.mutate(c._id)}>
                         Open Now
@@ -244,6 +276,24 @@ export default function CycleListPage() {
             </Button>
           </DialogActions>
         </Box>
+      </Dialog>
+
+      <Dialog open={Boolean(scheduleTarget)} onClose={() => setScheduleTarget(null)} maxWidth="sm" fullWidth>
+        <DialogTitle>Schedule {scheduleTarget?.name}</DialogTitle>
+        <DialogContent>
+          <Typography color="text.secondary" mb={2}>
+            Set when applications open and close automatically. The window must be at least 60 minutes.
+          </Typography>
+          <TextField label="Opens at" type="datetime-local" value={scheduleOpenAt}
+            onChange={(e) => setScheduleOpenAt(e.target.value)} fullWidth margin="normal" InputLabelProps={{ shrink: true }} />
+          <TextField label="Closes at" type="datetime-local" value={scheduleCloseAt}
+            onChange={(e) => setScheduleCloseAt(e.target.value)} fullWidth margin="normal" InputLabelProps={{ shrink: true }} />
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setScheduleTarget(null)}>Cancel</Button>
+          <Button variant="contained" disabled={!scheduleOpenAt || !scheduleCloseAt || scheduleMut.isPending}
+            onClick={() => scheduleMut.mutate()}>Save schedule</Button>
+        </DialogActions>
       </Dialog>
 
       <ConfirmDialog

@@ -9,7 +9,7 @@ import { listCycles } from '../../api/cycle'
 import LoadingSpinner from '../../components/common/LoadingSpinner'
 import ErrorAlert from '../../components/common/ErrorAlert'
 
-export default function OccupancyPage() {
+export default function OccupancyPage({ embedded = false }) {
   const [cycleId, setCycleId] = useState('')
   const { data: cycles = [] } = useQuery({ queryKey: ['cycles'], queryFn: () => listCycles() })
   const { data: occupancy, isLoading, error } = useQuery({
@@ -24,9 +24,9 @@ export default function OccupancyPage() {
   const byFloor = Object.values(occupancy?.by_floor || {}).sort((a, b) => a.floor_no - b.floor_no)
 
   return (
-    <Box sx={{ p: 3 }}>
+    <Box sx={{ p: embedded ? 0 : 3 }}>
       <Box display="flex" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={2} mb={3}>
-        <Typography variant="h4" fontWeight={700}>Hostel Occupancy</Typography>
+        <Typography variant={embedded ? 'h6' : 'h4'} fontWeight={700}>Release Occupancy</Typography>
         <TextField
           select
           label="Cycle Filter"
@@ -41,6 +41,9 @@ export default function OccupancyPage() {
           ))}
         </TextField>
       </Box>
+      <Typography color="text.secondary" mb={2}>
+        Counts beds assigned to releases. Rooms in the hostel inventory appear here after a release opens.
+      </Typography>
 
       <Grid container spacing={3} mb={4}>
         {byHostel.map((h) => {

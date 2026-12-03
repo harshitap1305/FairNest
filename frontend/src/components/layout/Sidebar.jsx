@@ -18,14 +18,11 @@ import BalanceIcon from '@mui/icons-material/Balance'
 import NotificationsIcon from '@mui/icons-material/Notifications'
 import PeopleIcon from '@mui/icons-material/People'
 import CycleIcon from '@mui/icons-material/Autorenew'
-import ScheduleIcon from '@mui/icons-material/Schedule'
 import AllocationIcon from '@mui/icons-material/AccountTree'
-import CascadeIcon from '@mui/icons-material/LowPriority'
 import BarChartIcon from '@mui/icons-material/BarChart'
 import HistoryIcon from '@mui/icons-material/History'
 import MeetingRoomIcon from '@mui/icons-material/MeetingRoom'
 import MonitorIcon from '@mui/icons-material/Monitor'
-import OccupancyIcon from '@mui/icons-material/Apartment'
 import VerifiedIcon from '@mui/icons-material/VerifiedUser'
 import AdminPanelIcon from '@mui/icons-material/AdminPanelSettings'
 import SpaceDashboardIcon from '@mui/icons-material/SpaceDashboard'
@@ -46,19 +43,15 @@ const NAV = {
     { label: 'Students', icon: <PeopleIcon />, path: '/warden/users' },
     { label: 'Rooms', icon: <MeetingRoomIcon />, path: '/warden/rooms' },
     { label: 'Allotment Monitor', icon: <MonitorIcon />, path: '/warden/allotments' },
-    { label: 'Occupancy', icon: <OccupancyIcon />, path: '/warden/occupancy' },
     { label: 'Notifications', icon: <NotificationsIcon />, path: '/notifications' },
   ],
   ADMIN: [
     { label: 'Overview', icon: <SpaceDashboardIcon />, path: '/admin/overview' },
     { label: 'Cycles', icon: <CycleIcon />, path: '/admin/cycles' },
-    { label: 'Release Scheduler', icon: <ScheduleIcon />, path: '/admin/scheduler' },
     { label: 'Allocation Console', icon: <AllocationIcon />, path: '/admin/allocation' },
-    { label: 'Cascade', icon: <CascadeIcon />, path: '/admin/cascade' },
     { label: 'Users & Accessibility', icon: <PeopleIcon />, path: '/admin/users' },
     { label: 'Rooms', icon: <MeetingRoomIcon />, path: '/warden/rooms' },
     { label: 'Allotment Monitor', icon: <MonitorIcon />, path: '/warden/allotments' },
-    { label: 'Occupancy', icon: <OccupancyIcon />, path: '/warden/occupancy' },
     { label: 'Fairness Dashboard', icon: <BarChartIcon />, path: '/admin/fairness' },
     { label: 'Verify Allocation', icon: <VerifiedIcon />, path: '/auditor/verify' },
     { label: 'Audit Log', icon: <HistoryIcon />, path: '/admin/audit' },
@@ -75,12 +68,9 @@ const NAV = {
     { label: 'Users & Accessibility', icon: <PeopleIcon />, path: '/superadmin/users' },
     { label: 'Overview', icon: <SpaceDashboardIcon />, path: '/admin/overview' },
     { label: 'Cycles', icon: <CycleIcon />, path: '/admin/cycles' },
-    { label: 'Release Scheduler', icon: <ScheduleIcon />, path: '/admin/scheduler' },
     { label: 'Allocation Console', icon: <AllocationIcon />, path: '/admin/allocation' },
-    { label: 'Cascade', icon: <CascadeIcon />, path: '/admin/cascade' },
     { label: 'Rooms', icon: <MeetingRoomIcon />, path: '/warden/rooms' },
     { label: 'Allotment Monitor', icon: <MonitorIcon />, path: '/warden/allotments' },
-    { label: 'Occupancy', icon: <OccupancyIcon />, path: '/warden/occupancy' },
     { label: 'Fairness Dashboard', icon: <BarChartIcon />, path: '/admin/fairness' },
     { label: 'Verify Allocation', icon: <VerifiedIcon />, path: '/auditor/verify' },
     { label: 'Audit Log', icon: <HistoryIcon />, path: '/admin/audit' },
