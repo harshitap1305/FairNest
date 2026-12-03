@@ -36,14 +36,14 @@ HOSTELS = [
     {
         "name": "Girls Hostel 1",
         "code": "GH1",
-        "allowed_gender": "F",
+        "allowed_gender": "ANY",
         "allowed_years": [1, 2, 3, 4],
         "active": True,
     },
     {
         "name": "Girls Hostel 2",
         "code": "GH2",
-        "allowed_gender": "F",
+        "allowed_gender": "ANY",
         "allowed_years": [1, 2, 3, 4],
         "active": True,
     },
@@ -115,8 +115,13 @@ async def main():
     for h_data in HOSTELS:
         existing = await cat_repo.get_hostel_by_code(db, h_data["code"])
         if existing:
+            updates = {}
             if existing.get("active") is None:
-                await cat_repo.update_hostel(db, str(existing["_id"]), {"active": True})
+                updates["active"] = True
+            if h_data["code"] in ("GH1", "GH2") and existing.get("allowed_gender") != "ANY":
+                updates["allowed_gender"] = h_data["allowed_gender"]
+            if updates:
+                await cat_repo.update_hostel(db, str(existing["_id"]), updates)
             hostel_ids[h_data["code"]] = str(existing["_id"])
             print(f"  Hostel {h_data['code']} already exists")
             continue
