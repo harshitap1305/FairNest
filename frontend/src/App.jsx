@@ -33,7 +33,6 @@ const OverviewPage = lazy(() => import('./pages/admin/OverviewPage'))
 
 // Warden pages
 const RoomsPage = lazy(() => import('./pages/warden/RoomsPage'))
-const AccessibilityQueuePage = lazy(() => import('./pages/warden/AccessibilityQueuePage'))
 const AllotmentMonitorPage = lazy(() => import('./pages/warden/AllotmentMonitorPage'))
 const OccupancyPage = lazy(() => import('./pages/warden/OccupancyPage'))
 
@@ -116,8 +115,9 @@ export default function App() {
         {/* ── Warden ── */}
         <Route element={<ProtectedLayout roles={['WARDEN', 'ADMIN', 'SUPER_ADMIN']} />}>
           <Route path="/warden" element={<RoomsPage />} />
+          <Route path="/warden/users" element={<UsersPage />} />
           <Route path="/warden/rooms" element={<RoomsPage />} />
-          <Route path="/warden/accessibility" element={<AccessibilityQueuePage />} />
+          <Route path="/warden/accessibility" element={<Navigate to="/warden/users" replace />} />
           <Route path="/warden/allotments" element={<AllotmentMonitorPage />} />
           <Route path="/warden/occupancy" element={<OccupancyPage />} />
           <Route path="/warden/overview" element={<OverviewPage />} />

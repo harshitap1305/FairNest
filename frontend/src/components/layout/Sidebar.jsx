@@ -24,7 +24,6 @@ import CascadeIcon from '@mui/icons-material/LowPriority'
 import BarChartIcon from '@mui/icons-material/BarChart'
 import HistoryIcon from '@mui/icons-material/History'
 import MeetingRoomIcon from '@mui/icons-material/MeetingRoom'
-import AccessibleIcon from '@mui/icons-material/Accessible'
 import MonitorIcon from '@mui/icons-material/Monitor'
 import OccupancyIcon from '@mui/icons-material/Apartment'
 import VerifiedIcon from '@mui/icons-material/VerifiedUser'
@@ -44,8 +43,8 @@ const NAV = {
   ],
   WARDEN: [
     { label: 'Overview', icon: <SpaceDashboardIcon />, path: '/warden/overview' },
+    { label: 'Students', icon: <PeopleIcon />, path: '/warden/users' },
     { label: 'Rooms', icon: <MeetingRoomIcon />, path: '/warden/rooms' },
-    { label: 'Accessibility Queue', icon: <AccessibleIcon />, path: '/warden/accessibility' },
     { label: 'Allotment Monitor', icon: <MonitorIcon />, path: '/warden/allotments' },
     { label: 'Occupancy', icon: <OccupancyIcon />, path: '/warden/occupancy' },
     { label: 'Notifications', icon: <NotificationsIcon />, path: '/notifications' },
@@ -56,9 +55,8 @@ const NAV = {
     { label: 'Release Scheduler', icon: <ScheduleIcon />, path: '/admin/scheduler' },
     { label: 'Allocation Console', icon: <AllocationIcon />, path: '/admin/allocation' },
     { label: 'Cascade', icon: <CascadeIcon />, path: '/admin/cascade' },
-    { label: 'Users', icon: <PeopleIcon />, path: '/admin/users' },
+    { label: 'Users & Accessibility', icon: <PeopleIcon />, path: '/admin/users' },
     { label: 'Rooms', icon: <MeetingRoomIcon />, path: '/warden/rooms' },
-    { label: 'Accessibility', icon: <AccessibleIcon />, path: '/warden/accessibility' },
     { label: 'Allotment Monitor', icon: <MonitorIcon />, path: '/warden/allotments' },
     { label: 'Occupancy', icon: <OccupancyIcon />, path: '/warden/occupancy' },
     { label: 'Fairness Dashboard', icon: <BarChartIcon />, path: '/admin/fairness' },
@@ -74,14 +72,13 @@ const NAV = {
   ],
   SUPER_ADMIN: [
     { label: 'Roles & Access', icon: <AdminPanelIcon />, path: '/superadmin/roles' },
-    { label: 'Users', icon: <PeopleIcon />, path: '/superadmin/users' },
+    { label: 'Users & Accessibility', icon: <PeopleIcon />, path: '/superadmin/users' },
     { label: 'Overview', icon: <SpaceDashboardIcon />, path: '/admin/overview' },
     { label: 'Cycles', icon: <CycleIcon />, path: '/admin/cycles' },
     { label: 'Release Scheduler', icon: <ScheduleIcon />, path: '/admin/scheduler' },
     { label: 'Allocation Console', icon: <AllocationIcon />, path: '/admin/allocation' },
     { label: 'Cascade', icon: <CascadeIcon />, path: '/admin/cascade' },
     { label: 'Rooms', icon: <MeetingRoomIcon />, path: '/warden/rooms' },
-    { label: 'Accessibility', icon: <AccessibleIcon />, path: '/warden/accessibility' },
     { label: 'Allotment Monitor', icon: <MonitorIcon />, path: '/warden/allotments' },
     { label: 'Occupancy', icon: <OccupancyIcon />, path: '/warden/occupancy' },
     { label: 'Fairness Dashboard', icon: <BarChartIcon />, path: '/admin/fairness' },
